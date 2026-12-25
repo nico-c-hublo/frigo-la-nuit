@@ -28,5 +28,6 @@ export const createTemper = (dice) => ({
   thumb: dice.chance(0.4), // plays with a thumb, in any direction; the others have a keyboard, and eight
   pace: dice.about(1, 0.18), // multiplies every reaction time
   bold: dice.between(0.6, 1.4), // as a mould
+  sure: dice.between(0.42, 0.62), // how likely a mould someone must be to get its vote
   tastes: Object.fromEntries(Object.keys(TASKS).map((id) => [id, dice.between(0, 4)])), // seconds they would walk to do another task first
 });

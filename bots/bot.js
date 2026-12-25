@@ -2,12 +2,13 @@
 // messages as a browser. It knows nothing of the network: time, chance and `send` are given to it.
 //   temper.js   who it is             senses.js   what it notices
 //   plans.js    what it is up to      hands.js    how it walks, along the ways of paths.js
-//   meeting.js  what it says, and its vote
+//   doubts.js   who it suspects       meeting.js  what it says, and its vote
 // It says what it decides and why: the dashboard shows it, the game ignores it.
 import { CHARACTERS } from '../shared/characters.js';
 import { nearestRoom } from '../shared/map.js';
 import { createMemory } from '../shared/memory.js';
 import { MIN_PLAYERS } from '../shared/rules.js';
+import { createDoubts } from './doubts.js';
 import { createHands } from './hands.js';
 import { createMeeting } from './meeting.js';
 import { createPlans } from './plans.js';
@@ -31,6 +32,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     me: null, // where we are; null until we are told
     status: {}, // the last one received
     everyone: [], // ids
+    faces: new Map(), // character -> id
     dead: new Set(), // those we know of
     around: [], // the players we are aware of
     bodies: [],
@@ -47,7 +49,6 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
 
   let sequence = 0;
   let thought = '';
-  let taken = new Set();
   let joinAt = null; // null until the first list of players
   let startAt = Infinity;
 
@@ -65,13 +66,14 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   const senses = createSenses({ now, dice, temper });
   const hands = createHands({ self, now, dice, temper, push: (x, y) => send({ t: 'input', s: ++sequence, x, y }) });
   const plans = createPlans({ self, now, dice, temper, hands, send, think });
-  const meeting = createMeeting({ self, now, dice, send, think });
+  const doubts = createDoubts({ self, now });
+  const meeting = createMeeting({ self, now, dice, temper, doubts, send, think });
 
   // --- Coming in
 
   function join() {
     joinAt = Infinity;
-    const free = CHARACTERS.filter((c) => !taken.has(c.id));
+    const free = CHARACTERS.filter((c) => !self.faces.has(c.id));
     if (free.length) send({ t: 'join', name: `Bot ${number}`, character: dice.pick(free).id });
     else leave();
   }
@@ -91,6 +93,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     Object.assign(self, { around, bodies });
     for (const { id, x, y } of around) self.lastSeen.set(id, { x, y, at: now() });
     for (const { id } of bodies) self.lastSeen.delete(id);
+    doubts.look();
     const known = memory.attackers.length;
     memory.look({ me: self.me, others: around, lying: bodies });
     if (memory.attackers.length === known || status.mould) return;
@@ -102,6 +105,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     const before = self.status;
     const wait = Math.max(0, self.readyAt - t);
     self.status = status;
+    if (status.meeting) doubts.listen(status.meeting.lines);
     if (status.phase !== before.phase) changePhase(before.phase);
     else if (status.phase === 'play') {
       if (status.mould && status.cooldown > wait + 1000) strike(); // the attack went through
@@ -134,18 +138,23 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       memory.forget({ everything: before === 'lobby' });
       self.struck = null;
       self.lastSeen.clear();
+      doubts.resume(before === 'lobby');
       plans.drop(dice.about(before === 'lobby' ? 1700 : 650, 0.4));
     } else if (phase === 'meeting') {
+      doubts.gather(debate.dead.filter((id) => !self.dead.has(id)), self.faces.get(debate.body?.character));
       for (const id of debate.dead) self.dead.add(id);
       meeting.open();
-    } else if (phase === 'verdict' && debate.verdict.ejected !== null) self.dead.add(debate.verdict.ejected);
+    } else if (phase === 'verdict') {
+      doubts.judge(debate.verdict);
+      if (debate.verdict.ejected !== null) self.dead.add(debate.verdict.ejected);
+    }
   }
 
   return {
     receive(message) {
       if (message.t === 'roster') {
         self.everyone = message.players.map((p) => p.id);
-        taken = new Set(message.players.map((p) => p.character));
+        self.faces = new Map(message.players.map((p) => [p.character, p.id]));
         joinAt ??= now();
       } else if (message.t === 'refused') joinAt = now() + RETRY_MS;
       else if (message.t === 'welcome') self.id = message.id;

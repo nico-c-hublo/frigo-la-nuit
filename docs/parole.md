@@ -47,10 +47,10 @@ Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md]
 ## Ce que disent les bots du jeu
 
 - L'endroit du corps s'ils l'ont signalé, et qui ils ont vu attaquer.
-- Sept fois sur dix, où ils étaient, puis où ils ont vu les deux derniers joueurs croisés. Sinon, « Je n'ai rien vu » ou une question à quelqu'un au hasard.
-- **Le moisi ment** s'il a attaqué dans les 12 dernières secondes : il se dit dans une autre pièce où il est passé. Il ne parle ni de sa victime, ni de son complice. Trois fois sur dix, il accuse quelqu'un à tort.
-- Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux.
-- **Ils ne raisonnent pas sur ce qu'ils entendent** et votent comme avant : contre qui ils ont vu attaquer, sinon au hasard ou blanc. C'est l'étape suivante.
+- Le plus souvent, où ils étaient, puis où ils ont vu les deux derniers joueurs croisés. Une fois sur sept environ, seulement « Je n'ai rien vu ».
+- **Le moisi ment** s'il a attaqué dans les 12 dernières secondes : il se dit dans une autre pièce où il est passé. Il ne parle ni de sa victime, ni de son complice. Il accuse celui qui paraît le plus suspect.
+- Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux, ou dont ils savent quelque chose.
+- **Ils écoutent.** Ils demandent où il était à celui qu'ils soupçonnent, disent qui ils soupçonnent, puis votent. Voir [bots.md](bots.md).
 
 Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis après l'ajout des phrases. Les bots ont changé depuis : chiffres actuels dans [bots.md](bots.md).
 
@@ -61,7 +61,7 @@ Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis a
 | 8 | 100 → 98 % | 92 → 127 s |
 | 10 | 98 → 98 % | 137 → 202 s |
 
-- Les écarts de victoires sont dans la marge (1 à 6 points), ce qui est normal : ces bots n'écoutent pas.
+- Les écarts de victoires sont dans la marge (1 à 6 points), ce qui est normal : ces bots n'écoutaient pas encore.
 - Les parties durent plus longtemps parce que les bots votent entre 20 et 35 s après le début de la réunion, au lieu de 4 à 12 s, pour laisser le temps de parler.
 
 ## Dans le code

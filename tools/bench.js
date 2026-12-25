@@ -54,7 +54,8 @@ function summary(rounds) {
   const share = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
   const won = over.filter((r) => r.winner === 'mould').length / over.length;
   const seconds = over.map((r) => r.duration / 1000).sort((a, b) => a - b);
-  const [mould, healthy, nobody] = ['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]));
+  /** « 50, 20, 30 % » */
+  const split = (values) => `${values.map((n) => share(n, values.reduce((a, b) => a + b, 0))).join(', ')} %`;
   return {
     'moisis gagnants': `${Math.round(100 * won)} % ± ${Math.round(196 * Math.sqrt((won * (1 - won)) / over.length))}`,
     'par missions': `${share(over.filter((r) => r.byTasks).length, over.length)} %`,
@@ -62,7 +63,8 @@ function summary(rounds) {
     éliminations: each((r) => r.kills),
     'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %`,
     réunions: each((r) => r.meetings),
-    'exclus : moisi, sain, personne': `${[mould, healthy, nobody].map((n) => share(n, mould + healthy + nobody)).join(', ')} %`,
+    'exclus : moisi, sain, personne': split(['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]))),
+    'votes des sains : moisi, sain, blanc': split(['mould', 'healthy', 'blank'].map((who) => sum((r) => r.votes[who]))),
     sabotages: each((r) => r.sabotages),
     'missions en double': `${share(sum((r) => r.shared), sum((r) => r.works))} %`,
     'figé après une attaque *': per100((r) => r.frozen),
