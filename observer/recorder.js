@@ -9,6 +9,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { TILE } from '../shared/map.js';
+import { PLACES } from '../shared/sabotage.js';
 import { stopOf } from '../shared/tasks.js';
 import { summarize } from './summary.js';
 
@@ -141,6 +142,7 @@ export class Recorder {
   #placeOf(player, action, target) {
     if (action === 'kill') return this.#game.players.get(target)?.position;
     if (action === 'report') return this.#game.bodies.find((b) => b.id === target);
+    if (action === 'fix') return Object.hasOwn(PLACES, target) ? PLACES[target] : null;
     if (action === 'work' || action === 'done') return player.tasks.has(target) ? stopOf(target, player.iceUntil > 0) : null;
     return null;
   }

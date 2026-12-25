@@ -16,10 +16,12 @@
   <div id="place">
     <strong id="room"></strong><span id="role"></span><span id="info"></span>
     <div id="gauge" hidden><span id="gauge-bar"></span></div>
+    <p id="alarm" hidden></p>
     <ul id="tasks"></ul>
   </div>
   <button id="map-button" type="button" aria-pressed="false">Carte</button>
   <button id="start" type="button" hidden></button>
+  <div id="sabotages" role="group" aria-label="Sabotages" hidden></div>
   <div id="actions">
     <button id="use" type="button" hidden></button>
     <button id="attack" type="button" hidden></button>
@@ -46,6 +48,7 @@
     <div>
       <h2 id="meeting-title"></h2>
       <p id="meeting-reason"></p>
+      <p id="meeting-repairs"></p>
       <p id="meeting-temperature"></p>
     </div>
     <strong id="meeting-clock" role="timer"></strong>

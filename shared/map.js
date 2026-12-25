@@ -43,7 +43,8 @@ export const CORRIDORS = LINKS.map(([a, b, dir, line]) => {
 });
 
 // Drawn at (x, y, w, h); only the bottom `solid` units block the way, so that
-// characters can walk behind the object. A `flat` one lies on the floor.
+// characters can walk behind the object. A `flat` one lies on the floor or hangs on a side wall.
+// `id` tells apart two objects with the same drawing.
 export const DECOR = [
   { sprite: 'glacons', x: 318, y: 338, w: 72, h: 66, solid: 30 },
   { sprite: 'grille', x: 296, y: 230, w: 88, h: 58, solid: 14 },
@@ -60,11 +61,17 @@ export const DECOR = [
   { sprite: 'bouteilles', x: 1136, y: 1198, w: 116, h: 138, solid: 30 },
   { sprite: 'radis', x: 800, y: 1264, w: 76, h: 72, solid: 26 },
   { sprite: 'ecoulement', x: 520, y: 1262, w: 76, h: 50, flat: true },
+  { id: 'haute', sprite: 'poignee', x: 1238, y: 246, w: 24, h: 72, flat: true },
+  { id: 'basse', sprite: 'poignee', x: 1238, y: 1114, w: 24, h: 72, flat: true },
 ];
 
-// The egg timer calls meetings: this is the middle of its base.
-const timer = DECOR.find((d) => d.sprite === 'minuteur');
-export const BELL = { x: timer.x + timer.w / 2, y: timer.y + timer.h - timer.solid / 2 };
+/** The middle of the base of an object, where it touches the floor, and its `top`. */
+export function baseOf(id) {
+  const d = DECOR.find((item) => (item.id ?? item.sprite) === id);
+  return { x: d.x + d.w / 2, y: d.y + d.h - (d.flat ? d.h : d.solid) / 2, top: d.y };
+}
+
+export const BELL = baseOf('minuteur'); // the egg timer calls meetings
 
 export const WORLD = { x: 64, y: 200, w: 1250, h: 1170 };
 

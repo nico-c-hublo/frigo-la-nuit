@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { isCharacter } from './shared/characters.js';
 import { BELL, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
+import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
 import { ICE, TASKS, stopOf } from './shared/tasks.js';
 import {
   BELLS,
@@ -11,7 +12,12 @@ import {
   BLANK,
   COLD,
   COOLDOWN_MS,
+  DOOR_AGAIN_MS,
+  DOOR_PUSH_MS,
+  DOOR_SHUTS_MS,
+  DOOR_WARMS_MS,
   FIRST_COOLDOWN_MS,
+  FIRST_SABOTAGE_MS,
   ICE_MS,
   KILL_RANGE,
   LIVE_TEMPERATURE,
@@ -22,6 +28,7 @@ import {
   REPORT_RANGE,
   RESULT_MS,
   REVEAL_MS,
+  SABOTAGE_MS,
   TASKS_EACH,
   VERDICT_MS,
   VISION,
@@ -54,6 +61,9 @@ export class Game {
   endsAt = 0;
   result = null;
   meeting = null; // {caller, body, votes: voter id -> target id, verdict}
+  broken = null; // the sabotage under way: {kind, since, warmsAt, heldSince, held}
+  #repairs = []; // since the last meeting: {kind, by: names}
+  #sabotageAt = 0; // next possible sabotage
   #bellAt = 0; // next possible meeting without a body
   #temperature = WARM; // as last shown to everyone
   #nextId = 1;
@@ -111,6 +121,7 @@ export class Game {
       tasks: new Map(), // id -> done; those of the mould are only for show
       work: null, // {id, since}: the task in front of them
       iceUntil: 0, // carrying ice until it melts; 0: empty-handed
+      fixing: null, // {place, since}: the bulb being changed, or the handle being pushed
     };
     this.players.set(player.id, player);
     this.onEvent('join', { who: player.id });
@@ -124,6 +135,7 @@ export class Game {
     if (this.players.get(player.id) !== player) return;
     if (abrupt && this.phase !== 'lobby' && this.phase !== 'over') {
       player.goneAt = this.now();
+      player.fixing = null;
       player.send = () => {};
       this.onEvent('drop', { who: player.id });
     } else this.#remove(player);
@@ -161,7 +173,9 @@ export class Game {
       ...(player.mould && {
         mates: this.#moulds().filter((p) => p !== player).map((p) => p.id),
         cooldown: Math.max(0, Math.round(player.readyAt - now)),
+        sabotageWait: Math.max(0, Math.round(this.#sabotageAt - now)),
       }),
+      sabotage: this.#alarm(),
       ...(this.phase === 'play' && {
         bell: { left: player.bells, wait: Math.max(0, Math.round(this.#bellAt - now)) },
         tasks: [...player.tasks],
@@ -173,6 +187,15 @@ export class Game {
     });
   }
 
+  /** Everyone hears about a sabotage, and which handles are held; never who did it. */
+  #alarm() {
+    if (!this.broken) return null;
+    const { kind, since, warmsAt, held } = this.broken;
+    if (kind !== 'door') return { kind, held };
+    // `warms`: until the next task is undone, or null when the door will have closed by then.
+    return { kind, held, warms: warmsAt < since + DOOR_SHUTS_MS ? Math.max(0, Math.round(warmsAt - this.now())) : null };
+  }
+
   /** Who has voted is public, for whom stays secret until the verdict. */
   #meetingFor(player) {
     const { caller, body, votes, verdict } = this.meeting;
@@ -180,6 +203,7 @@ export class Game {
       caller,
       body,
       dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
+      repairs: this.#repairs,
       voted: [...votes.keys()],
       mine: votes.get(player.id) ?? null,
       verdict,
@@ -190,7 +214,8 @@ export class Game {
     if (viewer === other || viewer.ghost || this.phase === 'lobby' || this.phase === 'over') return true;
     if (other.ghost) return false;
     if (this.phase !== 'play') return true;
-    return canSeeCharacter(viewer.position, other.position, viewer.mould ? VISION.mould : VISION.healthy);
+    const sight = this.broken?.kind === 'light' ? VISION.dark : VISION.healthy;
+    return canSeeCharacter(viewer.position, other.position, viewer.mould ? VISION.mould : sight);
   }
 
   #appearance(player) {
@@ -222,6 +247,7 @@ export class Game {
       left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - now)),
       temperature: this.#realTemperature(),
       shown: this.#temperature,
+      sabotage: this.broken?.kind ?? null,
       players: [...this.players.values()].map((p) => [
         ...this.#appearance(p),
         p.work?.id ?? 0,
@@ -249,6 +275,7 @@ export class Game {
       player.lastMove = -Infinity;
       return;
     }
+    player.fixing = null; // walking away is letting go
     player.position = step(player.position, dx, dy, player.ghost);
     player.lastMove = now;
     if (dx) player.facing = dx > 0 ? 1 : -1;
@@ -262,6 +289,8 @@ export class Game {
     this.phase = 'play';
     this.#temperature = WARM;
     this.#bellAt = now + BELL_DELAY_MS;
+    this.#sabotageAt = now + FIRST_SABOTAGE_MS;
+    this.#repairs = [];
     for (const player of players) {
       this.#reset(player);
       player.bells = BELLS;
@@ -290,7 +319,7 @@ export class Game {
     const witnesses = [...this.players.values()].filter(
       (p) => p !== player && p !== target && !p.ghost && p.goneAt === null && this.#sees(p, player),
     );
-    Object.assign(target, { ghost: true, work: null, iceUntil: 0 });
+    Object.assign(target, { ghost: true, work: null, iceUntil: 0, fixing: null });
     this.bodies.push({ id: target.id, name: target.name, character: target.character, ...target.position });
     player.readyAt = now + COOLDOWN_MS;
     player.revealedUntil = now + REVEAL_MS;
@@ -320,6 +349,7 @@ export class Game {
   /** Stands in front of a task, or takes the ice that will have to be carried. */
   work(player, id) {
     if (!this.#canWork(player, id)) return;
+    player.fixing = null;
     if (id === ICE) {
       if (player.iceUntil) return;
       player.iceUntil = this.now() + ICE_MS;
@@ -363,6 +393,82 @@ export class Game {
     this.#temperature = this.#realTemperature();
   }
 
+  // --- Sabotage
+
+  /** From afar, by any mould still alive, one at a time. */
+  sabotage(player, kind) {
+    const now = this.now();
+    if (this.phase !== 'play' || !player.mould || player.ghost || !Object.hasOwn(SABOTAGES, kind)) return;
+    if (this.broken || now < this.#sabotageAt) return;
+    this.broken = { kind, since: now, warmsAt: now + DOOR_WARMS_MS, heldSince: null, held: [] };
+    this.onEvent('sabotage', { who: player.id, what: kind });
+    this.#announce();
+  }
+
+  /** Starts changing the bulb, or leans on a handle. The mould may do it too. */
+  fix(player, place) {
+    if (this.phase !== 'play' || player.ghost || !this.broken || player.fixing?.place === place) return;
+    if (!SABOTAGES[this.broken.kind].places.includes(place)) return;
+    if (!canSee(player.position, PLACES[place], WORK_RANGE + TOLERANCE)) return;
+    Object.assign(player, { work: null, fixing: { place, since: this.now() } });
+    this.onEvent('fix', { who: player.id, place });
+  }
+
+  /** The new bulb is in. The door closes by itself once it has been pushed long enough. */
+  finishFix(player) {
+    if (player.fixing?.place !== BULB || this.now() - player.fixing.since < MIN_WORK_MS) return;
+    this.#repaired([player]);
+  }
+
+  #watchDoor() {
+    const now = this.now();
+    const { broken } = this;
+    const pushing = [...this.players.values()].filter((p) => p.fixing);
+    const held = SABOTAGES.door.places.filter((place) => pushing.some((p) => p.fixing.place === place));
+    broken.heldSince = held.length === SABOTAGES.door.places.length ? (broken.heldSince ?? now) : null;
+    if (broken.heldSince !== null && now - broken.heldSince >= DOOR_PUSH_MS) return this.#repaired(pushing);
+    if (now - broken.since >= DOOR_SHUTS_MS) {
+      this.onEvent('shut', {});
+      return this.#mended();
+    }
+    const changed = held.join() !== broken.held.join();
+    broken.held = held;
+    if (now >= broken.warmsAt) this.#warmUp();
+    else if (changed) this.#announce();
+  }
+
+  /** Those of the mould are undone too, or its list would betray it. */
+  #warmUp() {
+    this.broken.warmsAt += DOOR_AGAIN_MS;
+    const undone = [];
+    for (const player of this.players.values()) {
+      const [id] = this.#shuffle([...player.tasks.keys()].filter((task) => player.tasks.get(task)));
+      if (id === undefined) continue;
+      player.tasks.set(id, false);
+      undone.push([player.id, id]);
+    }
+    this.onEvent('warm', { undone });
+    this.#announce();
+  }
+
+  #repaired(by) {
+    this.#repairs.push({ kind: this.broken.kind, by: by.map((p) => p.name) });
+    this.onEvent('repaired', { what: this.broken.kind, by: by.map((p) => p.id) });
+    this.#mended();
+  }
+
+  #mended() {
+    this.#stopSabotage();
+    this.#sabotageAt = this.now() + SABOTAGE_MS;
+    this.#announce();
+    this.#checkEnd(); // the last task may have been done while the door was open
+  }
+
+  #stopSabotage() {
+    this.broken = null;
+    for (const player of this.players.values()) player.fixing = null;
+  }
+
   // --- Meetings
 
   report(player, bodyId) {
@@ -374,7 +480,7 @@ export class Game {
   }
 
   ringBell(player) {
-    if (this.phase !== 'play' || player.ghost || !player.bells || this.now() < this.#bellAt) return;
+    if (this.phase !== 'play' || player.ghost || !player.bells || this.broken || this.now() < this.#bellAt) return;
     if (!canSee(player.position, BELL, BELL_RANGE + TOLERANCE)) return;
     player.bells -= 1;
     this.onEvent('bell', { who: player.id });
@@ -384,6 +490,7 @@ export class Game {
   #meet(caller, body) {
     this.phase = 'meeting';
     this.endsAt = this.now() + MEETING_MS;
+    this.#stopSabotage();
     this.#readThermometer();
     this.meeting = {
       caller: caller.name,
@@ -442,7 +549,9 @@ export class Game {
     const now = this.now();
     this.phase = 'play';
     this.meeting = null;
+    this.#repairs = [];
     this.#bellAt = now + BELL_DELAY_MS;
+    this.#sabotageAt = now + FIRST_SABOTAGE_MS;
     for (const mould of this.#moulds()) mould.readyAt = now + FIRST_COOLDOWN_MS;
     this.#checkEnd();
     if (this.phase !== 'play') return;
@@ -456,8 +565,10 @@ export class Game {
     for (const player of [...this.players.values()]) {
       if (player.goneAt !== null && now - player.goneAt > RETURN_MS) this.#remove(player);
     }
-    if (this.phase === 'play') this.#meltIce();
-    else if (this.phase === 'meeting' && (now >= this.endsAt || this.#everyoneVoted())) this.#closeVote();
+    if (this.phase === 'play') {
+      this.#meltIce();
+      if (this.broken?.kind === 'door') this.#watchDoor();
+    } else if (this.phase === 'meeting' && (now >= this.endsAt || this.#everyoneVoted())) this.#closeVote();
     else if (this.phase === 'verdict' && now >= this.endsAt) this.#backToPlay();
     else if (this.phase === 'over' && now >= this.endsAt) this.#backToLobby();
   }
@@ -485,6 +596,7 @@ export class Game {
       tasks: new Map(),
       work: null,
       iceUntil: 0,
+      fixing: null,
       position: { ...SPAWNS[player.spawn] },
     });
   }
@@ -496,12 +608,13 @@ export class Game {
     const moulds = alive.filter((p) => p.mould).length;
     if (!moulds) this.#end('healthy', 'Il n’y a plus de moisi dans le frigo.');
     else if (moulds >= alive.length - moulds) this.#end('mould', 'Il ne reste plus assez d’aliments sains.');
-    else if (this.#progress() === 1) this.#end('healthy', `Le frigo est revenu à ${COLD} °C.`);
+    else if (this.#progress() === 1 && this.broken?.kind !== 'door') this.#end('healthy', `Le frigo est revenu à ${COLD} °C.`);
   }
 
   #end(winner, reason) {
     this.phase = 'over';
     this.meeting = null;
+    this.#stopSabotage();
     this.#readThermometer();
     this.endsAt = this.now() + RESULT_MS;
     this.result = {

@@ -37,6 +37,8 @@ button { font: 600 18px/1 var(--title); border: 3px solid var(--ink); border-rad
 button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outline-offset: 2px; }
 #gauge { height: 8px; margin: 5px 0 3px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
 #gauge-bar { display: block; height: 100%; border-radius: 4px; background: #5cc3ee; }
+#alarm { margin: 6px 0; padding: 5px 9px; border-radius: 9px; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: pre-line; background: #b3261e; }
+#alarm::first-line { font: 600 15px/1.4 var(--title); }
 #tasks { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
 #tasks:empty { display: none; }
 #tasks span { color: var(--light); }
@@ -56,6 +58,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
   color: var(--ink);
   background: var(--yolk);
 }
+#sabotages {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#sabotages button { min-height: 52px; min-width: 236px; padding: 0 18px; pointer-events: auto; color: #fff; background: #1f6f4a; }
+#sabotages button:disabled { background: rgb(41 66 78 / 0.95); color: var(--light); cursor: default; }
 #start:disabled { color: #fff; background: rgb(12 28 37 / 0.85); cursor: default; }
 #actions {
   position: fixed;
@@ -95,6 +107,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
   pointer-events: none;
   color: var(--ink);
   background: var(--light);
+}
+
+@media (orientation: portrait), (max-height: 500px) {
+  #toast { top: 62%; } /* under our own character, not over the list of tasks */
 }
 
 #task { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(12 28 37 / 0.45); }

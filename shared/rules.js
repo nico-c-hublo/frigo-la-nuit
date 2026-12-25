@@ -1,9 +1,9 @@
 import { TILE } from './map.js';
 
 export const MIN_PLAYERS = 4;
-export const mouldCount = (players) => (players >= 7 ? 2 : 1);
+export const mouldCount = (players) => (players >= 8 ? 2 : 1);
 
-export const VISION = { healthy: 6 * TILE, mould: 8.5 * TILE };
+export const VISION = { healthy: 6 * TILE, dark: 3 * TILE, mould: 8.5 * TILE }; // `dark`: the healthy, when the light is off
 export const KILL_RANGE = 2 * TILE;
 export const FIRST_COOLDOWN_MS = 10_000;
 export const COOLDOWN_MS = 20_000;
@@ -13,6 +13,13 @@ export const REPORT_RANGE = 3 * TILE;
 export const BELL_RANGE = 3.5 * TILE;
 export const BELLS = 1; // meetings each player can call without a body
 export const BELL_DELAY_MS = 15_000; // after the start and after each meeting
+
+export const FIRST_SABOTAGE_MS = 10_000; // after the start and after each meeting
+export const SABOTAGE_MS = 15_000; // after each repair, for all the moulds together
+export const DOOR_PUSH_MS = 3_000; // both handles at once
+export const DOOR_WARMS_MS = 30_000; // left open, the door undoes one task of everybody…
+export const DOOR_AGAIN_MS = 15_000; // …then another…
+export const DOOR_SHUTS_MS = 60_000; // …until it closes by itself: a round must always be able to end
 
 export const MEETING_MS = 75_000; // cut short once everyone has voted
 export const VERDICT_MS = 9_500;

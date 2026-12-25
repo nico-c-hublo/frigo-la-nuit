@@ -19,7 +19,11 @@ Neuf serveurs en parallèle, bots seulement, environ quatre minutes et demie. On
 
 Aucune partie n'a été gagnée par les missions : les deux victoires des sains viennent d'un vote.
 
+Une simulation accélérée, faite le même jour sur 300 parties par taille de table, confirme ces tendances. Elle corrige un point : à 5 joueurs, 9 % des parties se gagnent par les missions. La mesure ci-dessus s'arrêtait trop tôt pour les voir.
+
 ## Défauts des bots
+
+Proposition d'ensemble : [bots.md](bots.md). Corriger seulement les défauts 1 et 2 ne change presque pas qui gagne.
 
 1. **Le moisi reste figé après avoir attaqué.** Sur 54 éliminations qui n'ont pas fini la partie, il est resté immobile plus d'une seconde à côté du corps 20 fois, jusqu'à 8,1 s.
    Cause : `waitUntil`, dans `tools/bots.js`, garde la fin prévue de la mission qu'il a quittée pour attaquer.
@@ -29,17 +33,23 @@ Aucune partie n'a été gagnée par les missions : les deux victoires des sains 
 3. **Les sains votent presque au hasard.** Sur 97 votes de bots sains, 10 désignaient un moisi vu en train d'attaquer, 42 étaient blancs et 45 visaient quelqu'un au hasard. D'où 24 réunions sur 27 sans exclusion.
    Piste : retenir qui on a croisé, où et quand, et soupçonner ceux qui étaient près du corps.
 4. **Les bots font souvent la même mission en même temps.** Une mission sur quatre (91 sur 365) commence alors qu'un autre bot est déjà sur la même. Ils la tirent au hasard, sans regarder la distance ni les autres.
-   Piste : préférer une mission proche.
+   Préférer la mission la plus proche ne marche pas : tout le monde part du même endroit, et la part de missions simultanées monte de 17 à 35 % à 5 joueurs, de 32 à 46 % à 10.
+   Piste : des préférences propres à chaque bot. À 10 joueurs pour huit missions, il en restera toujours.
+5. **Un bot peut rester coincé en allant vers un corps.** Il marche en ligne droite, sans contourner les murs. Vu dans 2 parties simulées sur 267, avec les défauts 1 et 2 corrigés : deux bots contre un angle de mur, pendant 20 minutes. Pas vu en 3 000 parties avec les bots actuels, mais le code en cause est le même.
+   Cause : `walkTowards(body, distance)`, dans `tools/bots.js`.
+   Piste : calculer un vrai trajet, comme pour les missions.
 
 ## Équilibre du jeu
 
-- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. À revoir une fois les défauts des bots corrigés, sinon on réglerait le jeu sur leurs erreurs. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
+- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. D'après la simulation, de meilleurs bots rééquilibrent les parties à 10, pas à 7 : voir [bots.md](bots.md). À régler quand les joueurs pourront se parler. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
+- **Depuis, il n'y a qu'un moisi à 7 joueurs**, et les sabotages existent. Avec les mêmes bots, les moisis gagnent 79 % des parties à 7, 91 % à 5, 98 % ou plus à 8 et 10. Détail dans [sabotages.md](sabotages.md).
+- **Les victoires par missions ont presque disparu avec les bots** (4 % à 7, 0 % ailleurs), parce que réparer prend du temps. Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
 ## Prochaines étapes du jeu
 
-- Les sabotages.
-- Les passages secrets du moisi.
+- Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
+- Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.
 
 ## Outils

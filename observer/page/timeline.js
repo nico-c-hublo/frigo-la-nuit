@@ -83,6 +83,14 @@ export function createTimeline(canvas, tip, stamp, { onSeek, onSelect }) {
     });
   }
 
+  function drawSabotages() {
+    ctx.fillStyle = 'rgb(235 98 99 / 0.22)';
+    for (const { at, to } of recording.sabotages) {
+      const x = xOf(at);
+      ctx.fillRect(x, AXIS, Math.max(2, xOf(Math.min(to, recording.end)) - x), height - AXIS - 4);
+    }
+  }
+
   /** The colder, the higher: the healthy win when it reaches the top. */
   function drawCooling() {
     const bottom = AXIS + COOLING - 4;
@@ -238,6 +246,7 @@ export function createTimeline(canvas, tip, stamp, { onSeek, onSelect }) {
       ctx.clearRect(0, 0, width, height);
       if (!recording.frames.length) return;
       drawMeetings();
+      drawSabotages();
       drawAxis(at);
       drawCooling();
       lanes.forEach((player, i) => drawLane(player, i, selected, at));

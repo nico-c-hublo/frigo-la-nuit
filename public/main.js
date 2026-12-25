@@ -14,6 +14,7 @@ import {
   WARM,
   WORK_RANGE,
 } from '/shared/rules.js';
+import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { ICE, TASKS, stopOf } from '/shared/tasks.js';
 import { canSee } from '/shared/vision.js';
 import { createInput } from './input.js';
@@ -36,13 +37,13 @@ const meeting = createMeeting((id) => send({ t: 'vote', id }));
 const work = createWork({
   onStart(id) {
     input.release();
-    send({ t: 'work', id });
+    send({ t: id === BULB ? 'fix' : 'work', id });
   },
-  onDone: (id) => send({ t: 'done', id }),
+  onDone: (id) => send({ t: id === BULB ? 'fixed' : 'done', id }),
 });
-// Until a sabotage turns the light off, the only way to see the fridge in the dark.
+// To look at the fridge in the dark without a sabotage. It hides nothing more.
 const DARK = new URLSearchParams(location.search).has('nuit-noire');
-const LOBBY = { phase: 'lobby', ghost: false, mould: false, mates: [], tasks: [], endsAt: 0, readyAt: 0, iceUntil: 0 };
+const LOBBY = { phase: 'lobby', ghost: false, mould: false, mates: [], tasks: [], sabotage: null, endsAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
 
 export const game = {
   me: null, // {id, position, previous, drift, facing, moving, look}
@@ -52,7 +53,8 @@ export const game = {
   roster: new Map(),
   bodies: [],
   target: null, // id of the player an attack would hit
-  use: null, // what the action button does here: {kind: 'report', id}, {kind: 'task', id} or {kind: 'bell'}
+  use: null, // what the action button does here: {kind: 'report', id}, {kind: 'fix', id}, {kind: 'task', id} or {kind: 'bell'}
+  pushing: null, // the handle of the door we lean on, until we move
   ping: null,
   overview: false,
 };
@@ -167,7 +169,7 @@ function showRole({ mould, mates, moulds }) {
     showNotice({
       art: [picture(`${myCharacter()}-mould`)],
       title: 'Tu es le moisi',
-      text: `Élimine les autres sans te faire voir. Fais semblant de travailler : tes missions ne comptent pas.${others.length ? `\nTon complice : ${names(others)}.` : ''}`,
+      text: `Élimine les autres sans te faire voir. Fais semblant de travailler : tes missions ne comptent pas.\nDepuis la carte, tu peux couper la lumière ou ouvrir la porte.${others.length ? `\nTon complice : ${names(others)}.` : ''}`,
       tone: 'mould',
       duration: ROLE_NOTICE_MS,
     });
@@ -250,6 +252,7 @@ const send = connect({
     const position = { x, y };
     game.me = { id, position, previous: position, drift: { x: 0, y: 0 }, facing: 1, moving: false, look: LOOK.normal };
     game.pending = [];
+    game.pushing = null;
     game.sequence = 0;
     game.bodies = [];
     wanted.token = token; // lets us take our place back after a lost connection
@@ -267,13 +270,16 @@ const send = connect({
       ...message,
       endsAt: now + message.left,
       readyAt: now + (message.cooldown ?? 0),
+      sabotageAt: now + (message.sabotageWait ?? 0),
+      warmsAt: message.sabotage?.warms ? now + message.sabotage.warms : null,
       bellAt: now + (message.bell?.wait ?? 0),
       iceUntil: message.ice ? now + message.ice : 0,
     };
     const { phase, ghost } = message;
     const changed = phase !== before.phase;
     const seated = phase === 'meeting' || phase === 'verdict';
-    if (changed || ghost !== before.ghost) work.close();
+    if (changed || ghost !== before.ghost || (work.id === BULB && !message.sabotage)) work.close();
+    if (!message.sabotage || ghost) game.pushing = null;
     if (changed) {
       toggleMap(false);
       hideNotice();
@@ -294,7 +300,7 @@ const send = connect({
     else if (phase === 'play' && !changed && before.iceUntil && !message.ice) {
       const delivered = message.tasks.find(([id]) => id === ICE)[1];
       toast(delivered ? 'Glaçons livrés !' : 'Tes glaçons ont fondu. Il faut en reprendre.');
-    }
+    } else if (phase === 'play' && !changed) tellSabotage(before, message);
   },
   state({ ack, players, bodies }) {
     const { me } = game;
@@ -318,6 +324,15 @@ const send = connect({
   },
 });
 setInterval(() => send({ t: 'ping', at: performance.now() }), 2000);
+
+/** What has just been broken, repaired, or undone by the open door. */
+function tellSabotage(before, { sabotage, tasks }) {
+  const wasDone = new Set(before.tasks.filter(([, done]) => done).map(([id]) => id));
+  const undone = tasks.find(([id, done]) => !done && wasDone.has(id));
+  if (undone) toast(`Le frigo se réchauffe. À refaire : ${TASKS[undone[0]].title.toLowerCase()}.`);
+  else if (sabotage && !before.sabotage) toast(SABOTAGES[sabotage.kind].alarm);
+  else if (!sabotage && before.sabotage) toast(before.sabotage.kind === 'door' ? 'La porte est refermée.' : 'La lumière est revenue.');
+}
 
 /** Restart from what the server confirmed, then replay what it has not seen yet. */
 function reconcile(ack, confirmed) {
@@ -360,10 +375,18 @@ function attack() {
 function use() {
   if (game.use?.kind === 'report') send({ t: 'report', id: game.use.id });
   else if (game.use?.kind === 'bell') send({ t: 'bell' });
-  else if (game.use?.kind === 'task') {
+  else if (game.use?.kind === 'fix') {
+    const { id } = game.use;
+    if (id === BULB) work.start(id, PLACES[id].title);
+    else if (game.pushing !== id) {
+      input.release();
+      game.pushing = id;
+      send({ t: 'fix', id });
+    }
+  } else if (game.use?.kind === 'task') {
     const { id } = game.use;
     if (id === ICE) send({ t: game.status.iceUntil ? 'done' : 'work', id });
-    else work.start(id);
+    else work.start(id, TASKS[id].title);
   }
 }
 // Not `click`: some phones do not send it while another finger is on the stick.
@@ -372,6 +395,16 @@ for (const [id, action] of [['attack', attack], ['use', use]]) {
     event.preventDefault();
     action();
   });
+}
+
+for (const [kind, { title }] of Object.entries(SABOTAGES)) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: title });
+  button.addEventListener('click', () => {
+    send({ t: 'sabotage', id: kind });
+    toggleMap(false);
+    button.blur();
+  });
+  $('sabotages').append(button);
 }
 
 addEventListener('keydown', (event) => {
@@ -403,6 +436,7 @@ function updateHud(now) {
   setText($('info'), game.ping === null ? summary : `${summary} · ${game.ping} ms`);
   $('gauge').hidden = status.phase !== 'play';
   $('gauge-bar').style.width = `${((WARM - status.temperature) / (WARM - COLD)) * 100}%`;
+  updateSabotage(now, role);
   updateTasks(now);
 
   const missing = MIN_PLAYERS - roster.size;
@@ -422,12 +456,35 @@ function updateHud(now) {
     setText($('use'), 'Signaler');
   } else if (game.use?.kind === 'bell') {
     const wait = Math.ceil((status.bellAt - now) / 1000);
-    $('use').setAttribute('aria-disabled', !status.bell.left || wait > 0);
-    setText($('use'), !status.bell.left ? 'Déjà utilisé' : wait > 0 ? `Réunion ${wait}` : 'Réunion');
+    $('use').setAttribute('aria-disabled', !status.bell.left || wait > 0 || Boolean(status.sabotage));
+    setText($('use'), status.sabotage ? 'Minuteur bloqué' : !status.bell.left ? 'Déjà utilisé' : wait > 0 ? `Réunion ${wait}` : 'Réunion');
   } else if (game.use) {
-    $('use').setAttribute('aria-disabled', false);
-    setText($('use'), game.use.verb);
+    const pushing = game.use.kind === 'fix' && game.pushing === game.use.id;
+    $('use').setAttribute('aria-disabled', pushing);
+    setText($('use'), pushing ? 'Tu tiens' : game.use.verb);
   }
+}
+
+/** The alarm, with where to go; and for the mould, what it can break, on the map. */
+function updateSabotage(now, role) {
+  const { sabotage, warmsAt, sabotageAt } = game.status;
+  $('alarm').hidden = !sabotage;
+  if (sabotage) {
+    const { alarm, places } = SABOTAGES[sabotage.kind];
+    const where = places.map((id) => {
+      const { title, room } = PLACES[id];
+      return `${title}, ${shortName(room).toLowerCase()}${sabotage.kind === 'door' ? (sabotage.held.includes(id) ? ' : tenue' : ' : personne') : ''}`;
+    });
+    const rest = warmsAt === null ? [] : [`Une mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s`];
+    setText($('alarm'), [alarm, ...where, ...rest].join('\n'));
+  }
+  $('sabotages').hidden = role !== 'mould' || !game.overview || Boolean(sabotage);
+  const wait = Math.ceil((sabotageAt - now) / 1000);
+  Object.values(SABOTAGES).forEach(({ title }, i) => {
+    const button = $('sabotages').children[i];
+    button.disabled = wait > 0;
+    setText(button, wait > 0 ? `${title} (${wait})` : title);
+  });
 }
 
 /** What is left to do, with where to go now. The mould has the same list, for show. */
@@ -455,7 +512,7 @@ function updateTasks(now) {
   );
 }
 
-/** A body in reach comes first, then the nearest task or the egg timer. The server checks again. */
+/** A body in reach comes first, then a repair, then the nearest task or the egg timer. The server checks again. */
 function findUse() {
   const { me, status, bodies } = game;
   if (status.phase !== 'play') return null;
@@ -466,6 +523,8 @@ function findUse() {
       .sort((a, b) => distance(a) - distance(b))[0];
   const body = !status.ghost && nearest(bodies, REPORT_RANGE);
   if (body) return { kind: 'report', id: body.id };
+  const repair = !status.ghost && nearest(repairsLeft(), WORK_RANGE);
+  if (repair) return { kind: 'fix', ...repair };
   const places = tasksLeft().map((stop) => ({ kind: 'task', ...stop }));
   if (!status.ghost && distance(BELL) <= BELL_RANGE) places.push({ kind: 'bell', ...BELL });
   return nearest(places, WORK_RANGE) ?? null;
@@ -473,6 +532,8 @@ function findUse() {
 
 const tasksLeft = () =>
   game.status.tasks.filter(([, done]) => !done).map(([id]) => ({ ...stopOf(id, game.status.iceUntil > 0), id }));
+
+const repairsLeft = () => (game.status.sabotage ? SABOTAGES[game.status.sabotage.kind].places.map((id) => ({ ...PLACES[id], id })) : []);
 
 /** The nearest player an attack could hit. The server checks again. */
 function findTarget(players) {
@@ -502,6 +563,7 @@ function tick() {
     return;
   }
   if (work.open) work.close(); // walking away
+  game.pushing = null;
   const s = ++game.sequence;
   send({ t: 'input', s, x, y });
   game.pending.push({ s, x, y });
@@ -539,18 +601,21 @@ function frame(now) {
     work.frame(elapsed / 1000);
   }
   const limited = me && status.phase === 'play' && !status.ghost;
+  const dark = status.sabotage?.kind === 'light';
+  const healthySight = dark ? VISION.dark : VISION.healthy;
+  const markers = [...tasksLeft(), ...(status.ghost ? [] : repairsLeft().map((place) => ({ ...place, urgent: true })))];
   renderer.draw({
     players,
     bodies: game.bodies,
-    markers: tasksLeft().map((stop) => ({ ...stop, near: stop.id === game.use?.id })),
+    markers: markers.map((marker) => ({ ...marker, near: marker.id === game.use?.id })),
     camera,
-    radius: limited ? (status.mould ? VISION.mould : VISION.healthy) : null,
+    radius: limited ? (status.mould ? VISION.mould : healthySight) : null,
     targetId: game.target,
     reportId: game.use?.kind === 'report' ? game.use.id : null,
     stick: input.stick,
     reach: input.fullPush,
-    overview: game.overview && Boolean(me),
-    dark: DARK,
+    overview: game.overview && me ? { top: $('place').getBoundingClientRect().bottom + 8 } : null,
+    dark: dark || DARK,
     temperature: degrees(status.temperature ?? WARM),
     now,
   });

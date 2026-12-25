@@ -1,4 +1,4 @@
-// The fifteen objects of shared/map.js, redrawn in the same boxes: nothing moves, nothing blocks differently.
+// The objects of shared/map.js, redrawn in the same boxes: nothing moves, nothing blocks differently.
 import { INK, el, fade, rr } from './brush.js';
 
 const L = 1.5; // between the outline of the characters and the old 4 units
@@ -195,6 +195,13 @@ export const OBJECTS = {
     b.line('M42 42 C53 47 36 56 46 66 C50 71 47 76 43 78', '#4E6673', 6);
     b.line('M12.500 74 V24 Q13 15 24 12.500', fade('#ffffff', 0.4), 1.4);
     for (let y = 52; y < 80; y += 7) b.line(`M34 ${y} l4 -1.500`, fade('#7FC4E2', 0.9), 1.4);
+  },
+  poignee(b) {
+    // On the inside of the door, seen from the side
+    b.shape(rr(15, 2, 8, 68, 3), '#DCE7EB', { ...o, dx: 1.6 });
+    b.line('M19 9 V9.100 M19 63 V63.100', '#5D7684', 2.6);
+    b.shape('M17 12 H9 Q3 12 3 19 V53 Q3 60 9 60 H17 V53 H11.500 Q10 53 10 51 V21 Q10 19 11.500 19 H17 Z', '#E5533D', { ...o, dx: 2 });
+    b.line('M5.600 21 V50', fade('#ffffff', 0.7), 1.8);
   },
   ecoulement(b) {
     b.fill('M4 28 C-2 12 20 4 38 6 C60 0 80 12 74 28 C78 44 52 50 38 47 C18 52 2 44 4 28 Z', fade('#8FD0E0', 0.5));

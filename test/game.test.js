@@ -3,18 +3,25 @@ import test from 'node:test';
 import { Game, RETURN_MS } from '../game.js';
 import { CHARACTERS } from '../shared/characters.js';
 import { BELL, roomCentre } from '../shared/map.js';
+import { PLACES } from '../shared/sabotage.js';
 import { ICE, TASKS } from '../shared/tasks.js';
 import {
   BELL_DELAY_MS,
   BLANK,
   COLD,
   COOLDOWN_MS,
+  DOOR_AGAIN_MS,
+  DOOR_PUSH_MS,
+  DOOR_SHUTS_MS,
+  DOOR_WARMS_MS,
   FIRST_COOLDOWN_MS,
+  FIRST_SABOTAGE_MS,
   ICE_MS,
   LOOK,
   MEETING_MS,
   MIN_WORK_MS,
   RESULT_MS,
+  SABOTAGE_MS,
   TASKS_EACH,
   VERDICT_MS,
   WARM,
@@ -54,7 +61,7 @@ const ids = (game, viewer) => game.snapshot(viewer).players.map((p) => p[0]);
 
 test('il faut quatre joueurs, puis un ou deux moisis selon le nombre', () => {
   assert.equal(setup(3).game.phase, 'lobby');
-  for (const [count, moulds] of [[4, 1], [6, 1], [7, 2], [10, 2]]) {
+  for (const [count, moulds] of [[4, 1], [7, 1], [8, 2], [10, 2]]) {
     const s = setup(count);
     assert.equal(s.game.phase, 'play');
     assert.equal(s.moulds.length, moulds, `${count} joueurs`);
@@ -68,7 +75,7 @@ test('un sain ne reçoit jamais rien qui trahisse un moisi', () => {
   for (const player of s.healthy) {
     const status = player.messages.filter((m) => m.t === 'status').at(-1);
     assert.equal(status.mould, false);
-    assert.equal('mates' in status || 'cooldown' in status || 'result' in status, false);
+    for (const secret of ['mates', 'cooldown', 'sabotageWait', 'result']) assert.equal(secret in status, false, secret);
     for (const p of s.game.snapshot(player).players) assert.equal(p[5], LOOK.normal);
   }
   assert.ok(s.game.roster().every((p) => Object.keys(p).sort().join() === 'character,id,name'));
@@ -471,4 +478,171 @@ test('les missions de qui quitte la partie ne sont plus à faire', () => {
   assert.equal(s.game.phase, 'play');
   s.game.disconnect(quitter, false);
   assert.equal(s.game.result.winner, 'healthy');
+});
+
+/** A round in which `kind` has just been sabotaged, everyone being away from everything. */
+function setupSabotage(count, kind) {
+  const s = setup(count);
+  s.gather();
+  s.wait(FIRST_SABOTAGE_MS);
+  s.game.sabotage(s.moulds[0], kind);
+  assert.equal(s.game.broken?.kind, kind);
+  return {
+    ...s,
+    mould: s.moulds[0],
+    /** Walks someone there, and has them start. */
+    fix(player, place) {
+      player.position = { x: PLACES[place].x - 30, y: PLACES[place].y };
+      s.game.fix(player, place);
+    },
+  };
+}
+const doneBy = (player) => [...player.tasks.values()].filter(Boolean).length;
+
+test('saboter : un moisi vivant, un sabotage à la fois, et pas tout de suite', () => {
+  const s = setup(8);
+  const [mould, mate] = s.moulds;
+  s.wait(FIRST_SABOTAGE_MS - 1);
+  s.game.sabotage(mould, 'light');
+  assert.equal(s.game.broken, null, 'trop tôt');
+  s.wait(1);
+  s.game.sabotage(s.healthy[0], 'light');
+  for (const bad of [undefined, null, 3, {}, '__proto__', 'bac']) s.game.sabotage(mould, bad);
+  assert.equal(s.game.broken, null);
+  s.game.sabotage(mould, 'door');
+  s.game.sabotage(mate, 'light');
+  assert.equal(s.game.broken.kind, 'door');
+  const told = lastStatus(s.healthy[0]).sabotage;
+  assert.deepEqual(told, { kind: 'door', held: [], warms: DOOR_WARMS_MS }, 'tout le monde est prévenu, sans savoir par qui');
+});
+
+test('lumière coupée : les sains voient à 3 cases, le moisi et les fantômes comme avant', () => {
+  const s = setupSabotage(6, 'light');
+  const [a, b, c] = s.healthy;
+  const place = (player, x) => (player.position = { x, y: 640 });
+  place(a, 600);
+  place(b, 655);
+  place(c, 670);
+  place(s.mould, 520);
+  assert.deepEqual(ids(s.game, a).sort(), [a.id, b.id].sort());
+  assert.ok([a, b, c].every((p) => ids(s.game, s.mould).includes(p.id)));
+
+  s.fix(c, 'ampoule');
+  s.game.finishFix(c);
+  assert.ok(s.game.broken, 'trop vite');
+  s.wait(MIN_WORK_MS);
+  s.game.finishFix(b);
+  assert.ok(s.game.broken, 'il n’y travaillait pas');
+  s.game.finishFix(c);
+  assert.equal(s.game.broken, null);
+  assert.equal(lastStatus(a).sabotage, null);
+  assert.ok(ids(s.game, a).includes(s.mould.id));
+
+  s.wait(SABOTAGE_MS - 1);
+  s.game.sabotage(s.mould, 'door');
+  assert.equal(s.game.broken, null, 'délai entre deux sabotages');
+  s.wait(1);
+  s.game.sabotage(s.mould, 'door');
+  assert.equal(s.game.broken.kind, 'door');
+});
+
+test('réparer : sur place, vivant, et partir c’est lâcher', () => {
+  const s = setupSabotage(6, 'door');
+  const [a, b] = s.healthy;
+  s.game.fix(a, 'haute');
+  assert.equal(a.fixing, null, 'trop loin');
+  s.fix(a, 'haute');
+  for (const bad of ['ampoule', 'basse', undefined, null, {}, '__proto__']) s.game.fix(a, bad);
+  assert.equal(a.fixing.place, 'haute');
+  s.wait(50);
+  assert.deepEqual(lastStatus(b).sabotage.held, ['haute']);
+  s.game.input(a, { s: 1, x: -100, y: 0 });
+  assert.equal(a.fixing, null);
+  s.wait(50);
+  assert.deepEqual(lastStatus(b).sabotage.held, []);
+  a.ghost = true;
+  s.fix(a, 'haute');
+  assert.equal(a.fixing, null, 'un fantôme ne répare pas');
+});
+
+test('la porte se ferme à deux, une personne à chaque poignée, en même temps', () => {
+  const s = setupSabotage(6, 'door');
+  const [a, b, c] = s.healthy;
+  s.fix(a, 'haute');
+  s.fix(b, 'haute');
+  s.wait(DOOR_PUSH_MS);
+  s.wait(DOOR_PUSH_MS);
+  assert.ok(s.game.broken, 'deux à la même poignée ne suffisent pas');
+  s.fix(c, 'basse');
+  s.wait(50);
+  s.wait(DOOR_PUSH_MS - 50);
+  s.game.disconnect(c, true);
+  s.wait(50);
+  assert.ok(s.game.broken, 'la connexion perdue lâche la poignée');
+  s.fix(s.mould, 'basse');
+  s.wait(50);
+  s.wait(DOOR_PUSH_MS);
+  assert.equal(s.game.broken, null, 'le moisi peut aider');
+});
+
+test('la porte ouverte défait une mission de chacun à 30 s, une autre à 45 s, et se referme à 60 s', () => {
+  const s = setupSabotage(6, 'door');
+  for (const p of s.players) for (const id of [...p.tasks.keys()].slice(0, 3)) p.tasks.set(id, true);
+  s.healthy[0].tasks = new Map([['joint', false]]);
+  const counts = () => [s.mould, ...s.healthy].map(doneBy);
+  s.wait(DOOR_WARMS_MS - 1);
+  assert.deepEqual(counts(), [3, 0, 3, 3, 3, 3]);
+  s.wait(1);
+  assert.deepEqual(counts(), [2, 0, 2, 2, 2, 2], 'celles du moisi aussi');
+  assert.equal(lastStatus(s.healthy[1]).sabotage.warms, DOOR_AGAIN_MS);
+  assert.equal(lastStatus(s.healthy[1]).tasks.filter(([, done]) => done).length, 2);
+  s.wait(DOOR_AGAIN_MS);
+  assert.deepEqual(counts(), [1, 0, 1, 1, 1, 1]);
+  assert.equal(lastStatus(s.healthy[1]).sabotage.warms, null);
+  s.wait(DOOR_SHUTS_MS - DOOR_WARMS_MS - DOOR_AGAIN_MS);
+  assert.equal(s.game.broken, null);
+  assert.deepEqual(counts(), [1, 0, 1, 1, 1, 1]);
+});
+
+test('porte ouverte, les missions finies ne font gagner qu’une fois la porte fermée', () => {
+  const s = setupSabotage(5, 'door');
+  for (const p of s.healthy) p.tasks = new Map([['bocaux', true], ['givre', p !== s.healthy[0]]]);
+  doTask(s, s.healthy[0], 'givre');
+  assert.equal(s.game.phase, 'play');
+  s.fix(s.healthy[0], 'haute');
+  s.fix(s.healthy[1], 'basse');
+  s.wait(50);
+  s.wait(DOOR_PUSH_MS);
+  assert.equal(s.game.result.winner, 'healthy');
+});
+
+test('pendant un sabotage, le minuteur est bloqué ; la réunion répare tout et dit qui a réparé', () => {
+  const s = setupSabotage(6, 'light');
+  const [a, b, victim] = s.healthy;
+  s.fix(a, 'ampoule');
+  s.wait(MIN_WORK_MS);
+  s.game.finishFix(a);
+  s.wait(SABOTAGE_MS);
+  s.game.sabotage(s.mould, 'door');
+  b.position = { x: BELL.x + 55, y: BELL.y };
+  s.game.ringBell(b);
+  assert.equal(s.game.phase, 'play');
+  assert.equal(b.bells, 1);
+
+  s.gather(s.mould, victim, b);
+  s.game.kill(s.mould, victim.id);
+  s.game.report(b, victim.id);
+  assert.equal(s.game.phase, 'meeting');
+  assert.equal(s.game.broken, null);
+  assert.deepEqual(lastStatus(b).meeting.repairs, [{ kind: 'light', by: [a.name] }]);
+  s.game.sabotage(s.mould, 'light');
+  assert.equal(s.game.broken, null);
+
+  s.wait(MEETING_MS);
+  s.wait(VERDICT_MS);
+  assert.equal(lastStatus(s.mould).sabotageWait, FIRST_SABOTAGE_MS);
+  s.wait(BELL_DELAY_MS);
+  b.position = { x: BELL.x + 55, y: BELL.y };
+  s.game.ringBell(b);
+  assert.deepEqual(lastStatus(b).meeting.repairs, [], 'seulement depuis la réunion précédente');
 });

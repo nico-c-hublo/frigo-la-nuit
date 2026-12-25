@@ -121,16 +121,17 @@ export async function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
-  /** Where one of our tasks waits. Drawn over the darkness: we know the fridge by heart. */
-  function drawMarker({ x, top, near }, now) {
+  /** Where one of our tasks waits, or a repair. Drawn over the darkness: we know the fridge by heart. */
+  function drawMarker({ x, top, near, urgent }, now) {
     const y = top - 12 + 2 * Math.sin(now / 250);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, near ? 10 : 8, 0, 2 * Math.PI);
-    ctx.fillStyle = YOLK;
+    ctx.fillStyle = urgent ? TARGET : YOLK;
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.stroke();
+    if (urgent) ctx.strokeStyle = '#FFFFFF';
     ctx.beginPath();
     ctx.moveTo(x, y - 4);
     ctx.lineTo(x, y + 0.5);
@@ -173,7 +174,8 @@ export async function createRenderer(canvas) {
 
   /**
    * `players` are {id, character, name, x, y, facing, moving, look, ice, alpha, self}, `bodies` {id, character, x, y},
-   * `markers` {x, y, top, near}: the tasks left to do.
+   * `markers` {x, y, top, near, urgent}: the tasks left to do, and the repairs.
+   * `overview`: null, or {top} to show the whole map, under what is written above `top`.
    * `radius` is how far the camera sees, or null when nothing is hidden.
    * `dark` turns the light of the fridge off, `temperature` is what its display says.
    */
@@ -185,7 +187,7 @@ export async function createRenderer(canvas) {
     if (overview) {
       // Beside the list of tasks when the screen is wide, under it when it is tall.
       const wide = width > height;
-      const top = wide ? 12 : 70;
+      const top = wide ? 12 : overview.top;
       const left = wide ? 290 : 12;
       const scale = Math.min((width - left - 12) / WORLD.w, (height - top - 12) / WORLD.h);
       const [w, h] = [WORLD.w * scale, WORLD.h * scale];
@@ -195,7 +197,10 @@ export async function createRenderer(canvas) {
       drawFloor(ctx, Math.min(40, 11 / scale));
       ctx.lineWidth = 2 / scale;
       ctx.strokeStyle = INK;
-      for (const { x, y } of markers) box(ctx, x - 7 / scale, y - 7 / scale, 14 / scale, 14 / scale, 4 / scale, YOLK, INK);
+      for (const { x, y, urgent } of markers) {
+        const side = (urgent ? 20 : 14) / scale;
+        box(ctx, x - side / 2, y - side / 2, side, side, 4 / scale, urgent ? TARGET : YOLK, INK);
+      }
       const me = players.find((p) => p.self);
       if (me) {
         const pose = me.look === LOOK.ghost ? 'ghost' : 'idle';

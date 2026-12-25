@@ -1,4 +1,4 @@
-// The seven gestures. Each game draws itself in a 320 x 320 SVG and calls `done` once.
+// The gestures of the tasks, and the one of the bulb. Each game draws itself in a 320 x 320 SVG and calls `done` once.
 // It returns what it listens to: down, move and up receive a point {x, y}, frame the elapsed seconds.
 const INK = '#10242E';
 const YOLK = '#FFB703';
@@ -333,6 +333,60 @@ function ecoulement(svg, done) {
   };
 }
 
+function ampoule(svg, done) {
+  const SOCKET = { x: C, y: 118 }; // where the base of the bulb goes
+  const TURNS = 620; // distance to rub to the right
+  const bulb = (glass, wire) =>
+    `<g><path d="M-18 -4 C-18 26 -50 36 -50 78 A50 46 0 0 0 50 78 C50 36 18 26 18 -4 Z" fill="${glass}"/><path d="M-10 4 L-16 58 L-6 48 L0 64 L6 48 L16 58 L10 4" stroke="${wire}" stroke-width="4"/><rect x="-22" y="-34" width="44" height="34" rx="6" fill="#9DB4BE"/><path d="M-22 -23 L22 -18 M-22 -12 L22 -7" stroke-width="3"/></g>`;
+  add(svg, `<rect x="104" y="14" width="112" height="64" rx="14" fill="#7C95A0"/>`);
+  const glow = add(svg, `<circle cx="${C}" cy="200" r="112" fill="${YOLK}" fill-opacity="0.5" stroke="none" opacity="0"/>`);
+  const spare = { x: 262, y: 176, shape: add(svg, bulb('#FFF6D8', '#F08A1C')) };
+  const dead = { ...SOCKET, shape: add(svg, bulb('#5E7580', INK)) };
+  add(svg, `<path d="M124 78 H196 V96 H124 Z" fill="#7C95A0"/>`);
+  let fitted = false;
+  let held = null;
+  let rubbed = 0;
+  let last = null;
+  const draw = (thing, turned = 0) =>
+    thing.shape.setAttribute('transform', `translate(${thing.x} ${thing.y}) scale(${thing === spare && !fitted ? 0.78 : 1}) rotate(${turned})`);
+  draw(dead);
+  draw(spare);
+  return {
+    down(p) {
+      last = p;
+      if (!fitted) held = nearest([dead, spare].filter((b) => !b.gone).map((b) => ({ thing: b, x: b.x, y: b.y + 50 })), p, 74)?.thing ?? null;
+      if (held === spare && !dead.gone) held = null; // the socket is taken
+    },
+    move(p) {
+      if (fitted) {
+        rubbed = Math.min(TURNS, rubbed + Math.max(0, p.x - last.x));
+        last = p;
+        spare.y = SOCKET.y + 26 * (1 - rubbed / TURNS);
+        draw(spare, 5 * Math.sin(rubbed / 18));
+        glow.setAttribute('opacity', (rubbed / TURNS) ** 3);
+        if (rubbed >= TURNS) done();
+        return;
+      }
+      if (!held) return;
+      held.x += p.x - last.x;
+      held.y += p.y - last.y;
+      last = p;
+      if (held === dead && Math.hypot(held.x - SOCKET.x, held.y - SOCKET.y) > 96) {
+        held.shape.remove();
+        held.gone = true;
+        held = null;
+        return;
+      }
+      if (held === spare && Math.hypot(held.x - SOCKET.x, held.y - SOCKET.y) < 46) {
+        fitted = true;
+        Object.assign(spare, { x: SOCKET.x, y: SOCKET.y + 26 });
+      }
+      draw(held);
+    },
+    up: () => (held = null),
+  };
+}
+
 export const GAMES = {
   thermostat: { play: thermostat, hint: 'Tourne la molette jusqu’à la zone bleue, puis lâche.' },
   givre: { play: givre, hint: 'Frotte la grille pour enlever tout le givre.' },
@@ -341,4 +395,5 @@ export const GAMES = {
   perimes: { play: perimes, hint: 'Périmé : à gauche. Encore bon : à droite.' },
   joint: { play: joint, hint: 'Suis le joint avec la colle, sans t’en écarter.' },
   ecoulement: { play: ecoulement, hint: 'Sors les miettes du tuyau, une à une.' },
+  ampoule: { play: ampoule, hint: 'Retire l’ampoule grillée, mets la neuve, puis frotte vers la droite pour visser.' },
 };

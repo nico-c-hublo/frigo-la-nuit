@@ -12,7 +12,7 @@ const RETRY_MS = 1000;
 const PANELS_MS = 150; // cards and journal need not follow every frame
 const SPEEDS = [1, 2, 4, 8];
 const SHAPES = { play: 'M7 4l13 8-13 8z', pause: 'M7 4v16M17 4v16' };
-const STRONG = new Set(['start', 'kill', 'report', 'bell', 'verdict', 'end']); // the moments worth jumping to
+const STRONG = new Set(['start', 'sabotage', 'kill', 'report', 'bell', 'verdict', 'end']); // the moments worth jumping to
 
 let live = new Recording(); // what the server is recording now
 let watched = live; // what the page shows: the same, or an old round
