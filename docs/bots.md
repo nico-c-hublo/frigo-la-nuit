@@ -15,6 +15,7 @@ Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs millier
 | Fichier de `bots/` | Couche |
 |---|---|
 | `bot.js` | Assemble les autres et tient à jour ce que le bot sait. On lui donne l'heure, le hasard et une fonction `send`, comme à `game.js`. |
+| `names.js` | Des noms qu'un joueur aurait pu taper |
 | `temper.js` | Le caractère : au pouce ou au clavier, vif ou lent, audacieux ou non, ses missions préférées |
 | `senses.js` | Remarquer prend un moment, plus long pendant une mission |
 | `plans.js` | Les intentions. Un seul projet à la fois ; l'abandonner n'en laisse rien, délais compris |
@@ -178,8 +179,8 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 
 ## Étapes proposées
 
-1. **Le socle, sans modèle** : les couches, le banc d'essai et les soupçons sont faits. Restent des noms crédibles.
-2. **De vrais joueurs** : enregistrer les gestes, régler les bots dessus, ajouter « qui était un bot ? ».
+1. **Le socle, sans modèle** : les couches, le banc d'essai, les soupçons et des noms crédibles. C'est fait.
+2. **De vrais joueurs** : `npm run stats` mesure leurs habitudes à côté de celles des bots, voir [tableau-de-bord.md](tableau-de-bord.md). Restent à jouer, à régler les bots dessus, et à ajouter « qui était un bot ? ».
 3. **Phrases toutes prêtes et emotes**, pour tout le monde. Les phrases sont faites, avant les étapes 1 et 2. Restent les emotes, puis revoir l'équilibre.
 4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.
 5. **Voix.**

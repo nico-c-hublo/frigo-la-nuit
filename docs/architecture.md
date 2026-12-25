@@ -12,6 +12,8 @@
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
 | `tools/bots.js` | Connecte les bots au serveur, comme des joueurs. |
 | `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
+| `tools/stats.js` | Le bilan des parties enregistrées dans `logs/`. |
+| `tools/measure/` | Ce qu'on compte dans une partie. Commun aux deux, pour que leurs chiffres se comparent. |
 | `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. |
 
 ## Principes à garder

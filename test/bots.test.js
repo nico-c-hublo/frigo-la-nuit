@@ -2,16 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBot } from '../bots/bot.js';
 import { createDoubts } from '../bots/doubts.js';
+import { NAMES } from '../bots/names.js';
 import { findPath, isClear, walkingDistance } from '../bots/paths.js';
 import { createSenses } from '../bots/senses.js';
 import { createDice, createTemper } from '../bots/temper.js';
+import { cleanName } from '../game.js';
 import { BELL, ROOMS, nearestRoom, roomCentre } from '../shared/map.js';
 import { TICK_RATE, step } from '../shared/movement.js';
 import { BLANK, LOOK, REPORT_RANGE } from '../shared/rules.js';
 import { PLACES } from '../shared/sabotage.js';
 import { TASKS, stopOf } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
-import { playRounds } from '../tools/bench/tally.js';
+import { playRounds } from '../tools/bench/play.js';
 import { seeded } from '../tools/bench/world.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -42,7 +44,7 @@ function lonely({ at, seed = 1, ...status }) {
     }
   };
   world.asked = (kind) => world.sent.filter((message) => message.t === kind);
-  bot.receive({ t: 'roster', players: [1, 2, 3, 4, 5, 6].map((id) => ({ id, character: `c${id}` })) });
+  bot.receive({ t: 'roster', players: [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `n${id}`, character: `c${id}` })) });
   bot.receive({ t: 'welcome', id: 1 });
   world.tell({});
   return world;
@@ -120,6 +122,19 @@ test('un bot collé à un angle finit par le contourner', () => {
     world.run(6, () => world.asked('report').length);
     assert.equal(world.asked('report').length, 1, `graine ${seed} : toujours en ${world.position.x}, ${world.position.y}`);
   }
+});
+
+test('un bot prend un nom crédible, que personne n’a déjà', () => {
+  assert.equal(new Set(NAMES).size, NAMES.length);
+  for (const name of NAMES) assert.equal(cleanName(name), name, `${name} serait coupé`);
+
+  // Everything is taken but one, in capitals for good measure.
+  const [last, ...others] = NAMES;
+  const sent = [];
+  const bot = createBot({ number: 1, now: () => 0, random: seeded(1), send: (message) => sent.push(message) });
+  bot.receive({ t: 'roster', players: others.map((name, id) => ({ id, name: name.toUpperCase(), character: `c${id}` })) });
+  bot.tick();
+  assert.deepEqual(sent.map(({ t, name }) => [t, name]), [['join', last]]);
 });
 
 test('un bot qui a vu une attaque va convoquer une réunion', () => {

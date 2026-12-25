@@ -15,7 +15,7 @@ Il faut Node 26 ou plus récent.
 
 - **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour attaquer (moisi), E pour faire une mission, réparer, signaler un corps ou convoquer une réunion, M pour la carte. Le moisi sabote depuis la carte.
 - **Téléphone** : même Wi-Fi, ouvrir l'adresse affichée au démarrage. Poser le doigt n'importe où fait apparaître le joystick.
-- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir.
+- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs : seul le tableau de bord dit qui est humain.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Autre port : `PORT=4000 npm start`.
 
@@ -31,6 +31,8 @@ La première commande remplace `npm start` et ajoute un tableau de bord sur http
 Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 
 `npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage.
+
+`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots.
 
 ## Règles
 

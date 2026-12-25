@@ -3,7 +3,8 @@
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { playRounds } from './bench/tally.js';
+import { playRounds } from './bench/play.js';
+import { printTable, summary } from './measure/round.js';
 
 const CHUNK = 25; // rounds per seed
 
@@ -23,10 +24,7 @@ async function main() {
   const crew = Math.min(jobs.length, Math.max(1, availableParallelism() - 2));
   const keep = ({ count, rounds }) => played.get(count).push(...rounds);
   await Promise.all(Array.from({ length: crew }, () => runWorker(jobs, keep)));
-  const columns = [...played].map(([count, rounds]) => [`${count} joueurs`, summary(rounds)]);
-  const lines = Object.keys(columns[0][1]);
-  const row = (line) => Object.fromEntries(columns.map(([title, column]) => [title, column[line]]));
-  console.table(Object.fromEntries(lines.map((line) => [line, row(line)])));
+  printTable([...played].map(([count, rounds]) => [`${count} joueurs`, summary(rounds)]));
   const total = [...played.values()].flat().length;
   console.log(`${total} parties en ${((performance.now() - began) / 1000).toFixed(0)} s. * : cas pour 100 parties.`);
 }
@@ -44,34 +42,6 @@ function runWorker(jobs, onRounds) {
     worker.on('exit', resolve);
     next();
   });
-}
-
-function summary(rounds) {
-  const over = rounds.filter((r) => r.winner);
-  const sum = (value) => rounds.reduce((total, r) => total + value(r), 0);
-  const each = (value) => (sum(value) / rounds.length).toFixed(1);
-  const per100 = (value) => Math.round((100 * sum(value)) / rounds.length);
-  const share = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
-  const won = over.filter((r) => r.winner === 'mould').length / over.length;
-  const seconds = over.map((r) => r.duration / 1000).sort((a, b) => a - b);
-  /** « 50, 20, 30 % » */
-  const split = (values) => `${values.map((n) => share(n, values.reduce((a, b) => a + b, 0))).join(', ')} %`;
-  return {
-    'moisis gagnants': `${Math.round(100 * won)} % ± ${Math.round(196 * Math.sqrt((won * (1 - won)) / over.length))}`,
-    'par missions': `${share(over.filter((r) => r.byTasks).length, over.length)} %`,
-    'durée médiane': `${Math.round(seconds[seconds.length >> 1])} s`,
-    éliminations: each((r) => r.kills),
-    'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %`,
-    réunions: each((r) => r.meetings),
-    'exclus : moisi, sain, personne': split(['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]))),
-    'votes des sains : moisi, sain, blanc': split(['mould', 'healthy', 'blank'].map((who) => sum((r) => r.votes[who]))),
-    sabotages: each((r) => r.sabotages),
-    'missions en double': `${share(sum((r) => r.shared), sum((r) => r.works))} %`,
-    'figé après une attaque *': per100((r) => r.frozen),
-    'fausse fin de mission *': per100((r) => r.refused),
-    'bloqué contre un mur *': per100((r) => r.stuck),
-    'sans fin': rounds.length - over.length,
-  };
 }
 
 if (isMainThread) await main();

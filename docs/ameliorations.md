@@ -57,4 +57,4 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
 ## Outils
 
-- Le banc d'essai, `npm run bench`, compare des bots avant et après un réglage. Pour des parties entre humains, il faudrait calculer les mêmes chiffres à partir de `logs/`.
+- `npm run bench` compare des bots avant et après un réglage, `npm run stats` fait le bilan des parties enregistrées. Il reste à jouer avec des humains, puis à régler les bots sur ce qu'on mesure : durée des missions, délais, moment du vote.

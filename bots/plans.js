@@ -9,7 +9,7 @@ import { canSee } from '../shared/vision.js';
 import { walkingDistance } from './paths.js';
 
 // Guesses, until real players have been recorded: how long each mini-game takes, in seconds.
-const WORK_S = { thermostat: 3.6, givre: 7.5, bocaux: 8, ventilateur: 5, perimes: 9.5, joint: 8.5, ecoulement: 8.5 };
+export const WORK_S = { thermostat: 3.6, givre: 7.5, bocaux: 8, ventilateur: 5, perimes: 9.5, joint: 8.5, ecoulement: 8.5 };
 const BULB_MS = 6500;
 const LEAST_WORK_MS = 1700;
 const GIVE_UP_MS = 30_000; // no walk takes that long: something is wrong with this plan
