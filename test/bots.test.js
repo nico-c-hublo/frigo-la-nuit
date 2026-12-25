@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBot } from '../bots/bot.js';
+import { createDoubts } from '../bots/doubts.js';
 import { findPath, isClear, walkingDistance } from '../bots/paths.js';
 import { createSenses } from '../bots/senses.js';
 import { createDice, createTemper } from '../bots/temper.js';
 import { BELL, ROOMS, roomCentre } from '../shared/map.js';
 import { TICK_RATE, step } from '../shared/movement.js';
-import { LOOK, REPORT_RANGE } from '../shared/rules.js';
+import { BLANK, LOOK, REPORT_RANGE } from '../shared/rules.js';
 import { PLACES } from '../shared/sabotage.js';
 import { TASKS, stopOf } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
@@ -35,13 +36,13 @@ function lonely({ at, seed = 1, ...status }) {
   };
   world.run = (seconds, until = () => false) => {
     for (const end = world.time + seconds * 1000; world.time < end && !until(); world.time += 1000 / TICK_RATE) {
-      const { x, y } = world.position;
+      const [x, y] = [world.position.x, world.position.y].map((v) => Math.round(v * 100) / 100); // as the server does
       bot.receive({ t: 'state', players: [[1, x, y, 1, 0, 0, 0], ...world.others], bodies: world.bodies });
       bot.tick();
     }
   };
   world.asked = (kind) => world.sent.filter((message) => message.t === kind);
-  bot.receive({ t: 'roster', players: [1, 2, 3, 4].map((id) => ({ id, character: `c${id}` })) });
+  bot.receive({ t: 'roster', players: [1, 2, 3, 4, 5, 6].map((id) => ({ id, character: `c${id}` })) });
   bot.receive({ t: 'welcome', id: 1 });
   world.tell({});
   return world;
@@ -111,6 +112,16 @@ test('un bot contourne les objets pour aller signaler un corps', () => {
   }
 });
 
+test('un bot collé à un angle finit par le contourner', () => {
+  // Rounded, this position looks just clear of the jars; it is not.
+  for (let seed = 1; seed <= 40; seed++) {
+    const world = lonely({ at: { x: 1156.004, y: 373.9 }, seed });
+    world.bodies = [[3, 'carotte', 1158, 470]];
+    world.run(6, () => world.asked('report').length);
+    assert.equal(world.asked('report').length, 1, `graine ${seed} : toujours en ${world.position.x}, ${world.position.y}`);
+  }
+});
+
 test('un bot qui a vu une attaque va convoquer une réunion', () => {
   const world = lonely({ at: roomCentre('etagere') });
   world.others = [[2, 700, 600, 1, 0, LOOK.attacking, 0]];
@@ -147,4 +158,130 @@ test('voir n’est pas encore remarquer, surtout pendant une mission', () => {
   const median = (busy) => Array.from({ length: 101 }, (_, seed) => delay(seed, busy)).sort((a, b) => a - b)[50];
   assert.ok(median(false) > 300 && median(false) < 600);
   assert.ok(median(true) > 1.5 * median(false));
+});
+
+// --- At meetings
+
+/** What a bot has in mind after a minute of play, when 5 of the 6 others are still there. */
+function wary({ moulds = 1, seen = {}, body = null, attackers = [] } = {}) {
+  let time = 0;
+  const self = {
+    id: 1,
+    me: roomCentre('oeufs'),
+    everyone: [1, 2, 3, 4, 5, 6],
+    dead: new Set(),
+    around: [],
+    bodies: [],
+    status: { moulds },
+    memory: { attackers },
+  };
+  const doubts = createDoubts({ self, now: () => time });
+  doubts.resume(true);
+  time = 58_000;
+  self.around = Object.entries(seen).map(([id, room]) => ({ id: Number(id), ...roomCentre(room) }));
+  self.bodies = body ? [{ id: 6, ...roomCentre(body) }] : [];
+  doubts.look();
+  time = 60_000;
+  doubts.gather([6], 6);
+  self.dead.add(6);
+  return {
+    ...doubts,
+    /** Chances of each, once these sentences have been said. */
+    after(...lines) {
+      doubts.listen(lines.map((line) => ({ yes: [], no: [], ...line })));
+      return Object.fromEntries(doubts.weigh());
+    },
+  };
+}
+
+test('sans rien savoir, un bot soupçonne tout le monde autant', () => {
+  const chances = wary().after();
+  assert.deepEqual(Object.keys(chances), ['2', '3', '4', '5']); // neither itself nor the dead
+  for (const share of Object.values(chances)) assert.ok(Math.abs(share - 0.25) < 0.01);
+  const pairs = wary({ moulds: 2 }).after();
+  for (const share of Object.values(pairs)) assert.ok(Math.abs(share - 0.5) < 0.01);
+});
+
+test('un bot croit ses yeux, puis pèse les témoignages', () => {
+  assert.ok(wary({ attackers: [3] }).after()[3] > 0.99);
+
+  // Either the witness or the accused: nobody else.
+  const told = wary().after({ from: 2, kind: 'attack', player: 3 });
+  assert.ok(Math.abs(told[3] - told[2]) < 0.01 && told[3] > 0.45);
+  // A second witness, and there is hardly any doubt left.
+  const twice = wary().after({ from: 2, kind: 'attack', player: 3, yes: [4] });
+  assert.ok(twice[3] > 0.9, `soupçon : ${twice[3]}`);
+});
+
+test('un bot soupçonne qui était près du corps, et doute de qui se contredit', () => {
+  const near = wary({ body: 'moteur' }).after(
+    { from: 2, kind: 'here', room: 'moteur' },
+    { from: 3, kind: 'here', room: 'condiments' },
+    { from: 4, kind: 'here', room: 'condiments' },
+    { from: 5, kind: 'saw', player: 2, room: 'moteur' },
+  );
+  assert.ok(near[2] > near[3] && near[2] > near[4]);
+
+  // Seen by the eggs two seconds before the bell.
+  const doubts = wary({ seen: { 2: 'oeufs' } });
+  const lie = { from: 2, kind: 'here', room: 'congelateur' };
+  const liar = doubts.after(lie);
+  assert.ok(liar[2] > 2 * liar[3]);
+  assert.equal(doubts.check(lie), false);
+  assert.equal(doubts.check({ from: 2, kind: 'here', room: 'oeufs' }), true);
+  assert.equal(doubts.check({ from: 3, kind: 'here', room: 'congelateur' }), null);
+});
+
+test('un vote contre un moisi démasqué innocente un peu', () => {
+  const doubts = wary({ moulds: 2 });
+  doubts.judge({ votes: [[2, 3], [3, BLANK], [4, BLANK], [5, BLANK]], ejected: 3, wasMould: true });
+  const chances = doubts.after();
+  assert.equal(doubts.mouldsLeft(), 1);
+  assert.ok(chances[2] < chances[4] && chances[2] < chances[5]);
+});
+
+/** Takes a bot to a meeting about the body of 6, and lets it speak and vote. */
+function summon(world, lines = [], speak = {}) {
+  world.run(1);
+  const meeting = { caller: 'Bot 2', body: { name: 'Bot 6', character: 'c6' }, dead: [6], repairs: [], voted: [], mine: null, verdict: null };
+  const said = lines.map((line) => ({ yes: [], no: [], ...line }));
+  world.tell({ phase: 'meeting', meeting: { ...meeting, lines: said, speak: { left: 5, wait: 0, asked: false, body: false, ...speak } } });
+  world.run(75, () => world.asked('vote').length);
+  return { vote: world.asked('vote')[0]?.id, said: world.asked('say').map((m) => m.id), answers: world.asked('answer').map((m) => m.id) };
+}
+
+test('en réunion, un bot écoute les témoins et le dit avant de voter', () => {
+  const witnessed = [{ from: 2, kind: 'attack', player: 3, yes: [4] }];
+  const { vote, said } = summon(lonely({ at: roomCentre('oeufs') }), witnessed);
+  assert.equal(vote, 3);
+  assert.ok(said.some(({ kind, player }) => kind === 'suspect' && player === 3));
+
+  assert.equal(summon(lonely({ at: roomCentre('oeufs') })).vote, BLANK); // nothing to go by
+});
+
+test('un bot dément qui ment sur l’endroit où il l’a vu', () => {
+  let denied = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const world = lonely({ at: roomCentre('oeufs'), seed });
+    const { x, y } = roomCentre('oeufs');
+    world.others = [[2, x + 30, y, 1, 0, LOOK.normal, 0]];
+    const { answers } = summon(world, [{ from: 2, kind: 'here', room: 'congelateur' }]);
+    denied += answers.filter(({ line, yes }) => line === 0 && !yes).length;
+  }
+  assert.ok(denied >= 7, `${denied} démentis sur 10`);
+});
+
+test('un moisi n’accuse ni ne contredit son complice', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const world = lonely({ at: roomCentre('oeufs'), seed, mould: true, moulds: 2, mates: [3], cooldown: 60_000, sabotageWait: 600_000 });
+    const { x, y } = roomCentre('oeufs');
+    world.others = [[3, x + 30, y, 1, 0, LOOK.normal, 0]];
+    const { vote, said, answers } = summon(world, [
+      { from: 2, kind: 'attack', player: 3 },
+      { from: 3, kind: 'here', room: 'congelateur' },
+    ]);
+    assert.notEqual(vote, 3);
+    assert.ok(!said.some(({ player }) => player === 3));
+    assert.deepEqual(answers, []);
+  }
 });

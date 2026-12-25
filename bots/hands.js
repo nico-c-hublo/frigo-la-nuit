@@ -20,6 +20,7 @@ export function createHands({ self, now, dice, temper, push }) {
   let held = { x: 0, y: 0 };
   let heldUntil = 0;
   let moving = false;
+  let useless = null; // the key that led nowhere: positions are rounded, a corner may seem clear and not be
   let check = { x: 0, y: 0, at: 0 };
 
   /** Settles on a way to go there, and returns it. */
@@ -55,8 +56,8 @@ export function createHands({ self, now, dice, temper, push }) {
     const wanted = Math.atan2(point.y - me.y, point.x - me.x) + dice.wobble() * (temper.thumb ? 0.1 : 0.06);
     const off = ({ x, y }) => turn(wanted, Math.atan2(y, x));
     if (temper.thumb) held = { x: Math.cos(wanted) * INPUT_MAX, y: Math.sin(wanted) * INPUT_MAX };
-    else if (!moving || off(held) > 0.5 || !moves(held)) {
-      const keys = KEYS.toSorted((a, b) => off(a) - off(b));
+    else if (!moving || off(held) > 0.5 || held === useless || !moves(held)) {
+      const keys = KEYS.filter((key) => key !== useless).sort((a, b) => off(a) - off(b));
       held = keys.find(moves) ?? keys[0];
     }
     heldUntil = now() + Math.min((gap(me, point) / SPEED) * 1000 + 40, dice.between(110, 230) * temper.pace);
@@ -69,7 +70,9 @@ export function createHands({ self, now, dice, temper, push }) {
       const t = now();
       if (!goal || gap(to, goal) > MOVED) aim(to);
       else if (t - check.at > CHECK_MS) {
-        if (moving && path && gap(check, self.me) < TILE / 3) aim(to, DETOUR);
+        const stuck = moving && path && gap(check, self.me) < TILE / 3;
+        useless = stuck ? held : null;
+        if (stuck) aim(to, DETOUR);
         check = { x: self.me.x, y: self.me.y, at: t };
       }
       if (t >= heldUntil) steer();

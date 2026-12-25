@@ -9,7 +9,7 @@ const COUNT = COLUMNS * ROWS;
 const NEAREST = 6; // cells: how far to look for floor around a point that is not on it
 const WALL_COST = 1.5; // people do not brush against the walls
 const PATCH = 6; // cells: size of the patches of floor that someone likes more or less
-const MAX_FIELDS = 3000;
+const MAX_FIELDS = 300; // 60 kB each
 
 const centre = (cell) => ({ x: WORLD.x + (cell % COLUMNS) * CELL, y: WORLD.y + Math.floor(cell / COLUMNS) * CELL });
 const isFree = Array.from({ length: COUNT }, (_, cell) => {

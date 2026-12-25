@@ -1,16 +1,16 @@
 # Des bots qu'on prend pour des joueurs
 
-Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. **Le socle est dans le jeu**, ainsi que les phrases toutes prêtes, décrites dans [parole.md](parole.md). Les bots ne raisonnent pas encore sur ce qu'ils entendent.
+Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. **Le socle, les phrases toutes prêtes et l'écoute sont dans le jeu** : les bots retiennent ce qui se dit, le comparent à ce qu'ils ont vu et votent en conséquence. Les phrases sont décrites dans [parole.md](parole.md).
 
 ## En bref
 
-1. **Séparer le bot en couches** : sens, mémoire, soupçons, intentions, gestes. C'est fait, sauf les soupçons. Avant, une seule boucle faisait tout, et plusieurs défauts venaient de là.
+1. **Séparer le bot en couches** : sens, mémoire, soupçons, intentions, gestes. C'est fait. Avant, une seule boucle faisait tout, et plusieurs défauts venaient de là.
 2. **Calculer les soupçons, sans modèle d'IA.** Qui pouvait être près du corps à ce moment-là est une affaire de distances et de temps : le code y répond en 1 ms environ (médiane).
 3. **Faire parler les joueurs, bots compris, par phrases toutes prêtes avant le texte libre.** C'est ce qui change le plus le jeu, et c'est là qu'un bot se confond le mieux avec un humain.
 4. **Garder Jev pour comprendre et doser la conversation**, quand le chat écrit arrivera. Pas pour se déplacer, ni pour déduire.
 5. **Enregistrer de vrais joueurs.** Sans eux, « naturel » reste une opinion.
 
-## Le socle, dans le jeu
+## Dans le jeu
 
 | Fichier de `bots/` | Couche |
 |---|---|
@@ -19,13 +19,46 @@ Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs millier
 | `senses.js` | Remarquer prend un moment, plus long pendant une mission |
 | `plans.js` | Les intentions. Un seul projet à la fois ; l'abandonner n'en laisse rien, délais compris |
 | `hands.js`, `paths.js` | Les gestes, et les trajets autour des murs et des objets |
-| `meeting.js` | Ce qu'il dit en réunion, et son vote |
+| `doubts.js` | Les soupçons : qui peut être moisi, d'après ce qu'il a vu, entendu, et les votes |
+| `meeting.js` | Ce qu'il dit en réunion, ce qu'il répond, et son vote |
 
 La mémoire est celle de l'aide-mémoire des joueurs, `shared/memory.js`.
 
     npm run bench -- 5,7,8,10 --rounds=200
 
-Le banc d'essai fait jouer ces mêmes bots avec le vrai `game.js` et une horloge accélérée, puis affiche qui gagne et les manies qu'un joueur remarquerait. Une même graine redonne exactement les mêmes parties. Anciens bots, puis nouveaux, sur 300 et 600 parties par case :
+Le banc d'essai fait jouer ces mêmes bots avec le vrai `game.js` et une horloge accélérée, puis affiche qui gagne et les manies qu'un joueur remarquerait. Une même graine redonne exactement les mêmes parties.
+
+### Ce que l'écoute a changé
+
+Part des parties gagnées par les moisis, à chaque étape :
+
+| | 5 joueurs | 7 joueurs | 8 joueurs | 10 joueurs |
+|---|---|---|---|---|
+| Anciens bots | 87 % | 77 % | 100 % | 98 % |
+| Avec le socle, vote au hasard | 82 % | 50 % | 97 % | 92 % |
+| Ils raisonnent, mais n'écoutent pas | 59 % | 40 % | 83 % | 73 % |
+| **Ils écoutent** | **55 %** | **17 %** | **56 %** | **29 %** |
+
+200 à 600 parties par case, soit une marge de 1 à 7 points.
+
+- **À partir de 7 joueurs, c'est surtout l'écoute qui compte.** À 5, raisonner sur ce qu'on a vu suffit presque.
+- **Les sains sont maintenant trop forts à 7 et à 10** : voir l'équilibre dans [ameliorations.md](ameliorations.md).
+- **Les soupçons sont justes, sauf entre 60 et 80 % à 5 et 7 joueurs.** Un soupçon annoncé à 25 % vise un moisi 24 à 27 % du temps selon la table, et 98 % du temps ou plus quand il est annoncé à 97 %. Mais à 5 et 7 joueurs, ceux annoncés à 64 ou 75 % n'en visent un que 45 à 66 % du temps : les bots y sont trop sûrs d'eux.
+- **Leurs votes** : de 33 à 58 % visent un moisi, 10 à 22 % un sain, le reste est blanc.
+
+### Comment un bot soupçonne
+
+Il passe en revue toutes les équipes de moisis possibles et se demande si chacune explique :
+
+- ce qu'il a vu : une attaque, qui était près du corps, qui l'a laissé en vie alors qu'ils étaient seuls ;
+- ce qui s'est dit : hors de l'équipe, personne ne ment. Deux témoignages contraires désignent donc l'un des deux. Dire « C'est vrai », c'est témoigner aussi ;
+- les votes passés : un moisi vote rarement contre son complice.
+
+Il s'en sert pour voter, mais aussi pour répondre « C'est vrai » ou « C'est faux » quand il sait, demander « Où étais-tu ? » à qui ne l'a pas dit, et annoncer « Je soupçonne… ». Il vote blanc s'il n'est pas assez sûr ; le seuil dépend de son caractère, et baisse quand une perte de plus ferait perdre la partie. Le moisi accuse celui qui paraît le plus suspect aux yeux des autres, jamais son complice.
+
+### Ce que le socle a changé
+
+Anciens bots, puis socle, sur 300 et 600 parties par case :
 
 | | 5 joueurs | 7 joueurs | 8 joueurs | 10 joueurs |
 |---|---|---|---|---|
@@ -36,7 +69,7 @@ Le banc d'essai fait jouer ces mêmes bots avec le vrai `game.js` et une horloge
 | Missions faites à deux en même temps | 16 → 22 % | 21 → 29 % | 27 → 33 % | 31 → 36 % |
 
 - La marge est de 1 à 5 points sur les victoires.
-- **À 7 joueurs, le jeu devient équilibré**, presque uniquement grâce aux victoires par missions. Quand les bots écouteront, les sains pourraient y prendre l'avantage.
+- **À 7 joueurs, le jeu devenait équilibré**, presque uniquement grâce aux victoires par missions. L'écoute l'a fait pencher du côté des sains.
 - **Les fausses fins de mission qui restent sont normales** : dans les sept cas regardés, le bot dit avoir fini à l'instant où une réunion ou la fin de partie commence.
 - **Les missions en double augmentent**, parce que les bots tiennent maintenant compte du trajet : voir [ameliorations.md](ameliorations.md).
 
@@ -48,7 +81,7 @@ Avant le socle et avant les sabotages, avec une horloge accélérée. « Bots ac
 |---|---|---|---|
 | Bots actuels | 84 % | 99 % | 97 % |
 | Bots actuels, sans moisi figé ni fantôme obstiné | 79 % | 99 % | 96 % |
-| Prototype, vote au hasard comme aujourd'hui | 67 % | 97 % | 90 % |
+| Prototype, vote au hasard | 67 % | 97 % | 90 % |
 | Prototype avec déduction | 61 % | 88 % | 79 % |
 | Avec déduction et quelques mots en réunion | 52 % | 76 % | 23 % |
 | Avec déduction et témoignages complets | 42 % | 70 % | 14 % |
@@ -83,7 +116,7 @@ Un bot reste un joueur connecté comme les autres, qui ne sait que ce que son pe
 | Couche | Rôle | Ce qu'elle corrige |
 |---|---|---|
 | Sens | Voir n'est pas remarquer : délai variable, plus long pendant une mission | Réactions instantanées |
-| Mémoire | Qui, où, quand, avec qui ; ce que chacun a dit et voté | Votes au hasard, quand les bots écouteront |
+| Mémoire | Qui, où, quand, avec qui ; ce que chacun a dit et voté | Votes au hasard |
 | Soupçons | Toutes les équipes de moisis possibles (36 au plus), chacune notée selon ce qu'elle explique | Votes au hasard |
 | Intentions | Un seul projet à la fois, abandonné proprement s'il arrive autre chose | Moisi figé, fantôme obstiné |
 | Gestes | Un vrai trajet, suivi au clavier (8 directions) ou au doigt, avec de petites erreurs | Lignes droites, bots coincés |
@@ -133,7 +166,7 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 
 ## Étapes proposées
 
-1. **Le socle, sans modèle** : les couches et le banc d'essai sont faits. Restent les soupçons, pour que les bots écoutent et votent en conséquence, et des noms crédibles.
+1. **Le socle, sans modèle** : les couches, le banc d'essai et les soupçons sont faits. Restent des noms crédibles.
 2. **De vrais joueurs** : enregistrer les gestes, régler les bots dessus, ajouter « qui était un bot ? ».
 3. **Phrases toutes prêtes et emotes**, pour tout le monde. Les phrases sont faites, avant les étapes 1 et 2. Restent les emotes, puis revoir l'équilibre.
 4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.

@@ -2,6 +2,25 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : des bots qui écoutent
+
+**But** : les bots parlaient sans tenir compte de ce qu'ils entendaient, et quatre réunions sur cinq, ou plus, finissaient sans exclusion.
+
+**Fait**
+
+- Un bot pèse toutes les équipes de moisis possibles d'après ce qu'il a vu, ce qui s'est dit et les votes passés. Détail et mesures dans [bots.md](bots.md).
+- Il répond « C'est vrai » ou « C'est faux » quand il sait, demande où il était à celui qu'il soupçonne, dit qui il soupçonne, et vote blanc s'il n'est pas assez sûr.
+- Le moisi accuse celui qui paraît le plus suspect, jamais son complice.
+- Le tableau de bord donne le soupçon et sa raison pour chaque vote. Le banc d'essai dit si les votes des sains sont justes.
+- Huit tests de plus.
+
+**Choix**
+
+- Pas de modèle d'IA : c'est une affaire de distances, de temps et de témoignages.
+- Les règles n'ont pas changé, alors que les sains gagnent trop à 7 et à 10 joueurs. Les réglages essayés n'y changent rien ou renversent tout : voir [ameliorations.md](ameliorations.md).
+
+**Corrigé** : un bot au clavier, collé à un angle, pouvait pousser dans le vide pendant deux secondes, parce que les positions envoyées sont arrondies. Il essaie maintenant une autre touche.
+
 ## 25 décembre 2026 : le socle des bots
 
 **But** : une seule boucle faisait tout, et ce qu'un bot abandonnait laissait des traces. Il fallait un socle propre avant de leur apprendre à écouter, et un moyen de mesurer chaque changement.

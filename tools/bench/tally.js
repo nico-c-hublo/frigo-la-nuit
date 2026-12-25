@@ -1,5 +1,5 @@
 // What is worth knowing of a round played by bots: who wins, and the oddities a player would notice.
-import { WARM } from '../../shared/rules.js';
+import { BLANK, WARM } from '../../shared/rules.js';
 import { createWorld } from './world.js';
 
 const ENDLESS_MS = 20 * 60_000; // no round should last that long
@@ -20,6 +20,7 @@ const newRound = (at) => ({
   frozen: 0, // moulds that stood by the body
   meetings: 0,
   ejected: { mould: 0, healthy: 0, nobody: 0 },
+  votes: { mould: 0, healthy: 0, blank: 0 }, // those of the healthy
   sabotages: 0,
   shut: 0, // doors that nobody closed in time
   works: 0, // tasks begun
@@ -52,6 +53,10 @@ export function playRounds({ count, rounds, seed }) {
       strikes = [];
     } else if (kind === 'verdict') {
       round.ejected[data.ejected === null ? 'nobody' : data.wasMould ? 'mould' : 'healthy'] += 1;
+      const isMould = (id) => game.players.get(id)?.mould;
+      for (const [voter, target] of data.votes) {
+        if (!isMould(voter)) round.votes[target === BLANK ? 'blank' : isMould(target) ? 'mould' : 'healthy'] += 1;
+      }
     } else if (kind === 'sabotage') round.sabotages += 1;
     else if (kind === 'shut') round.shut += 1;
     else if (kind === 'work') {

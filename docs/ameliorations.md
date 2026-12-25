@@ -25,22 +25,34 @@ Une simulation accélérée, faite le même jour sur 300 parties par taille de t
 
 Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [historique.md](historique.md).
 
-1. **Les sains votent presque au hasard.** Ils votent contre qui ils ont vu attaquer ; sinon, blanc ou un nom tiré au sort. Quatre réunions sur cinq, ou plus, finissent sans exclusion.
-   Ils retiennent qui ils ont croisé et le disent, mais n'en tirent rien.
-   Piste : comparer ce qui se dit à ce qu'on a vu, et soupçonner ceux qui étaient près du corps ou se contredisent.
-2. **Les bots font souvent la même mission en même temps.** De 22 % des missions à 5 joueurs jusqu'à 36 % à 10, contre 16 à 31 % quand ils les tiraient au hasard. Ils tiennent compte du trajet, or tout le monde part du même endroit. Leurs goûts, propres à chacun, ne suffisent pas à les séparer.
+1. **Les bots font souvent la même mission en même temps.** De 23 % des missions à 5 joueurs jusqu'à 38 % à 10, contre 16 à 31 % quand ils les tiraient au hasard. Ils tiennent compte du trajet, or tout le monde part du même endroit. Leurs goûts, propres à chacun, ne suffisent pas à les séparer.
    Piste : renoncer à une mission quand on voit quelqu'un devant. À 10 joueurs pour huit missions, il en restera toujours.
+2. **Le moisi joue trop simplement.** Il ment sur l'endroit où il était, mais se fait contredire par ceux qui l'ont vu, et attaque parfois devant témoin. Un joueur malin ferait mieux.
+   Piste : ne pas attaquer si on vient de le croiser près de là, et choisir un alibi que personne ne peut démentir.
 
 ## Équilibre du jeu
 
-- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. D'après la simulation, de meilleurs bots rééquilibrent les parties à 10, pas à 7 : voir [bots.md](bots.md). Les joueurs peuvent maintenant se parler ; à régler quand les bots écouteront. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
-- **Depuis, il n'y a qu'un moisi à 7 joueurs**, les sabotages existent et les bots ont changé. Les moisis gagnent 50 % des parties à 7, 82 % à 5, 97 % à 8 et 92 % à 10. Détail dans [bots.md](bots.md).
-- **Les victoires par missions restent rares** (29 % à 7, 5 % ou moins ailleurs), parce que réparer prend du temps. Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
+- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. C'était avec les premiers bots. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
+- **Depuis, les bots écoutent, et l'avantage a changé de camp.** Les moisis gagnent 55 % des parties à 5, 17 % à 7, 56 % à 8 et 29 % à 10. Détail dans [bots.md](bots.md).
+- **Aucun réglage simple ne rééquilibre 7 et 10 joueurs.** Mesuré entre bots, sur 150 ou 200 parties par case, soit une marge de 5 à 8 points :
+
+  | Réglage | 7 joueurs | 10 joueurs |
+  |---|---|---|
+  | Règles actuelles | 20 % | 31 % |
+  | Attaque toutes les 15 s au lieu de 20 | 23 % | 31 % |
+  | Attaque toutes les 12 s | 21 % | 37 % |
+  | Première attaque après 5 s au lieu de 10 | 14 % | 27 % |
+  | Les sains voient à 5 cases au lieu de 6 | 21 % | 33 % |
+  | Deux phrases par réunion au lieu de cinq | 33 % | 35 % |
+  | Un moisi de plus | 70 % | 78 % |
+
+  Attaquer plus souvent laisse aussi plus d'indices. À revoir avec un moisi plus malin, et surtout après des parties entre humains, qui mentiront et raisonneront autrement.
+- **Les victoires par missions restent rares** (11 % à 7, 4 % ou moins ailleurs) : les parties se décident plutôt au vote. Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
 ## Prochaines étapes du jeu
 
-- **Des bots qui écoutent** : aujourd'hui, ils parlent sans tenir compte de ce qu'ils entendent. Dans la simulation, c'est ce qui rééquilibre le plus les parties : voir [parole.md](parole.md).
+- **Un moisi plus malin** : voir les défauts des bots, plus haut.
 - Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640) à dix, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
