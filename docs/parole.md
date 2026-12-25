@@ -1,0 +1,73 @@
+# La parole
+
+Règles choisies et ajoutées au jeu le 25 décembre 2026, après une simulation. En réunion, on parle avec des **phrases toutes prêtes**, les mêmes pour les humains et les bots.
+
+![Une réunion à six, vue par un joueur](images/reunion.png)
+
+## Les règles
+
+On touche une phrase, puis un joueur ou une pièce.
+
+| Phrase | À compléter |
+|---|---|
+| Le corps était… | une pièce. Seulement pour qui a signalé le corps |
+| Quand ça a sonné, j'étais… | une pièce |
+| J'ai vu… | un joueur, puis une pièce. Un éliminé aussi : on l'a croisé avant |
+| J'ai vu… attaquer ! | un joueur vivant |
+| Je soupçonne… | un joueur vivant |
+| Je fais confiance à… | un joueur vivant |
+| Où étais-tu… ? | un joueur vivant |
+| Je n'ai rien vu. | rien |
+
+- **Vrai ou faux** : on peut répondre « C'est vrai » ou « C'est faux » à la phrase d'un autre, sauf à une question. Le portrait s'ajoute à côté de la phrase. On peut changer d'avis.
+- **Quand** : pendant la réunion, même après avoir voté. Elle dure toujours 75 s, ou moins si tout le monde a voté.
+- **Qui** : les vivants. Les fantômes lisent.
+- **Combien** : cinq phrases par réunion, à 2 s d'intervalle. Répondre à « Où étais-tu ? » ne compte pas, dire vrai ou faux non plus.
+- **Mentir** : chacun dit ce qu'il veut. Le jeu ne vérifie rien et ne signale rien.
+- **L'aide-mémoire** : les pièces où l'on est passé et les joueurs croisés depuis la dernière réunion sont proposés en premier, en jaune. Lui seul les voit, et tous les autres choix restent possibles. Dans un couloir, c'est la pièce la plus proche qui compte.
+- **L'endroit du corps** n'est pas annoncé par le jeu : c'est à celui qui l'a trouvé de le dire, ou de mentir.
+
+## Ce que la simulation montre
+
+Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md](bots.md), et les sabotages. Part des parties gagnées par les moisis :
+
+| Joueurs | Muets | Positions et heures exactes | Phrases, avec « juste avant » ou « plus tôt » | Phrases du jeu | Phrases du jeu, sans l'endroit du corps |
+|---|---|---|---|---|---|
+| 5 | 59 % | 51 % | 48 % | 48 % | 65 % |
+| 7 | 48 % | 18 % | 28 % | 21 % | 39 % |
+| 8 | 81 % | 54 % | 67 % | 64 % | 71 % |
+| 10 | 74 % | 24 % | 27 % | 28 % | 48 % |
+
+200 parties par case, soit une marge de 5 à 7 points.
+
+- **L'endroit du corps est la phrase la plus utile.** Sans elle, une bonne part du gain disparaît.
+- **Préciser le moment ne change rien de mesurable.** « Juste avant » et « plus tôt » ont été abandonnés : un choix de moins à faire au téléphone.
+- **Limites** : dans cette simulation, personne ne ment sur l'endroit du corps. Les soupçons, la confiance, les questions et les vrai ou faux n'ont pas été simulés.
+
+## Ce que disent les bots du jeu
+
+- L'endroit du corps s'ils l'ont signalé, et qui ils ont vu attaquer.
+- Sept fois sur dix, où ils étaient, puis où ils ont vu les deux derniers joueurs croisés. Sinon, « Je n'ai rien vu » ou une question à quelqu'un au hasard.
+- **Le moisi ment** s'il a attaqué dans les 12 dernières secondes : il se dit dans une autre pièce où il est passé. Il ne parle ni de sa victime, ni de son complice. Trois fois sur dix, il accuse quelqu'un à tort.
+- Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux.
+- **Ils ne raisonnent pas sur ce qu'ils entendent** et votent comme avant : contre qui ils ont vu attaquer, sinon au hasard ou blanc. C'est l'étape suivante.
+
+Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis après :
+
+| Joueurs | Moisis gagnants | Durée médiane d'une partie |
+|---|---|---|
+| 5 | 89 → 90 % | 99 → 125 s |
+| 7 | 79 → 76 % | 180 → 241 s |
+| 8 | 100 → 98 % | 92 → 127 s |
+| 10 | 98 → 98 % | 137 → 202 s |
+
+- Les écarts de victoires sont dans la marge (1 à 6 points), ce qui est normal : ces bots n'écoutent pas.
+- Les parties durent plus longtemps parce que les bots votent entre 20 et 35 s après le début de la réunion, au lieu de 4 à 12 s, pour laisser le temps de parler.
+
+## Dans le code
+
+- `shared/speech.js` : les phrases. En ajouter une ici suffit pour qu'elle s'affiche et se dise ; il reste à décider si les bots s'en servent.
+- `shared/memory.js` : l'aide-mémoire. Il reste chez le joueur, le serveur n'en sait rien. Les bots ont le même.
+- `game.js` : `say` et `answer`, qui font respecter les règles.
+- `shared/rules.js` : `SAY_EACH` et `SAY_GAP_MS`.
+- `public/talk.js` : la conversation et les boutons.

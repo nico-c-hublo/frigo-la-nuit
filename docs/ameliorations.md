@@ -31,7 +31,8 @@ Proposition d'ensemble : [bots.md](bots.md). Corriger seulement les défauts 1 e
 2. **Un bot éliminé en pleine mission s'obstine.** Le jeu a annulé sa mission, mais il attend la fin prévue, puis annonce avoir fini : le serveur l'ignore. Vu 31 fois, et c'est la cause de toutes les fins de mission refusées. Le fantôme perd plusieurs secondes et doit recommencer.
    Piste : abandonner la mission en devenant fantôme, comme le fait la page des humains.
 3. **Les sains votent presque au hasard.** Sur 97 votes de bots sains, 10 désignaient un moisi vu en train d'attaquer, 42 étaient blancs et 45 visaient quelqu'un au hasard. D'où 24 réunions sur 27 sans exclusion.
-   Piste : retenir qui on a croisé, où et quand, et soupçonner ceux qui étaient près du corps.
+   Depuis, ils retiennent qui ils ont croisé et le disent, mais n'en tirent rien.
+   Piste : comparer ce qui se dit à ce qu'on a vu, et soupçonner ceux qui étaient près du corps ou se contredisent.
 4. **Les bots font souvent la même mission en même temps.** Une mission sur quatre (91 sur 365) commence alors qu'un autre bot est déjà sur la même. Ils la tirent au hasard, sans regarder la distance ni les autres.
    Préférer la mission la plus proche ne marche pas : tout le monde part du même endroit, et la part de missions simultanées monte de 17 à 35 % à 5 joueurs, de 32 à 46 % à 10.
    Piste : des préférences propres à chaque bot. À 10 joueurs pour huit missions, il en restera toujours.
@@ -41,13 +42,15 @@ Proposition d'ensemble : [bots.md](bots.md). Corriger seulement les défauts 1 e
 
 ## Équilibre du jeu
 
-- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. D'après la simulation, de meilleurs bots rééquilibrent les parties à 10, pas à 7 : voir [bots.md](bots.md). À régler quand les joueurs pourront se parler. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
+- **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. D'après la simulation, de meilleurs bots rééquilibrent les parties à 10, pas à 7 : voir [bots.md](bots.md). Les joueurs peuvent maintenant se parler ; à régler quand les bots écouteront. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
 - **Depuis, il n'y a qu'un moisi à 7 joueurs**, et les sabotages existent. Avec les mêmes bots, les moisis gagnent 79 % des parties à 7, 91 % à 5, 98 % ou plus à 8 et 10. Détail dans [sabotages.md](sabotages.md).
 - **Les victoires par missions ont presque disparu avec les bots** (4 % à 7, 0 % ailleurs), parce que réparer prend du temps. Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
 ## Prochaines étapes du jeu
 
+- **Des bots qui écoutent** : aujourd'hui, ils parlent sans tenir compte de ce qu'ils entendent. Dans la simulation, c'est ce qui rééquilibre le plus les parties : voir [parole.md](parole.md).
+- Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640) à dix, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.

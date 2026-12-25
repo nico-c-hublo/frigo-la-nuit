@@ -97,6 +97,15 @@ export function shortName(id) {
   return name[0].toUpperCase() + name.slice(1);
 }
 
+/** « au moteur », « aux restes », « à l’étagère centrale ». */
+export const atRoom = (id) => ROOMS[id].name.replace(/^Le /, 'au ').replace(/^Les /, 'aux ').replace(/^L’/, 'à l’');
+
+/** In a corridor, one says the closest room. */
+export function nearestRoom({ x, y }) {
+  const gap = ({ x: left, y: top, w, h }) => Math.hypot(Math.max(left - x, 0, x - left - w), Math.max(top - y, 0, y - top - h));
+  return Object.keys(ROOMS).reduce((best, id) => (gap(ROOMS[id]) < gap(ROOMS[best]) ? id : best));
+}
+
 export const roomCentre = (id) => ({
   x: ROOMS[id].x + ROOMS[id].w / 2,
   y: ROOMS[id].y + ROOMS[id].h / 2,

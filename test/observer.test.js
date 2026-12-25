@@ -149,6 +149,25 @@ test('un sabotage relu : ses bornes, la mission défaite, et ceux qui ont répar
   for (const entry of recording.entries) assert.ok(describe(entry, recording).title, entry.kind);
 });
 
+test('les phrases de la réunion sont racontées, avec leurs réponses', () => {
+  const s = setup();
+  const [prey, finder, other] = s.healthy;
+  s.wait(FIRST_COOLDOWN_MS);
+  s.attack(prey, finder);
+  s.game.report(finder, prey.id);
+  s.game.say(finder, { kind: 'attack', player: s.mould.id });
+  s.game.say(other, { kind: 'here', room: 'moteur' });
+  s.game.answer(s.mould, { line: 0, yes: false });
+  const recording = Recording.from(s.recorder.history());
+  const told = recording.entries.filter((e) => ['say', 'answer'].includes(e.kind)).map((e) => describe(e, recording));
+  assert.deepEqual(told.map((t) => t.title), [
+    `${finder.name} : « J’ai vu ${s.mould.name} attaquer ! »`,
+    `${other.name} : « Quand ça a sonné, j’étais au moteur. »`,
+    `${s.mould.name} répond « C’est faux » à ${finder.name}`,
+  ]);
+  assert.equal(told[2].detail, `J’ai vu ${s.mould.name} attaquer !`);
+});
+
 test('une demande que les règles refusent est signalée, une seule fois', () => {
   const s = setup();
   const [prey] = s.healthy;

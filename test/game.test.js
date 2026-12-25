@@ -6,6 +6,7 @@ import { BELL, roomCentre } from '../shared/map.js';
 import { PLACES } from '../shared/sabotage.js';
 import { ICE, TASKS } from '../shared/tasks.js';
 import {
+  ANSWER_GAP_MS,
   BELL_DELAY_MS,
   BLANK,
   COLD,
@@ -22,6 +23,8 @@ import {
   MIN_WORK_MS,
   RESULT_MS,
   SABOTAGE_MS,
+  SAY_EACH,
+  SAY_GAP_MS,
   TASKS_EACH,
   VERDICT_MS,
   WARM,
@@ -645,4 +648,121 @@ test('pendant un sabotage, le minuteur est bloqué ; la réunion répare tout et
   b.position = { x: BELL.x + 55, y: BELL.y };
   s.game.ringBell(b);
   assert.deepEqual(lastStatus(b).meeting.repairs, [], 'seulement depuis la réunion précédente');
+});
+
+/** A meeting of six: `finder` has just reported the body of `victim`. */
+function setupTalk() {
+  const s = setup(6);
+  const [mould] = s.moulds;
+  const [finder, victim, a, b, c] = s.healthy;
+  s.wait(FIRST_COOLDOWN_MS);
+  s.gather(mould, victim, finder);
+  s.game.kill(mould, victim.id);
+  s.game.report(finder, victim.id);
+  assert.equal(s.game.phase, 'meeting');
+  const meeting = (player = a) => lastStatus(player).meeting;
+  return { ...s, mould, finder, victim, a, b, c, meeting };
+}
+
+test('à la réunion, chaque phrase est entendue de tous, vraie ou fausse', () => {
+  const s = setupTalk();
+  s.game.say(s.mould, { kind: 'here', room: 'moteur' });
+  s.game.say(s.a, { kind: 'saw', player: s.victim.id, room: 'restes' });
+  s.game.say(s.b, { kind: 'nothing', player: s.a.id, room: 'bac' });
+  const lines = [
+    { from: s.mould.id, kind: 'here', room: 'moteur', yes: [], no: [] },
+    { from: s.a.id, kind: 'saw', player: s.victim.id, room: 'restes', yes: [], no: [] },
+    { from: s.b.id, kind: 'nothing', yes: [], no: [] },
+  ];
+  for (const player of s.players) assert.deepEqual(s.meeting(player).lines, lines, player.name);
+});
+
+test('une phrase incomplète, d’un fantôme ou hors réunion ne se dit pas', () => {
+  const s = setupTalk();
+  const { a, b, victim } = s;
+  const bad = [
+    undefined, null, 'here', {}, { kind: '__proto__' }, { kind: ['nothing'] }, { kind: 'here' }, { kind: 'here', room: 'couloir' },
+    { kind: 'here', room: ['moteur'] }, { kind: 'saw', player: b.id }, { kind: 'saw', room: 'moteur' }, { kind: 'saw', player: 999, room: 'moteur' },
+    { kind: 'suspect', player: a.id }, { kind: 'suspect', player: victim.id }, { kind: 'ask', player: victim.id }, { kind: 'body', room: 'moteur' },
+  ];
+  for (const said of bad) s.game.say(a, said);
+  s.game.say(victim, { kind: 'nothing' });
+  assert.deepEqual(s.meeting().lines, []);
+  assert.deepEqual(s.meeting().speak, { left: SAY_EACH, wait: 0, asked: false, body: false });
+  assert.equal(s.meeting(victim).speak, null, 'un fantôme écoute');
+
+  assert.equal(s.meeting(s.finder).speak.body, true, 'seul celui qui l’a signalé dit où était le corps');
+  s.game.say(s.finder, { kind: 'body', room: 'restes' });
+  assert.equal(s.meeting().lines.length, 1);
+
+  s.wait(MEETING_MS);
+  assert.equal(s.game.phase, 'verdict');
+  s.game.say(a, { kind: 'nothing' });
+  assert.equal(s.meeting().lines.length, 1);
+  assert.equal(s.meeting().speak, null);
+  s.wait(VERDICT_MS);
+  s.game.say(a, { kind: 'nothing' });
+  assert.equal(s.game.phase, 'play');
+});
+
+test('cinq phrases par réunion, espacées ; répondre à « Où étais-tu ? » ne compte pas', () => {
+  const s = setupTalk();
+  const { a, b } = s;
+  const said = () => s.meeting().lines.filter((line) => line.from === a.id).length;
+  s.game.say(a, { kind: 'nothing' });
+  s.wait(SAY_GAP_MS - 1);
+  s.game.say(a, { kind: 'nothing' });
+  assert.equal(said(), 1, 'trop tôt');
+  assert.deepEqual(s.meeting().speak, { left: SAY_EACH - 1, wait: SAY_GAP_MS, asked: false, body: false });
+  for (let i = 0; i < 9; i++) {
+    s.wait(SAY_GAP_MS);
+    s.game.say(a, { kind: 'here', room: 'moteur' });
+  }
+  assert.equal(said(), SAY_EACH);
+
+  s.game.vote(a, BLANK);
+  s.game.say(b, { kind: 'ask', player: a.id });
+  assert.equal(s.meeting().speak.asked, true);
+  s.game.say(a, { kind: 'nothing' });
+  assert.equal(said(), SAY_EACH, 'seule la réponse est offerte');
+  s.game.say(a, { kind: 'here', room: 'restes' });
+  assert.equal(said(), SAY_EACH + 1, 'même après avoir voté');
+  s.wait(SAY_GAP_MS);
+  s.game.say(a, { kind: 'here', room: 'restes' });
+  assert.equal(said(), SAY_EACH + 1, 'une réponse par question');
+});
+
+test('vrai ou faux : à la phrase d’un autre, pas à une question, et l’on peut se raviser', () => {
+  const s = setupTalk();
+  const { a, b, victim } = s;
+  s.game.say(b, { kind: 'here', room: 'moteur' });
+  s.wait(SAY_GAP_MS);
+  s.game.say(b, { kind: 'ask', player: a.id });
+  for (const bad of [undefined, null, {}, { line: 0 }, { line: 9, yes: true }, { line: '0', yes: true }, { line: 0, yes: 1 }, { line: 1, yes: true }]) s.game.answer(a, bad);
+  s.game.answer(b, { line: 0, yes: true });
+  s.game.answer(victim, { line: 0, yes: true });
+  assert.deepEqual([s.meeting().lines[0].yes, s.meeting().lines[0].no], [[], []]);
+
+  s.game.answer(a, { line: 0, yes: true });
+  s.wait(ANSWER_GAP_MS);
+  s.game.answer(a, { line: 0, yes: false });
+  s.game.answer(s.c, { line: 0, yes: false });
+  assert.deepEqual([s.meeting().lines[0].yes, s.meeting().lines[0].no], [[], [a.id, s.c.id]]);
+  assert.equal(s.meeting().speak.left, SAY_EACH, 'cela ne coûte aucune phrase');
+});
+
+test('ce qu’a dit un joueur qui quitte la réunion reste, et personne ne dit plus où était le corps à sa place', () => {
+  const s = setupTalk();
+  const { a, b, finder } = s;
+  s.game.say(finder, { kind: 'here', room: 'restes' });
+  s.game.answer(a, { line: 0, yes: true });
+  s.game.disconnect(finder, false);
+  assert.equal(s.game.phase, 'meeting');
+  const [line] = s.meeting().lines;
+  assert.deepEqual([line.from, line.yes], [finder.id, [a.id]]);
+  assert.equal(s.meeting().caller, finder.name);
+  s.game.say(a, { kind: 'suspect', player: finder.id });
+  s.game.say(a, { kind: 'ask', player: finder.id });
+  s.game.say(b, { kind: 'body', room: 'restes' });
+  assert.equal(s.meeting().lines.length, 1);
 });

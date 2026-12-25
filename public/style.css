@@ -164,6 +164,60 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 #meeting h2 { margin: 0; font: 600 28px/1.15 var(--title); }
 #meeting p { margin: 0; color: var(--light); }
 #meeting-clock { font: 600 28px/1.15 var(--title); font-variant-numeric: tabular-nums; }
+#table { flex: 1 0 auto; display: flex; flex-direction: column; gap: 12px; }
+#talk { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; }
+#lines {
+  flex: 1 1 130px;
+  min-height: 130px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border-radius: 14px;
+  background: rgb(41 66 78 / 0.45);
+}
+#lines:empty::before { content: 'Personne n’a encore parlé.'; display: block; padding: 6px 8px; color: var(--light); }
+#lines li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; }
+#lines li[data-me] { background: rgb(255 183 3 / 0.2); }
+#lines li > img { width: 30px; height: 31px; object-fit: contain; }
+#meeting #lines p { font-size: 15px; line-height: 1.3; color: #fff; overflow-wrap: anywhere; text-wrap: pretty; }
+#lines b { color: var(--yolk); }
+.answers { display: flex; gap: 4px; }
+.answers button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  max-width: 96px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 10px;
+  font: 700 13px/1 Nunito, system-ui, sans-serif;
+  color: var(--light);
+  background: rgb(12 28 37 / 0.8);
+}
+.answers button[aria-pressed="true"] { color: var(--ink); background: var(--light); }
+.answers button:disabled { cursor: default; }
+.answers img { width: 20px; height: 21px; margin-left: 1px; object-fit: contain; vertical-align: middle; }
+#meeting #talk-note { min-height: 1.4em; font-size: 15px; font-weight: 700; }
+#phrases { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-width: 2px;
+  font-size: 15px;
+  color: var(--ink);
+  background: #fff;
+}
+.chip img { width: 26px; height: 27px; object-fit: contain; }
+.chip[data-known] { background: var(--yolk); }
+.chip[data-back] { color: #fff; background: rgb(41 66 78); }
+.chip:disabled { opacity: 0.45; cursor: default; }
 #ballot { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; }
 .candidate {
   display: grid;
@@ -196,24 +250,48 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 #meeting footer #vote { background: var(--yolk); }
 #meeting footer button:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 480px) {
-  #ballot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #meeting footer button { flex: 1 1 40%; padding: 0 10px; }
+  #meeting { gap: 8px; }
+  #meeting h2, #meeting-clock { font-size: 24px; }
+  #table { gap: 8px; }
+  #ballot { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .candidate { grid-template-columns: 38px minmax(0, 1fr); min-height: 52px; padding: 2px 8px; border-width: 2px; }
+  .candidate img { width: 38px; height: 40px; }
+  .candidate .who { font-size: 15px; }
+  .candidate .note { font-size: 12px; line-height: 1.2; }
+  .candidate .votes img { width: 22px; height: 23px; }
+  .chip { padding: 0 10px; font-size: 14px; }
+  #meeting-note { flex-basis: 100%; font-size: 14px; }
+  #meeting footer { gap: 6px 8px; }
+  #meeting footer button { flex: 1 1 40%; min-height: 48px; padding: 0 10px; }
+}
+/* The vote on one side, the conversation on the other. */
+@media (min-width: 700px) {
+  #table { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; }
+  #ballot { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
 }
 @media (min-height: 600px) and (min-width: 900px) {
   #meeting { gap: 20px; }
   #meeting h2, #meeting-clock { font-size: 38px; }
   #meeting p { font-size: 19px; }
-  #ballot { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-  .candidate { grid-template-columns: 72px minmax(0, 1fr); min-height: 150px; }
-  .candidate img { width: 72px; height: 75px; }
+  #meeting #lines p { font-size: 17px; }
+  #table { flex: 0 1 auto; min-height: 420px; }
+  .candidate { grid-template-columns: 60px minmax(0, 1fr); min-height: 84px; }
+  .candidate img { width: 60px; height: 62px; }
 }
 @media (max-height: 480px) and (min-width: 600px) {
-  #meeting { gap: 8px; }
-  #meeting h2, #meeting-clock { font-size: 22px; }
-  #ballot { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .candidate { grid-template-columns: 44px minmax(0, 1fr); min-height: 66px; padding: 4px 8px; }
-  .candidate img { width: 44px; height: 46px; }
-  .candidate .who { font-size: 15px; }
+  #meeting { gap: 6px; }
+  #meeting h2, #meeting-clock { font-size: 20px; }
+  #meeting p { font-size: 14px; }
+  #table { gap: 10px; }
+  #ballot { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .candidate { grid-template-columns: 30px minmax(0, 1fr); min-height: 40px; padding: 1px 6px; border-width: 2px; }
+  .candidate img { width: 30px; height: 31px; }
+  .candidate .who { font-size: 14px; }
+  .candidate .note { font-size: 11px; line-height: 1.1; }
+  #talk { gap: 4px; }
+  #lines { flex-basis: 80px; min-height: 80px; }
+  .chip { min-height: 38px; padding: 0 9px; font-size: 13px; }
+  #meeting footer button { min-height: 42px; }
 }
 
 #notice {

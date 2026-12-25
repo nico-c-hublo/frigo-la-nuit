@@ -2,6 +2,7 @@
 import { ROOMS, placeName } from '/shared/map.js';
 import { BLANK } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
+import { tell } from '/shared/speech.js';
 import { TASKS } from '/shared/tasks.js';
 
 export const taskPicture = (id) => (TASKS[id] ? `decor/${TASKS[id].stops[0].at}` : null);
@@ -20,6 +21,7 @@ const taskTitle = (id) => TASKS[id]?.title ?? id;
 const roomName = (id) => ROOMS[id]?.name ?? id;
 const placeTitle = (id) => (PLACES[id]?.title ?? String(id)).toLowerCase();
 const placePicture = (id) => (id === 'ampoule' ? 'decor/ampoule' : 'decor/poignee');
+const sentence = (line, players) => tell(line, (id) => players.get(id)?.name ?? nobody.name);
 const brokenPicture = (kind) => placePicture(SABOTAGES[kind]?.places[0]);
 
 /** What a bot is up to, in a few words, for its card. */
@@ -52,6 +54,8 @@ const REQUESTS = {
   report: 'Signaler un corps',
   bell: 'Convoquer une réunion',
   vote: 'Voter',
+  say: 'Parler',
+  answer: 'Répondre vrai ou faux',
   sabotage: 'Saboter',
   fix: 'Réparer',
   fixed: 'Finir de réparer',
@@ -154,6 +158,17 @@ export function describe(entry, recording) {
     }
     case 'bell':
       return { title: `${who.name} convoque une réunion`, pictures: [face, 'decor/minuteur'], tone: 'warn', big: true };
+    case 'say':
+      return {
+        title: `${who.name} : « ${sentence({ kind: entry.what, player: entry.target, room: entry.room }, players)} »`,
+        pictures: [face, portrait(players.get(entry.target))],
+      };
+    case 'answer':
+      return {
+        title: `${who.name} répond « ${entry.yes ? 'C’est vrai' : 'C’est faux'} » à ${target.name}`,
+        detail: sentence(entry.line, players),
+        pictures: [face, portrait(target)],
+      };
     case 'vote':
       return {
         title: entry.target === BLANK ? `${who.name} vote blanc` : `${who.name} vote contre ${target.name}`,
@@ -225,6 +240,8 @@ function describeThought(entry, { players }, who, face) {
       return { title: `${who.name} prend ${name(entry.target)} en chasse`, detail, pictures: [face, portrait(players.get(entry.target))], tone: 'danger' };
     case 'hold':
       return { title: `${who.name} se retient d’attaquer`, detail, pictures: [face], options: people };
+    case 'lie':
+      return { title: `${who.name} s’apprête à mentir`, detail, pictures: [face], tone: 'danger' };
     case 'suspect':
       return { title: `${who.name} a démasqué ${name(entry.target)}`, detail, pictures: [face, portrait(players.get(entry.target), 'mould')], tone: 'good' };
     case 'report':

@@ -1,13 +1,17 @@
 // Fills the fridge with characters that walk from room to room: npm run bots -- 5
 // They all go about their tasks. A mouldy bot goes after anyone it finds alone, and sabotages when it
-// can; most of the others go and repair, without knowing who else does. The others report bodies, and vote against whoever they saw attacking; otherwise they vote at random, or blank.
+// can; most of the others go and repair, without knowing who else does. The others report bodies, and
+// vote against whoever they saw attacking; otherwise they vote at random, or blank.
+// At meetings they say what they remember, with the same sentences as everybody. A mould that has just
+// attacked lies about where it was. They answer what is said of them, but do not reason about the rest.
 // With --auto, they start a round by themselves as soon as they are all in the lobby.
 // They tell the server what they decide and why: the dashboard shows it, the game ignores it.
 import WebSocket from 'ws';
 import { CHARACTERS } from '../shared/characters.js';
-import { CORRIDORS, ROOMS, TILE, route } from '../shared/map.js';
+import { CORRIDORS, ROOMS, TILE, atRoom, nearestRoom, route } from '../shared/map.js';
+import { createMemory } from '../shared/memory.js';
 import { TICK_RATE } from '../shared/movement.js';
-import { BLANK, KILL_RANGE, LOOK, MIN_PLAYERS, REPORT_RANGE, VISION, WORK_RANGE } from '../shared/rules.js';
+import { BLANK, KILL_RANGE, LOOK, MIN_PLAYERS, REPORT_RANGE, SAY_GAP_MS, VISION, WORK_RANGE } from '../shared/rules.js';
 import { BULB, PLACES, SABOTAGES } from '../shared/sabotage.js';
 import { ICE, stopOf } from '../shared/tasks.js';
 
@@ -16,6 +20,7 @@ const [wanted, address] = process.argv.slice(2).filter((argument) => !argument.s
 const count = Math.min(10, Number(wanted) || 4);
 const url = address ?? 'ws://localhost:3000';
 const AUTO_START_MS = 3000;
+const FRESH_MS = 12_000; // an attack this recent is worth an alibi
 const tiles = (distance) => `${Math.round(distance / TILE)} case${distance >= 1.5 * TILE ? 's' : ''}`;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (low, high) => low + Math.random() * (high - low);
@@ -48,12 +53,16 @@ function startBot(number) {
   let repair = null; // the bulb or the handle we are walking to: {place, since, patience}
   let decideAt = 0; // when to make up our mind about the sabotage under way
   let plot = null; // what a mould is about to break: {kind, at}
+  let prey = null; // id of the last player attacked
+  let struck = null; // a mould's last attack: {at, victim, room, before: the rooms it had been in}
+  let speech = null; // at a meeting: {lines: left to say, claim: where we pretend to have been, nextAt, saidAt, heard, answers}
+  const memory = createMemory();
   let sequence = 0;
   let thought = '';
 
   /**
    * For the dashboard. `kind` is task, wander, hunt, report or vote for what the bot is now up to;
-   * hold and suspect are remarks made along the way. Said once, however long it lasts.
+   * hold, suspect, sabotage and lie are remarks made along the way. Said once, however long it lasts.
    */
   const think = (kind, { target, why, options, way = [] }) => {
     if (thought === `${kind} ${target}`) return;
@@ -78,7 +87,11 @@ function startBot(number) {
     else if (message.t === 'state') {
       const seen = message.players.map(([who, x, y, , , look]) => ({ id: who, x, y, look }));
       position = seen.find((p) => p.id === id);
-      bodies = message.bodies.map(([body, , x, y]) => ({ id: body, x, y }));
+      bodies = message.bodies.map(([body, character, x, y]) => ({ id: body, character, x, y }));
+      if (status.phase === 'play' && !status.ghost) {
+        const met = seen.filter((p) => p.id !== id && p.look !== LOOK.ghost);
+        memory.look({ me: position, others: met.map((p) => ({ ...p, attacking: p.look === LOOK.attacking })), lying: bodies });
+      }
       const attacker = seen.find((p) => p.look === LOOK.attacking && p.id !== id)?.id;
       if (attacker && attacker !== suspect && !status.mould && !status.ghost) {
         think('suspect', { target: attacker, why: 'l’a vu attaquer, de ses yeux' });
@@ -86,7 +99,12 @@ function startBot(number) {
       suspect = attacker ?? suspect;
       others = seen.filter((p) => p.id !== id && p.look !== LOOK.ghost && !status.mates?.includes(p.id));
     } else if (message.t === 'status') {
-      if (message.phase !== status.phase) {
+      const changed = message.phase !== status.phase;
+      if (changed) {
+        if (message.phase === 'play') {
+          memory.forget({ everything: status.phase === 'lobby' });
+          struck = null;
+        }
         path = [];
         job = null;
         waitUntil = 0;
@@ -94,7 +112,9 @@ function startBot(number) {
         position = null; // everyone is sent back to the centre: wait to know where we are
         if (auto && number === 1 && message.phase === 'lobby') startWhenReady();
         if (message.phase === 'lobby') suspect = null;
-        voteAt = Date.now() + 4000 + Math.random() * 8000;
+        voteAt = Date.now() + between(20_000, 35_000); // the time to talk
+      } else if (message.mould && message.phase === 'play' && message.cooldown > Math.max(0, readyAt - Date.now()) + 1000) {
+        struck = { at: Date.now(), victim: prey, room: nearestRoom(position), before: memory.rooms }; // the attack went through
       }
       if (message.sabotage && !status.sabotage) decideAt = Date.now() + between(700, 2000); // the time to notice
       if (!message.sabotage && repair) {
@@ -105,6 +125,7 @@ function startBot(number) {
       status = message;
       readyAt = Date.now() + (message.cooldown ?? 0);
       sabotageAt = Date.now() + (message.sabotageWait ?? 0);
+      if (changed && message.phase === 'meeting') prepareSpeech();
     }
   });
   socket.on('error', (error) => {
@@ -127,9 +148,70 @@ function startBot(number) {
       y: Math.round(((y - position.y) / distance) * 100),
     });
 
+  /** Where to say we were: the truth, unless we have just attacked. */
+  function alibi() {
+    const here = memory.rooms[0] ?? 'etagere';
+    if (!struck || Date.now() - struck.at > FRESH_MS) return here;
+    return struck.before.find((room) => room !== struck.room) ?? pick(roomIds.filter((room) => room !== struck.room));
+  }
+
+  function prepareSpeech() {
+    const { body, dead, speak } = status.meeting;
+    const now = Date.now();
+    speech = { lines: [], claim: alibi(), nextAt: now + between(3000, 10_000), saidAt: 0, heard: 0, answers: [] };
+    if (!speak) return;
+    const { lines, claim } = speech;
+    const living = everyone.filter((p) => p !== id && !dead.includes(p) && !status.mates?.includes(p));
+    if (speak.body && memory.bodyRoom(body.character)) lines.push({ kind: 'body', room: memory.bodyRoom(body.character) });
+    if (!status.mould && living.includes(suspect)) lines.push({ kind: 'attack', player: suspect });
+    if (Math.random() < 0.3) lines.push(Math.random() < 0.5 || !living.length ? { kind: 'nothing' } : { kind: 'ask', player: pick(living) });
+    else {
+      lines.push({ kind: 'here', room: claim });
+      const met = memory.met.filter((p) => p !== struck?.victim && !status.mates?.includes(p));
+      for (const player of met.slice(0, 2)) lines.push({ kind: 'saw', player, room: memory.roomOf(player) });
+    }
+    if (status.mould && living.length && Math.random() < 0.3) lines.push({ kind: Math.random() < 0.3 ? 'attack' : 'suspect', player: pick(living) });
+  }
+
+  /** Reacts to what is said of us. The rest is heard, and forgotten. */
+  function listen() {
+    const now = Date.now();
+    const { lines } = status.meeting;
+    for (; speech.heard < lines.length; speech.heard++) {
+      const { from, kind, player, room } = lines[speech.heard];
+      if (from === id || player !== id) continue;
+      if (kind === 'ask') {
+        speech.lines = [{ kind: 'here', room: speech.claim }, ...speech.lines.filter((line) => line.kind !== 'here')];
+        speech.nextAt = Math.max(speech.saidAt + SAY_GAP_MS + 200, now + between(1500, 4000));
+      } else if (kind !== 'trust') {
+        const lying = speech.claim !== (memory.rooms[0] ?? 'etagere');
+        const yes = kind === 'saw' && (lying ? room !== struck.room : memory.rooms.includes(room));
+        speech.answers.push({ at: now + between(1500, 5000), line: speech.heard, yes });
+      }
+    }
+  }
+
+  function talk() {
+    if (!status.meeting.speak) return;
+    listen();
+    const now = Date.now();
+    if (speech.answers.length && now >= speech.answers[0].at) {
+      const { line, yes } = speech.answers.shift();
+      send({ t: 'answer', id: { line, yes } });
+    }
+    if (!speech.lines.length || now < speech.nextAt) return;
+    const line = speech.lines.shift();
+    if (line.kind === 'here' && struck && line.room !== memory.rooms[0]) {
+      think('lie', { target: line.room, why: `a attaqué ${atRoom(struck.room)}, et dira qu’il était ${atRoom(line.room)}` });
+    }
+    send({ t: 'say', id: line });
+    speech.saidAt = now;
+    speech.nextAt = now + between(3000, 7000);
+  }
+
   function vote() {
     const { dead, mine } = status.meeting;
-    if (status.ghost || mine !== null || Date.now() < voteAt) return;
+    if (status.ghost || mine !== null || Date.now() < voteAt || speech.lines.length) return;
     voteAt = Date.now() + 1000;
     const choices = everyone.filter((p) => p !== id && !dead.includes(p) && !status.mates?.includes(p));
     const sure = !status.mould && choices.includes(suspect);
@@ -231,7 +313,10 @@ function startBot(number) {
   }
 
   const timer = setInterval(() => {
-    if (status.phase === 'meeting') return vote();
+    if (status.phase === 'meeting') {
+      talk();
+      return vote();
+    }
     if (!position || status.phase === 'verdict') return;
     if (status.phase === 'play' && !status.mould && !status.ghost && bodies.length) {
       const [body] = bodies;
@@ -248,12 +333,14 @@ function startBot(number) {
     const hunting = status.phase === 'play' && status.mould && !status.ghost && Date.now() >= readyAt;
     // In the dark, whoever stands a little farther sees nothing.
     const sight = status.sabotage?.kind === 'light' ? VISION.dark + TILE : Infinity;
-    const [prey] = others.filter((p) => !others.some((o) => o !== p && away(o, p) < sight)).sort((a, b) => away(a, position) - away(b, position));
-    if (hunting && prey) {
-      const distance = away(prey, position);
-      think('hunt', { target: prey.id, why: `${others.length > 1 ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(distance)}, et l’attaque est prête` });
-      if (distance <= KILL_RANGE) send({ t: 'kill', id: prey.id });
-      else walkTowards(prey, distance);
+    const [alone] = others.filter((p) => !others.some((o) => o !== p && away(o, p) < sight)).sort((a, b) => away(a, position) - away(b, position));
+    if (hunting && alone) {
+      const distance = away(alone, position);
+      think('hunt', { target: alone.id, why: `${others.length > 1 ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(distance)}, et l’attaque est prête` });
+      if (distance <= KILL_RANGE) {
+        prey = alone.id;
+        send({ t: 'kill', id: prey });
+      } else walkTowards(alone, distance);
       path = [];
       job = null;
       repair = null;

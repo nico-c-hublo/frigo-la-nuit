@@ -5,7 +5,7 @@ import { LOOK } from '/shared/rules.js';
 const LOBBY_FRAMES = 900; // same idea as on the server: the lobby may last for hours
 const JUMP = 60; // farther than this between two frames, someone was moved, not walking
 const SETTLE_MS = 300; // someone who has just stopped still counts as moving for a moment
-const REMARKS = new Set(['hold', 'suspect', 'sabotage']); // what a bot notices or does, without changing its plan
+const REMARKS = new Set(['hold', 'suspect', 'sabotage', 'lie']); // what a bot notices or does, without changing its plan
 export const CELL = 20; // of the map of footsteps
 
 export const ACTIVITY = { still: 0, walk: 1, work: 2, hunt: 3 };

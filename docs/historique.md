@@ -2,6 +2,27 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : la parole
+
+**But** : sans se parler, les sains ne pouvaient presque rien savoir, et les réunions finissaient en vote au hasard.
+
+**Fait**
+
+- Huit phrases toutes prêtes en réunion, et « vrai » ou « faux » à celles des autres. Règles et mesures dans [parole.md](parole.md).
+- Un aide-mémoire propose d'abord ce qu'on a vu soi-même.
+- L'écran de réunion montre le vote et la conversation, côte à côte quand il y a la place.
+- Les bots parlent, répondent, et un moisi qui vient d'attaquer ment sur l'endroit où il était. Ils ne raisonnent pas encore sur ce qu'ils entendent.
+- Le tableau de bord raconte ce qui se dit, et signale les mensonges des bots.
+- Neuf tests de plus.
+
+**Choix**
+
+- Des phrases toutes prêtes avant le texte libre : humains et bots ont le même vocabulaire, et c'est plus rapide au téléphone.
+- L'endroit du corps est dit par un joueur, pas annoncé par le jeu : on peut mentir dessus.
+- Pas de « juste avant » ni de « plus tôt » : dans la simulation, cela ne changeait rien.
+
+**Corrigé** : dans [bots.md](bots.md), la description de « quelques mots » oubliait que ces bots donnaient aussi l'endroit du corps, et des positions exactes. Les phrases du jeu disent un peu moins.
+
 ## 25 décembre 2026 : sabotages
 
 **But** : donner au moisi autre chose à faire qu'attendre de pouvoir attaquer, et une raison aux autres de se séparer ou de se retrouver.

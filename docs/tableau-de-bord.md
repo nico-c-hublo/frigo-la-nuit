@@ -12,7 +12,7 @@ Le jeu est sur http://localhost:3000, le tableau de bord sur http://localhost:30
 - **En haut** : la phase, la température réelle et celle que les joueurs croient, qui est encore en vie, et le bilan des parties enregistrées.
 - **À gauche**, une carte par joueur : son rôle, ce qu'il fait, ses missions. Une pastille verte marque une mission finie, un fond bleu celle en cours.
 - **Au centre**, le frigo avec tout ce que les joueurs ne voient pas. La bulle au-dessus d'un bot montre ce qu'il a en tête : l'objet d'une mission, sa proie, un corps. L'anneau aux pieds d'un moisi se remplit, puis devient rouge quand il peut attaquer. Une croix rouge marque chaque élimination, un cercle rouge l'endroit où il faut réparer. En réunion, les flèches montrent les votes.
-- **À droite**, le journal, du plus récent au plus ancien : les événements du jeu, les décisions des bots avec leur raison et les choix qu'ils avaient, les messages du serveur, et les demandes que les règles ont ignorées sans rien dire au joueur.
+- **À droite**, le journal, du plus récent au plus ancien : les événements du jeu, ce qui se dit en réunion, les mensonges qu'un bot prépare, les décisions des bots avec leur raison et les choix qu'ils avaient, les messages du serveur, et les demandes que les règles ont ignorées sans rien dire au joueur.
 - **En bas**, la frise : une ligne par joueur, avec ses missions, ses chasses et ses déplacements. Le fond rouge marque les sabotages.
 
 Quand plusieurs personnages sont exactement au même endroit, la carte les dessine côte à côte pour qu'on les voie tous.
