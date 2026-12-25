@@ -1,0 +1,472 @@
+// The rules, without any network: players are given a `send` function, time and chance are injected.
+import { randomUUID } from 'node:crypto';
+import { isCharacter } from './shared/characters.js';
+import { BELL, SPAWNS, TILE } from './shared/map.js';
+import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
+import { ICE, TASKS, stopOf } from './shared/tasks.js';
+import {
+  BELLS,
+  BELL_DELAY_MS,
+  BELL_RANGE,
+  BLANK,
+  COLD,
+  COOLDOWN_MS,
+  FIRST_COOLDOWN_MS,
+  ICE_MS,
+  KILL_RANGE,
+  LIVE_TEMPERATURE,
+  LOOK,
+  MEETING_MS,
+  MIN_PLAYERS,
+  MIN_WORK_MS,
+  REPORT_RANGE,
+  RESULT_MS,
+  REVEAL_MS,
+  TASKS_EACH,
+  VERDICT_MS,
+  VISION,
+  WARM,
+  WORK_RANGE,
+  mouldCount,
+} from './shared/rules.js';
+import { canSee, canSeeCharacter } from './shared/vision.js';
+
+const MAX_NAME = 14;
+// A client may catch up after a network hiccup, but never move faster than the clock.
+const INPUT_BURST = 15;
+const INPUT_RATE = TICK_RATE * 1.1;
+// Players see the world slightly in the past: be a little generous with distances.
+const TOLERANCE = TILE;
+// During a round, a dropped connection has this long to come back.
+export const RETURN_MS = 20_000;
+
+const round = (v) => Math.round(v * 100) / 100;
+
+export function cleanName(value) {
+  if (typeof value !== 'string') return '';
+  return [...value.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim()].slice(0, MAX_NAME).join('');
+}
+
+export class Game {
+  players = new Map(); // id -> player
+  bodies = [];
+  phase = 'lobby'; // lobby -> play -> over -> lobby, with play -> meeting -> verdict -> play in between
+  endsAt = 0;
+  result = null;
+  meeting = null; // {caller, body, votes: voter id -> target id, verdict}
+  #bellAt = 0; // next possible meeting without a body
+  #temperature = WARM; // as last shown to everyone
+  #nextId = 1;
+
+  /** `onRoster` is called whenever the public list of players or the phase changes. */
+  constructor({ now = () => performance.now(), random = Math.random, onRoster = () => {} } = {}) {
+    this.now = now;
+    this.random = random;
+    this.onRoster = onRoster;
+  }
+
+  // --- Coming and going
+
+  /** Returns the player, or null after having told `send` why not. */
+  join({ name, character, token }, send) {
+    const back = typeof token === 'string' && [...this.players.values()].find((p) => p.token === token);
+    if (back) {
+      back.send = send;
+      back.goneAt = null;
+      back.ack = 0; // the client starts counting its inputs again
+      this.#welcome(back);
+      return back;
+    }
+    const refuse = (reason) => (send({ t: 'refused', reason }), null);
+    if (this.phase !== 'lobby') return refuse('Une partie est en cours. Tu pourras entrer dès qu’elle se termine.');
+    if (!isCharacter(character)) return refuse('Personnage inconnu.');
+    const others = [...this.players.values()];
+    if (others.some((p) => p.character === character)) return refuse('Ce personnage vient d’être pris.');
+    const used = new Set(others.map((p) => p.spawn));
+    const spawn = SPAWNS.findIndex((_, i) => !used.has(i));
+    const player = {
+      id: this.#nextId++,
+      token: randomUUID(),
+      name: cleanName(name) || 'Anonyme',
+      character,
+      send,
+      goneAt: null,
+      spawn,
+      position: { ...SPAWNS[spawn] },
+      facing: 1,
+      lastMove: -Infinity,
+      ack: 0,
+      credit: INPUT_BURST,
+      creditAt: this.now(),
+      mould: false,
+      ghost: false,
+      readyAt: 0, // next possible attack
+      revealedUntil: 0,
+      bells: 0,
+      tasks: new Map(), // id -> done; those of the mould are only for show
+      work: null, // {id, since}: the task in front of them
+      iceUntil: 0, // carrying ice until it melts; 0: empty-handed
+    };
+    this.players.set(player.id, player);
+    this.#welcome(player);
+    this.onRoster();
+    return player;
+  }
+
+  /** `abrupt`: the connection dropped, as opposed to the player leaving the page. */
+  disconnect(player, abrupt) {
+    if (this.players.get(player.id) !== player) return;
+    if (abrupt && this.phase !== 'lobby' && this.phase !== 'over') {
+      player.goneAt = this.now();
+      player.send = () => {};
+    } else this.#remove(player);
+  }
+
+  #remove(player) {
+    this.players.delete(player.id);
+    this.meeting?.votes.delete(player.id);
+    this.#checkEnd();
+    this.onRoster();
+  }
+
+  #welcome(player) {
+    const { x, y } = player.position;
+    player.send({ t: 'welcome', id: player.id, token: player.token, x, y });
+    this.#sendStatus(player);
+  }
+
+  roster() {
+    return [...this.players.values()].map(({ id, name, character }) => ({ id, name, character }));
+  }
+
+  // --- What each player is allowed to know
+
+  #sendStatus(player) {
+    const now = this.now();
+    player.send({
+      t: 'status',
+      phase: this.phase,
+      left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - now)),
+      ghost: player.ghost,
+      mould: player.mould,
+      moulds: this.players.size ? this.#moulds().length : 0,
+      ...(player.mould && {
+        mates: this.#moulds().filter((p) => p !== player).map((p) => p.id),
+        cooldown: Math.max(0, Math.round(player.readyAt - now)),
+      }),
+      ...(this.phase === 'play' && {
+        bell: { left: player.bells, wait: Math.max(0, Math.round(this.#bellAt - now)) },
+        tasks: [...player.tasks],
+        ice: Math.max(0, Math.round(player.iceUntil - now)),
+      }),
+      ...(this.phase !== 'lobby' && { temperature: this.#temperature }),
+      ...(this.meeting && { meeting: this.#meetingFor(player) }),
+      ...(this.phase === 'over' && { result: this.result }),
+    });
+  }
+
+  /** Who has voted is public, for whom stays secret until the verdict. */
+  #meetingFor(player) {
+    const { caller, body, votes, verdict } = this.meeting;
+    return {
+      caller,
+      body,
+      dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
+      voted: [...votes.keys()],
+      mine: votes.get(player.id) ?? null,
+      verdict,
+    };
+  }
+
+  #sees(viewer, other) {
+    if (viewer === other || viewer.ghost || this.phase === 'lobby' || this.phase === 'over') return true;
+    if (other.ghost) return false;
+    if (this.phase !== 'play') return true;
+    return canSeeCharacter(viewer.position, other.position, viewer.mould ? VISION.mould : VISION.healthy);
+  }
+
+  snapshot(viewer) {
+    const now = this.now();
+    const players = [...this.players.values()]
+      .filter((p) => this.#sees(viewer, p))
+      .map((p) => [
+        p.id,
+        round(p.position.x),
+        round(p.position.y),
+        p.facing,
+        now - p.lastMove < 150 ? 1 : 0,
+        p.ghost ? LOOK.ghost : now < p.revealedUntil ? LOOK.attacking : LOOK.normal,
+        p.iceUntil ? 1 : 0,
+      ]);
+    const bodies = this.bodies
+      .filter((b) => this.#sees(viewer, { ghost: false, position: b }))
+      .map((b) => [b.id, b.character, round(b.x), round(b.y)]);
+    return { t: 'state', ack: viewer.ack, players, bodies };
+  }
+
+  // --- Actions
+
+  input(player, { s, x, y }) {
+    if (!Number.isSafeInteger(s) || s <= player.ack) return;
+    player.ack = s;
+    const now = this.now();
+    player.credit = Math.min(INPUT_BURST, player.credit + ((now - player.creditAt) / 1000) * INPUT_RATE);
+    player.creditAt = now;
+    if (player.credit < 1) return;
+    player.credit -= 1;
+    if (this.phase === 'meeting' || this.phase === 'verdict') return; // everyone is seated
+    const dx = cleanAxis(x);
+    const dy = cleanAxis(y);
+    if (!dx && !dy) {
+      player.lastMove = -Infinity;
+      return;
+    }
+    player.position = step(player.position, dx, dy, player.ghost);
+    player.lastMove = now;
+    if (dx) player.facing = dx > 0 ? 1 : -1;
+  }
+
+  start() {
+    if (this.phase !== 'lobby' || this.players.size < MIN_PLAYERS) return;
+    const now = this.now();
+    const players = this.#shuffle([...this.players.values()]);
+    const moulds = new Set(players.slice(0, mouldCount(players.length)));
+    this.phase = 'play';
+    this.#temperature = WARM;
+    this.#bellAt = now + BELL_DELAY_MS;
+    for (const player of players) {
+      this.#reset(player);
+      player.bells = BELLS;
+      player.mould = moulds.has(player);
+      player.readyAt = now + FIRST_COOLDOWN_MS;
+      player.tasks = new Map(this.#shuffle(Object.keys(TASKS)).slice(0, TASKS_EACH).map((id) => [id, false]));
+    }
+    this.#announce();
+  }
+
+  #shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  kill(player, targetId) {
+    const now = this.now();
+    const target = this.players.get(targetId);
+    if (this.phase !== 'play' || !player.mould || player.ghost || now < player.readyAt) return;
+    if (!target || target.mould || target.ghost) return;
+    if (!canSee(player.position, target.position, KILL_RANGE + TOLERANCE)) return;
+    Object.assign(target, { ghost: true, work: null, iceUntil: 0 });
+    this.bodies.push({ id: target.id, name: target.name, character: target.character, ...target.position });
+    player.readyAt = now + COOLDOWN_MS;
+    player.revealedUntil = now + REVEAL_MS;
+    this.#sendStatus(target);
+    this.#sendStatus(player);
+    this.#checkEnd();
+  }
+
+  // --- Tasks
+
+  /** The mould may do everything the others do: only its result does not count. */
+  #canWork(player, id) {
+    if (this.phase !== 'play' || player.tasks.get(id) !== false) return false;
+    const stop = stopOf(id, player.iceUntil > 0);
+    const reach = WORK_RANGE + TOLERANCE;
+    if (player.ghost) return Math.hypot(stop.x - player.position.x, stop.y - player.position.y) <= reach;
+    return canSee(player.position, stop, reach);
+  }
+
+  /** Stands in front of a task, or takes the ice that will have to be carried. */
+  work(player, id) {
+    if (!this.#canWork(player, id)) return;
+    if (id === ICE) {
+      if (player.iceUntil) return;
+      player.iceUntil = this.now() + ICE_MS;
+      this.#sendStatus(player);
+    } else player.work = { id, since: this.now() };
+  }
+
+  finish(player, id) {
+    if (!this.#canWork(player, id)) return;
+    if (id === ICE) {
+      if (!player.iceUntil) return;
+      player.iceUntil = 0;
+    } else {
+      if (player.work?.id !== id || this.now() - player.work.since < MIN_WORK_MS) return;
+      player.work = null;
+    }
+    player.tasks.set(id, true);
+    if (LIVE_TEMPERATURE) {
+      this.#readThermometer();
+      this.#announce();
+    } else this.#sendStatus(player);
+    this.#checkEnd();
+  }
+
+  /** Those of the healthy, ghosts included, who are still in the game. */
+  #progress() {
+    const tasks = [...this.players.values()].filter((p) => !p.mould).flatMap((p) => [...p.tasks.values()]);
+    return tasks.length ? tasks.filter(Boolean).length / tasks.length : 0;
+  }
+
+  #readThermometer() {
+    this.#temperature = Math.round((WARM - (WARM - COLD) * this.#progress()) * 10) / 10;
+  }
+
+  // --- Meetings
+
+  report(player, bodyId) {
+    if (this.phase !== 'play' || player.ghost) return;
+    const body = this.bodies.find((b) => b.id === bodyId);
+    if (body && canSee(player.position, body, REPORT_RANGE + TOLERANCE)) this.#meet(player, body);
+  }
+
+  ringBell(player) {
+    if (this.phase !== 'play' || player.ghost || !player.bells || this.now() < this.#bellAt) return;
+    if (!canSee(player.position, BELL, BELL_RANGE + TOLERANCE)) return;
+    player.bells -= 1;
+    this.#meet(player, null);
+  }
+
+  #meet(caller, body) {
+    this.phase = 'meeting';
+    this.endsAt = this.now() + MEETING_MS;
+    this.#readThermometer();
+    this.meeting = {
+      caller: caller.name,
+      body: body && { name: body.name, character: body.character },
+      votes: new Map(),
+      verdict: null,
+    };
+    this.bodies = [];
+    for (const player of this.players.values()) {
+      Object.assign(player, { work: null, iceUntil: 0 });
+      if (player.ghost) continue;
+      Object.assign(player, { position: { ...SPAWNS[player.spawn] }, lastMove: -Infinity, revealedUntil: 0 });
+    }
+    this.#announce();
+  }
+
+  vote(player, targetId) {
+    if (this.phase !== 'meeting' || player.ghost || this.meeting.votes.has(player.id)) return;
+    const target = this.players.get(targetId);
+    if (targetId !== BLANK && (!target || target.ghost)) return;
+    this.meeting.votes.set(player.id, targetId);
+    this.#announce();
+  }
+
+  #everyoneVoted() {
+    const { votes } = this.meeting;
+    const expected = [...this.players.values()].filter((p) => !p.ghost && p.goneAt === null);
+    return votes.size > 0 && expected.every((p) => votes.has(p.id));
+  }
+
+  /** The most votes wins; a tie, or as many blanks, and nobody leaves. */
+  #closeVote() {
+    const { votes } = this.meeting;
+    const tally = new Map([[BLANK, 0]]);
+    for (const id of votes.values()) tally.set(id, (tally.get(id) ?? 0) + 1);
+    const most = Math.max(...tally.values());
+    const leaders = [...tally.keys()].filter((id) => tally.get(id) === most);
+    const ejected = leaders.length === 1 ? this.players.get(leaders[0]) : undefined;
+    if (ejected) ejected.ghost = true;
+    this.meeting.verdict = {
+      votes: [...votes],
+      ejected: ejected?.id ?? null,
+      name: ejected?.name, // they may close the page before the verdict is shown
+      character: ejected?.character,
+      wasMould: ejected?.mould ?? null,
+      mouldsLeft: this.#moulds().filter((p) => !p.ghost).length,
+    };
+    this.phase = 'verdict';
+    this.endsAt = this.now() + VERDICT_MS;
+    this.#announce();
+  }
+
+  #backToPlay() {
+    const now = this.now();
+    this.phase = 'play';
+    this.meeting = null;
+    this.#bellAt = now + BELL_DELAY_MS;
+    for (const mould of this.#moulds()) mould.readyAt = now + FIRST_COOLDOWN_MS;
+    this.#checkEnd();
+    if (this.phase === 'play') this.#announce();
+  }
+
+  /** Called regularly; everything that depends on the clock happens here. */
+  tick() {
+    const now = this.now();
+    for (const player of [...this.players.values()]) {
+      if (player.goneAt !== null && now - player.goneAt > RETURN_MS) this.#remove(player);
+    }
+    if (this.phase === 'play') this.#meltIce();
+    else if (this.phase === 'meeting' && (now >= this.endsAt || this.#everyoneVoted())) this.#closeVote();
+    else if (this.phase === 'verdict' && now >= this.endsAt) this.#backToPlay();
+    else if (this.phase === 'over' && now >= this.endsAt) this.#backToLobby();
+  }
+
+  #meltIce() {
+    for (const player of this.players.values()) {
+      if (!player.iceUntil || this.now() < player.iceUntil) continue;
+      player.iceUntil = 0;
+      this.#sendStatus(player);
+    }
+  }
+
+  // --- Phases
+
+  #moulds() {
+    return [...this.players.values()].filter((p) => p.mould);
+  }
+
+  #reset(player) {
+    Object.assign(player, {
+      mould: false,
+      ghost: false,
+      revealedUntil: 0,
+      tasks: new Map(),
+      work: null,
+      iceUntil: 0,
+      position: { ...SPAWNS[player.spawn] },
+    });
+  }
+
+  /** Not during the verdict: it is read first, and checked right after. */
+  #checkEnd() {
+    if (this.phase !== 'play' && this.phase !== 'meeting') return;
+    const alive = [...this.players.values()].filter((p) => !p.ghost);
+    const moulds = alive.filter((p) => p.mould).length;
+    if (!moulds) this.#end('healthy', 'Il n’y a plus de moisi dans le frigo.');
+    else if (moulds >= alive.length - moulds) this.#end('mould', 'Il ne reste plus assez d’aliments sains.');
+    else if (this.#progress() === 1) this.#end('healthy', `Le frigo est revenu à ${COLD} °C.`);
+  }
+
+  #end(winner, reason) {
+    this.phase = 'over';
+    this.meeting = null;
+    this.#readThermometer();
+    this.endsAt = this.now() + RESULT_MS;
+    this.result = {
+      winner,
+      reason,
+      moulds: this.#moulds().map(({ name, character }) => ({ name, character })),
+    };
+    for (const player of [...this.players.values()]) if (player.goneAt !== null) this.players.delete(player.id);
+    this.#announce();
+  }
+
+  #backToLobby() {
+    this.phase = 'lobby';
+    this.bodies = [];
+    this.result = null;
+    for (const player of this.players.values()) this.#reset(player);
+    this.#announce();
+  }
+
+  #announce() {
+    for (const player of this.players.values()) this.#sendStatus(player);
+    this.onRoster();
+  }
+}
