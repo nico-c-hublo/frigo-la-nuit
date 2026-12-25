@@ -1,0 +1,294 @@
+// What a bot is up to, outside meetings. It has one plan at a time, and everything about a plan, its
+// delays included, stays in the plan: dropping it for something else leaves nothing behind.
+import { BELL, ROOMS, TILE, nearestRoom } from '../shared/map.js';
+import { SPEED } from '../shared/movement.js';
+import { KILL_RANGE, REPORT_RANGE, VISION, WORK_RANGE } from '../shared/rules.js';
+import { BULB, PLACES, SABOTAGES } from '../shared/sabotage.js';
+import { ICE, TASKS, stopOf } from '../shared/tasks.js';
+import { canSee } from '../shared/vision.js';
+import { walkingDistance } from './paths.js';
+
+// Guesses, until real players have been recorded: how long each mini-game takes, in seconds.
+const WORK_S = { thermostat: 3.6, givre: 7.5, bocaux: 8, ventilateur: 5, perimes: 9.5, joint: 8.5, ecoulement: 8.5 };
+const BULB_MS = 6500;
+const LEAST_WORK_MS = 1700;
+const GIVE_UP_MS = 30_000; // no walk takes that long: something is wrong with this plan
+const TRAIL_MS = 25_000; // how long a mould remembers where it saw someone
+const AVOID_MS = 6000; // how long a mould keeps away from the body it left…
+const AVOID = 13 * TILE; // … and how far
+const CLOSE_REACH = 35; // units: objects cannot be approached much closer
+
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const tiles = (distance) => `${Math.round(distance / TILE)} case${distance >= 1.5 * TILE ? 's' : ''}`;
+
+/** `self` is what the bot knows (see bot.js), `think` tells the dashboard. */
+export function createPlans({ self, now, dice, temper, hands, send, think }) {
+  let plan = null; // {kind, target, goal, reach, since, actAt, workUntil…}: go within `reach` of `goal`, then act
+  let restUntil = 0;
+  let reactAt = 0; // when to make up our mind about the sabotage under way
+  let plot = null; // what a mould is about to break: {kind, at}
+  let weighAt = 0; // when a mould next wonders whether to attack
+  let coverAt = 0; // … or to report a body itself
+
+  const isMould = () => self.status.mould && !self.status.ghost;
+  const isMate = (id) => self.status.mates?.includes(id);
+  const isDark = () => self.status.sabotage?.kind === 'light';
+  /** Everybody in sight but the other mould. */
+  const strangers = () => self.around.filter((p) => !isMate(p.id));
+  /** Those who would see us attack: in the dark, whoever stands a little farther sees nothing. */
+  const onlookers = () => strangers().filter((p) => !isDark() || gap(p, self.me) < VISION.dark + 1.25 * TILE);
+  const hasJustStruck = () => isMould() && self.struck && now() - self.struck.at < AVOID_MS;
+  /** Too close to the body we have just left. */
+  const isHot = (place) => hasJustStruck() && walkingDistance(place, self.struck) < AVOID;
+  /** Seconds to get there. */
+  const walk = (to) => (self.status.ghost ? gap(self.me, to) : walkingDistance(self.me, to)) / SPEED;
+  const isNear = ({ goal, reach }) => gap(goal, self.me) <= reach && (self.status.ghost || canSee(self.me, goal));
+
+  function drop(rest = 0) {
+    plan = null;
+    hands.stop();
+    restUntil = now() + rest;
+  }
+
+  function take(next) {
+    const { kind, target, why, options } = next;
+    drop();
+    plan = { ...next, since: now() };
+    const way = hands.aim(plan.goal);
+    think(kind, { target, why, options, way: way.filter((_, i) => i % 5 === 0 || i === way.length - 1) });
+  }
+
+  // --- What cannot wait
+
+  function planReport(body, why) {
+    return { kind: 'report', target: body.id, why, goal: body, reach: dice.between(CLOSE_REACH, REPORT_RANGE - 4) };
+  }
+
+  function findUrgent() {
+    if (self.status.ghost) return null;
+    return (isMould() ? temptation() : alarm()) ?? repair();
+  }
+
+  /** The healthy: a body, or an attack they saw. */
+  function alarm() {
+    if (plan?.kind === 'report') return null;
+    const [body] = self.bodies;
+    if (body) return planReport(body, `corps en vue à ${tiles(gap(body, self.me))}`);
+    if (plan?.kind === 'bell' || !self.culprit() || self.status.sabotage || !self.status.bell?.left) return null;
+    return { kind: 'bell', target: self.culprit(), why: 'pour dire qui il a vu attaquer', goal: BELL, reach: dice.between(CLOSE_REACH, 3 * TILE) };
+  }
+
+  /** The mould: someone on their own, or a body it had better report itself. */
+  function temptation() {
+    const t = now();
+    const [body] = self.bodies;
+    if (body && plan?.kind !== 'report' && t >= coverAt) {
+      coverAt = t + 1500;
+      const share = strangers().length ? 0.4 : self.struck ? 0.03 : 0.12;
+      if (dice.chance(share)) return planReport(body, 'moisi, il signale pour se couvrir');
+    }
+    if (plan?.kind === 'hunt' || t < self.readyAt || t < weighAt) return null;
+    const seen = onlookers().sort((a, b) => gap(a, self.me) - gap(b, self.me));
+    if (!seen.length) return null;
+    weighAt = t + 350;
+    const [prey] = seen;
+    // Someone who was there a moment ago is not far.
+    const hidden = [...self.lastSeen].filter(
+      ([id, s]) => !seen.some((p) => p.id === id) && !isMate(id) && t - s.at < 3000 && gap(s, prey) < 10 * TILE,
+    );
+    const alone = seen.length === 1;
+    if (dice.chance(temper.bold * (alone ? 0.5 * 0.45 ** hidden.length : 0.01))) {
+      const where = `${isDark() ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(gap(prey, self.me))}`;
+      const why = alone ? `${where}, et l’attaque est prête` : `${seen.length} personnages en vue, mais il tente sa chance`;
+      return { kind: 'hunt', target: prey.id, why, goal: prey };
+    }
+    if (!alone) think('hold', { why: `attaque prête, mais ${seen.length} personnages en vue`, options: seen.map((p) => p.id) });
+    return null;
+  }
+
+  /** Some go, the others carry on: nobody knows who else is going, but the closer, the likelier. */
+  function repair() {
+    const { sabotage, mould } = self.status;
+    const t = now();
+    if (!sabotage || t < reactAt || ['fix', 'report', 'bell', 'hunt'].includes(plan?.kind)) return null;
+    if (plan?.workUntil < t + 3000) return null; // about to finish
+    const { kind, held } = sabotage;
+    const effort = (place) => walk(PLACES[place]) + (held.includes(place) ? 6 : 0) + 1.5 * dice.wobble();
+    const place = dice.cheapest(SABOTAGES[kind].places, effort, 0.1);
+    const seconds = walk(PLACES[place]);
+    if (isHot(PLACES[place])) return null;
+    const share = mould ? 0.3 : kind === 'door' ? 0.85 : seconds < 3 ? 0.8 : seconds < 6 ? 0.5 : 0.3;
+    if (!dice.chance(share)) {
+      reactAt = t + dice.about(5000);
+      return null;
+    }
+    return planFix(place, mould ? 'moisi, il répare pour se couvrir' : kind === 'light' ? 'on n’y voit plus rien' : 'personne n’y est encore');
+  }
+
+  function planFix(place, why) {
+    return { kind: 'fix', target: place, why, goal: PLACES[place], reach: dice.between(CLOSE_REACH, WORK_RANGE - 15) };
+  }
+
+  /** The light just before being able to attack, the door as soon as possible. */
+  function plotSabotage() {
+    const t = now();
+    if (!isMould() || self.status.sabotage || t < self.sabotageAt) {
+      plot = null;
+      return;
+    }
+    plot ??= { kind: dice.pick(Object.keys(SABOTAGES)), at: t + dice.between(1000, 9000) };
+    if (t < plot.at || (plot.kind === 'light' && self.readyAt - t > 4000)) return;
+    think('sabotage', { target: plot.kind, why: plot.kind === 'light' ? 'il va pouvoir attaquer dans le noir' : 'pour séparer les autres' });
+    send({ t: 'sabotage', id: plot.kind });
+    plot = null;
+  }
+
+  // --- The rest of the time
+
+  function choose() {
+    const { status } = self;
+    const carrying = status.ice > 0;
+    const left = (status.tasks ?? []).filter(([id, done]) => !done && !isHot(stopOf(id, carrying))).map(([id]) => id);
+    const stalks = isMould() && self.readyAt - now() < 5000 && dice.chance(0.45);
+    if (!carrying && (!left.length || stalks)) return isMould() ? prowl() : stroll();
+    // The closest first, but not the same for everyone.
+    const cost = (id) => walk(stopOf(id, carrying)) + temper.tastes[id] + (id === ICE ? 4 : 0);
+    const id = carrying ? ICE : dice.cheapest(left, cost, 2.2);
+    let why = left.length > 1 ? `selon le trajet et ses goûts, parmi les ${left.length} qui restent` : 'c’est la dernière qui reste';
+    if (carrying) why = 'a les glaçons en main : droit au moteur avant qu’ils fondent';
+    else if (status.mould) why += ', pour faire semblant';
+    return { kind: 'task', target: id, why, options: left, carrying, goal: stopOf(id, carrying), reach: dice.between(CLOSE_REACH, WORK_RANGE - 8) };
+  }
+
+  /** The mould goes where it saw someone. */
+  function prowl() {
+    const trails = [...self.lastSeen].filter(([id, s]) => !isMate(id) && now() - s.at < TRAIL_MS && !isHot(s));
+    if (!trails.length || dice.chance(0.25)) return stroll();
+    const [, goal] = dice.pick(trails);
+    return { kind: 'wander', target: nearestRoom(goal), why: 'moisi, il va où il a vu quelqu’un', goal, reach: 2 * TILE };
+  }
+
+  function stroll() {
+    const { status, around } = self;
+    const playing = status.phase === 'play';
+    if (playing && !status.ghost && !status.mould && around.length && dice.chance(0.5)) {
+      const goal = dice.pick(around);
+      const reach = dice.between(CLOSE_REACH, 3.5 * TILE);
+      return { kind: 'wander', target: nearestRoom(goal), why: 'plus de mission à faire, il suit quelqu’un', goal, reach };
+    }
+    const middle = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
+    const cost = (room) => gap(self.me, middle(ROOMS[room])) / SPEED + (isHot(middle(ROOMS[room])) ? 60 : 0);
+    const id = dice.cheapest(Object.keys(ROOMS), cost, 5);
+    const { x, y, w, h } = ROOMS[id];
+    const goal = { x: dice.between(x + 40, x + w - 40), y: dice.between(y + 40, y + h - 50) };
+    let why = 'attend la partie, pièce au hasard';
+    if (playing) why = isMould() ? 'moisi, il cherche quelqu’un' : 'plus de mission à faire, pièce au hasard';
+    return { kind: 'wander', target: id, why, goal, reach: 1.5 * TILE };
+  }
+
+  // --- Once there
+
+  const ACTS = {
+    task() {
+      const { target, carrying } = plan;
+      if (target === ICE) {
+        send({ t: carrying ? 'done' : 'work', id: ICE });
+        return drop(dice.about(260));
+      }
+      send({ t: 'work', id: target });
+      plan.workUntil = now() + Math.max(LEAST_WORK_MS, dice.about(WORK_S[target] * 1000 * temper.pace, 0.3));
+    },
+    fix() {
+      const t = now();
+      const { target } = plan;
+      if (!plan.patience) {
+        send({ t: 'fix', id: target });
+        plan.patience = t + (target === BULB ? dice.about(BULB_MS, 0.25) : dice.about(6000));
+      } else if (t < plan.patience) return;
+      else if (target === BULB) {
+        send({ t: 'fixed' });
+        Object.assign(plan, { patience: 0, actAt: t + 1000 }); // starts again if it did not work
+      } else changeHandle();
+    },
+    report() {
+      if (!self.bodies.some((body) => body.id === plan.target)) return drop();
+      send({ t: 'report', id: plan.target });
+      plan.actAt = now() + 600;
+    },
+    bell() {
+      if (now() >= self.bellAt) send({ t: 'bell' });
+      plan.actAt = now() + 500;
+    },
+    wander: () => drop(dice.about(isMould() ? 700 : 1500, 0.7)),
+  };
+
+  /** Two at the same handle, or nobody at the other one: someone has to go round. */
+  function changeHandle() {
+    const other = SABOTAGES.door.places.find((place) => place !== plan.target);
+    const company = self.around.some((p) => gap(p, plan.goal) < 5 * TILE);
+    if (!self.status.sabotage.held.includes(other) && dice.chance(company ? 0.5 : 0.12)) take(planFix(other, 'personne à l’autre poignée'));
+    else plan.patience = now() + dice.about(3000);
+  }
+
+  function hunt() {
+    const t = now();
+    const prey = self.around.find((p) => p.id === plan.target);
+    const watched = onlookers().some((p) => p.id !== plan.target);
+    if (!prey || t - plan.since > 7000 || (watched && !plan.strikeAt && dice.chance(0.12))) return drop(dice.about(250));
+    if (gap(prey, self.me) <= KILL_RANGE - 3 && canSee(self.me, prey)) {
+      plan.strikeAt ??= t + dice.about(150 * temper.pace);
+      if (t >= plan.strikeAt) {
+        self.prey = prey.id;
+        send({ t: 'kill', id: prey.id });
+        return drop(dice.about(280, 0.4));
+      }
+    }
+    hands.walkTo(prey);
+  }
+
+  /** The reason for the plan is gone. */
+  function isOutdated() {
+    const { sabotage, ice } = self.status;
+    if (plan.kind === 'fix') return !sabotage;
+    if (plan.kind === 'bell') return Boolean(sabotage);
+    return plan.kind === 'task' && plan.target === ICE && plan.carrying !== ice > 0; // melted, or just picked up
+  }
+
+  return {
+    drop,
+    /** In the middle of a mini-game, one pays less attention. */
+    get busy() {
+      return Boolean(plan?.workUntil);
+    },
+    /** Something has just been sabotaged: the time to notice. */
+    alert() {
+      reactAt = now() + dice.about(1100 * temper.pace);
+    },
+    tick() {
+      const t = now();
+      const playing = self.status.phase === 'play';
+      if (plan && isOutdated()) drop(dice.about(400));
+      if (playing) {
+        plotSabotage();
+        const urgent = findUrgent();
+        if (urgent) take(urgent);
+      }
+      if (t < restUntil) return hands.stop();
+      if (!plan) {
+        take(playing ? choose() : stroll());
+        if (!hasJustStruck() && dice.chance(0.18)) restUntil = t + dice.about(700, 0.5); // hesitates
+        return;
+      }
+      if (plan.kind === 'hunt') return hunt();
+      if (plan.workUntil) {
+        if (t < plan.workUntil) return;
+        send({ t: 'done', id: plan.target });
+        return drop(dice.about(500, 0.45));
+      }
+      if (!isNear(plan)) return t - plan.since > GIVE_UP_MS ? drop() : hands.walkTo(plan.goal);
+      hands.stop();
+      plan.actAt ??= t + dice.about(230 * temper.pace);
+      if (t >= plan.actAt) ACTS[plan.kind]();
+    },
+  };
+}

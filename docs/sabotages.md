@@ -46,7 +46,7 @@ Avant de coder, avec le prototype de bots plus humains décrit dans [bots.md](bo
 
 ## Avec les bots du jeu
 
-Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée, 300 parties par case, soit une marge de 1 à 5 points :
+Mesuré le jour de l'ajout, avec les bots d'alors, 300 parties par case, soit une marge de 1 à 5 points. Les chiffres actuels sont dans [bots.md](bots.md).
 
 | Joueurs | Moisis gagnants, avant | Après | Victoires par missions | Sabotages par partie |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée, 300
 | Les règles | « Sabotage » dans `game.js` |
 | Les boutons du moisi, l'alarme | `updateSabotage` dans `public/main.js` |
 | Le mini-jeu de l'ampoule | `ampoule` dans `public/games.js` |
-| Les bots | `plotSabotage`, `chooseRepair` et `doRepair` dans `tools/bots.js` |
+| Les bots | `plotSabotage`, `repair` et `ACTS.fix` dans `bots/plans.js` |
 
 ## Pour ajouter le bac coincé
 

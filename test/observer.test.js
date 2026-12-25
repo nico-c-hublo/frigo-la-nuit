@@ -64,6 +64,7 @@ test('une partie relue raconte ce qui s’est passé, moment par moment', () => 
   s.wait(FIRST_COOLDOWN_MS);
   const [prey, witness] = s.healthy;
   s.recorder.think(s.mould, { kind: 'hunt', target: prey.id, why: 'seul en vue' });
+  s.recorder.think(s.healthy[1], { kind: 'bell', target: s.mould.id, why: 'pour dire qui il a vu attaquer' });
   s.wait(500);
   s.attack(prey, witness);
   s.wait(500);

@@ -2,6 +2,26 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : le socle des bots
+
+**But** : une seule boucle faisait tout, et ce qu'un bot abandonnait laissait des traces. Il fallait un socle propre avant de leur apprendre à écouter, et un moyen de mesurer chaque changement.
+
+**Fait**
+
+- Les bots sont découpés en couches, dans `bots/`, à partir du prototype. `tools/bots.js` ne fait plus que les brancher au serveur. Détail et mesures dans [bots.md](bots.md).
+- Un banc d'essai, `npm run bench`, joue des centaines de parties en quelques secondes.
+- Trois défauts corrigés : le moisi figé après une attaque, le bot éliminé qui prétend finir sa mission, et celui qui va droit vers un corps et bute contre un mur.
+- Les bots mettent un moment à remarquer les choses, marchent moins droit, choisissent leurs missions selon le trajet et leurs goûts. Un témoin convoque une réunion, un moisi signale parfois un corps, un fantôme traverse les murs.
+- Huit tests de plus. Le tableau de bord sait dire qu'un bot va convoquer une réunion.
+
+**Choix**
+
+- Un bot reçoit l'heure, le hasard et une fonction `send`, comme `game.js` : le même code joue en vrai et dans le banc d'essai.
+- Le vote n'a pas changé : c'est l'étape suivante, à mesurer à part.
+- Après son attaque, le moisi évite pendant 6 s ce qui est près du corps, missions et réparations comprises.
+
+**Trouvé grâce au banc** : la première version butait contre l'angle des portes près de trois fois par partie, quand le bot joue au clavier. Il appuie maintenant sur une deuxième touche pour glisser, comme un joueur.
+
 ## 25 décembre 2026 : la parole
 
 **But** : sans se parler, les sains ne pouvaient presque rien savoir, et les réunions finissaient en vote au hasard.

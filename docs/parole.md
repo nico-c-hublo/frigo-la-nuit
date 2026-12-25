@@ -52,7 +52,7 @@ Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md]
 - Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux.
 - **Ils ne raisonnent pas sur ce qu'ils entendent** et votent comme avant : contre qui ils ont vu attaquer, sinon au hasard ou blanc. C'est l'étape suivante.
 
-Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis après :
+Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis après l'ajout des phrases. Les bots ont changé depuis : chiffres actuels dans [bots.md](bots.md).
 
 | Joueurs | Moisis gagnants | Durée médiane d'une partie |
 |---|---|---|

@@ -10,7 +10,7 @@ import { Recorder } from './observer/recorder.js';
 import { startDashboard } from './observer/server.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SNAPSHOT_RATE = 20;
+export const SNAPSHOT_RATE = 20;
 const MAX_SOCKETS = 40;
 const HEARTBEAT_MS = 5000;
 const ABRUPT_CLOSE = 1006; // the connection dropped without a goodbye
@@ -25,7 +25,7 @@ const GAME_FOLDERS = [['public', '/'], ['shared', '/shared/']]; // folder, addre
 const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];
 
 // What a player can ask for, besides moving. Each receives the player and the `id` of the message.
-const ACTIONS = new Map([
+export const ACTIONS = new Map([
   ['start', (game) => game.start()],
   ['kill', (game, player, id) => game.kill(player, id)],
   ['work', (game, player, id) => game.work(player, id)],

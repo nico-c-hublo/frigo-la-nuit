@@ -30,6 +30,8 @@ La première commande remplace `npm start` et ajoute un tableau de bord sur http
 
 Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 
+`npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage.
+
 ## Règles
 
 - 4 joueurs au minimum, 10 au maximum. Un moisi, deux à partir de 8 joueurs.
@@ -59,4 +61,4 @@ Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 | Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
 | Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
 
-`npm test` lance les tests, en moins d'une seconde.
+`npm test` lance les tests, en une seconde environ.
