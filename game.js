@@ -1,11 +1,13 @@
 // The rules, without any network: players are given a `send` function, time and chance are injected.
 import { randomUUID } from 'node:crypto';
 import { isCharacter } from './shared/characters.js';
-import { BELL, SPAWNS, TILE } from './shared/map.js';
+import { BELL, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
 import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
+import { PHRASES, canAnswer } from './shared/speech.js';
 import { ICE, TASKS, stopOf } from './shared/tasks.js';
 import {
+  ANSWER_GAP_MS,
   BELLS,
   BELL_DELAY_MS,
   BELL_RANGE,
@@ -29,6 +31,8 @@ import {
   RESULT_MS,
   REVEAL_MS,
   SABOTAGE_MS,
+  SAY_EACH,
+  SAY_GAP_MS,
   TASKS_EACH,
   VERDICT_MS,
   VISION,
@@ -60,7 +64,7 @@ export class Game {
   phase = 'lobby'; // lobby -> play -> over -> lobby, with play -> meeting -> verdict -> play in between
   endsAt = 0;
   result = null;
-  meeting = null; // {caller, body, votes: voter id -> target id, verdict}
+  meeting = null; // {caller, body, lines, voices: id -> {left, readyAt, answerAt, asked}, votes: voter id -> target id, verdict}
   broken = null; // the sabotage under way: {kind, since, warmsAt, heldSince, held}
   #repairs = []; // since the last meeting: {kind, by: names}
   #sabotageAt = 0; // next possible sabotage
@@ -198,16 +202,32 @@ export class Game {
 
   /** Who has voted is public, for whom stays secret until the verdict. */
   #meetingFor(player) {
-    const { caller, body, votes, verdict } = this.meeting;
+    const { caller, body, lines, votes, verdict } = this.meeting;
     return {
-      caller,
+      caller: caller.name,
       body,
       dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
       repairs: this.#repairs,
+      lines,
+      speak: this.#speechOf(player),
       voted: [...votes.keys()],
       mine: votes.get(player.id) ?? null,
       verdict,
     };
+  }
+
+  /** What this player may still say; null for those who can only listen. */
+  #speechOf(player) {
+    const voice = this.meeting.voices.get(player.id);
+    if (this.phase !== 'meeting' || player.ghost || !voice) return null;
+    const { left, readyAt, asked } = voice;
+    return { left, wait: Math.max(0, Math.round(readyAt - this.now())), asked, body: this.#found(player) };
+  }
+
+  /** Did they report the body this meeting is about? */
+  #found(player) {
+    const { caller, body } = this.meeting;
+    return Boolean(body) && caller.id === player.id;
   }
 
   #sees(viewer, other) {
@@ -493,8 +513,10 @@ export class Game {
     this.#stopSabotage();
     this.#readThermometer();
     this.meeting = {
-      caller: caller.name,
+      caller: { id: caller.id, name: caller.name }, // they may leave before the end
       body: body && { name: body.name, character: body.character },
+      lines: [], // {from, kind, player, room, yes: ids, no: ids}, player and room when the sentence has one
+      voices: new Map(),
       votes: new Map(),
       verdict: null,
     };
@@ -502,8 +524,54 @@ export class Game {
     for (const player of this.players.values()) {
       Object.assign(player, { work: null, iceUntil: 0 });
       if (player.ghost) continue;
+      this.meeting.voices.set(player.id, { left: SAY_EACH, readyAt: 0, answerAt: 0, asked: false });
       Object.assign(player, { position: { ...SPAWNS[player.spawn] }, lastMove: -Infinity, revealedUntil: 0 });
     }
+    this.#announce();
+  }
+
+  /** A ready-made sentence, true or not: the game does not check it, and gives no sign of it. */
+  say(player, said) {
+    if (this.phase !== 'meeting' || player.ghost || typeof said?.kind !== 'string' || !Object.hasOwn(PHRASES, said.kind)) return;
+    const { kind } = said;
+    const { needs } = PHRASES[kind];
+    const line = { from: player.id, kind };
+    if (needs.includes('player')) {
+      const about = this.players.get(said.player);
+      if (!about || about === player || (about.ghost && kind !== 'saw')) return; // the dead were seen somewhere too
+      line.player = about.id;
+    }
+    if (needs.includes('room')) {
+      if (typeof said.room !== 'string' || !Object.hasOwn(ROOMS, said.room)) return;
+      line.room = said.room;
+    }
+    if (kind === 'body' && !this.#found(player)) return;
+
+    const voice = this.meeting.voices.get(player.id);
+    const asked = kind === 'here' && voice.asked;
+    if (this.now() < voice.readyAt || (!asked && !voice.left)) return;
+    if (asked) voice.asked = false;
+    else voice.left -= 1;
+    voice.readyAt = this.now() + SAY_GAP_MS;
+    if (kind === 'ask') this.meeting.voices.get(line.player).asked = true;
+    this.meeting.lines.push({ ...line, yes: [], no: [] });
+    this.onEvent('say', { who: player.id, what: kind, target: line.player, room: line.room });
+    this.#announce();
+  }
+
+  /** « C’est vrai » or « C’est faux » to the sentence of someone else. One may change their mind. */
+  answer(player, reply) {
+    if (this.phase !== 'meeting' || player.ghost || typeof reply?.yes !== 'boolean') return;
+    const line = Number.isSafeInteger(reply.line) ? this.meeting.lines[reply.line] : undefined;
+    if (!line || line.from === player.id || !canAnswer(line.kind)) return;
+    const voice = this.meeting.voices.get(player.id);
+    const [side, other] = reply.yes ? ['yes', 'no'] : ['no', 'yes'];
+    if (this.now() < voice.answerAt || line[side].includes(player.id)) return;
+    voice.answerAt = this.now() + ANSWER_GAP_MS;
+    line[other] = line[other].filter((id) => id !== player.id);
+    line[side].push(player.id);
+    const { from, kind, player: about, room } = line;
+    this.onEvent('answer', { who: player.id, target: from, yes: reply.yes, line: { kind, player: about, room } });
     this.#announce();
   }
 

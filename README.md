@@ -1,6 +1,6 @@
 # Frigo la nuit
 
-Un jeu de déduction à plusieurs, dans le navigateur, sur ordinateur et sur téléphone. Les aliments font des missions pour ramener le frigo à 4 °C, pendant qu'un moisi caché parmi eux les élimine un par un. Ils signalent les corps, se réunissent et votent.
+Un jeu de déduction à plusieurs, dans le navigateur, sur ordinateur et sur téléphone. Les aliments font des missions pour ramener le frigo à 4 °C, pendant qu'un moisi caché parmi eux les élimine un par un. Ils signalent les corps, se réunissent, s'expliquent et votent.
 
 ![Une partie, vue par un joueur](docs/images/jeu.png)
 
@@ -15,7 +15,7 @@ Il faut Node 26 ou plus récent.
 
 - **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour attaquer (moisi), E pour faire une mission, réparer, signaler un corps ou convoquer une réunion, M pour la carte. Le moisi sabote depuis la carte.
 - **Téléphone** : même Wi-Fi, ouvrir l'adresse affichée au démarrage. Poser le doigt n'importe où fait apparaître le joystick.
-- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps et votent.
+- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, parlent et votent. Un moisi peut mentir.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Autre port : `PORT=4000 npm start`.
 
@@ -42,6 +42,7 @@ Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 - Il peut aussi ouvrir la porte : au bout de 30 secondes, chacun perd une mission faite. Il faut être deux pour la fermer, un à chaque poignée. Tant qu'elle est ouverte, les missions ne font pas gagner.
 - Près d'un corps, on peut le signaler : tout le monde se retrouve en réunion.
 - Près du minuteur, chacun peut convoquer une réunion une fois par partie, au plus tôt 15 secondes après le début ou après la réunion précédente. Pas pendant un sabotage.
+- En réunion, on parle avec des phrases toutes prêtes : où était le corps, où l'on était, qui l'on a vu, qui l'on soupçonne. Cinq phrases chacun, et l'on peut répondre vrai ou faux à celles des autres. Rien n'empêche de mentir.
 - La réunion dure 75 secondes, ou moins si tout le monde a voté. Le vote est secret et définitif. En cas d'égalité, ou si les blancs l'emportent, personne ne sort.
 - Les éliminés deviennent des fantômes : ils voient tout et traversent les murs.
 - On n'entre pas en cours de partie. Après une coupure de réseau, on a 20 secondes pour revenir avec son rôle.
@@ -54,6 +55,7 @@ Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 | Regarder une partie et comprendre les bots | [docs/tableau-de-bord.md](docs/tableau-de-bord.md) |
 | Rendre les bots plus humains | [docs/bots.md](docs/bots.md) |
 | Régler les sabotages, ajouter le suivant | [docs/sabotages.md](docs/sabotages.md) |
+| Changer ce qu'on peut dire en réunion | [docs/parole.md](docs/parole.md) |
 | Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
 | Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
 

@@ -1,5 +1,6 @@
 import { CHARACTERS, recipeOf } from '/shared/characters.js';
 import { BELL, placeName, roomCentre, shortName } from '/shared/map.js';
+import { createMemory } from '/shared/memory.js';
 import { TICK_RATE, step } from '/shared/movement.js';
 import {
   BELL_RANGE,
@@ -33,7 +34,13 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const input = createInput(canvas);
 const tracks = createTracks();
-const meeting = createMeeting((id) => send({ t: 'vote', id }));
+const memory = createMemory();
+const meeting = createMeeting({
+  memory,
+  onVote: (id) => send({ t: 'vote', id }),
+  onSay: (id) => send({ t: 'say', id }),
+  onAnswer: (id) => send({ t: 'answer', id }),
+});
 const work = createWork({
   onStart(id) {
     input.release();
@@ -236,7 +243,7 @@ const send = connect({
   roster({ phase, players }) {
     roomPhase = phase;
     game.roster = new Map(players.map((p) => [p.id, p]));
-    if (game.me && game.status.meeting) meeting.show({ ...game.status, myId: game.me.id }, game.roster);
+    if (game.me && game.status.meeting) showMeeting();
     const taken = new Set(players.map((p) => p.character));
     for (const [id, button] of buttons) button.disabled = taken.has(id);
     if (game.me) return;
@@ -274,6 +281,7 @@ const send = connect({
       warmsAt: message.sabotage?.warms ? now + message.sabotage.warms : null,
       bellAt: now + (message.bell?.wait ?? 0),
       iceUntil: message.ice ? now + message.ice : 0,
+      speakAt: now + (message.meeting?.speak?.wait ?? 0),
     };
     const { phase, ghost } = message;
     const changed = phase !== before.phase;
@@ -284,10 +292,11 @@ const send = connect({
       toggleMap(false);
       hideNotice();
       input.enable(!seated);
+      if (phase === 'play') memory.forget({ everything: before.phase === 'lobby' });
     }
     clearTimeout(verdictTimer);
     if (seated) {
-      meeting.show({ ...game.status, myId: game.me.id }, game.roster);
+      showMeeting();
       meeting.temperature(`Le frigo est à ${degrees(message.temperature)}. Objectif : ${COLD} °C.`);
     } else meeting.hide();
 
@@ -312,6 +321,10 @@ const send = connect({
     reconcile(ack, { x: mine.x, y: mine.y });
     tracks.update(seen.filter((p) => p !== mine), performance.now());
     game.bodies = bodies.map(([id, character, x, y]) => ({ id, character, x, y }));
+    if (game.status.phase === 'play' && !game.status.ghost) {
+      const others = seen.filter((p) => p !== mine && p.look !== LOOK.ghost).map((p) => ({ ...p, attacking: p.look === LOOK.attacking }));
+      memory.look({ me: mine, others, lying: game.bodies });
+    }
   },
   pong({ at }) {
     game.ping = Math.round(performance.now() - at);
@@ -324,6 +337,8 @@ const send = connect({
   },
 });
 setInterval(() => send({ t: 'ping', at: performance.now() }), 2000);
+
+const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id }, game.roster);
 
 /** What has just been broken, repaired, or undone by the open door. */
 function tellSabotage(before, { sabotage, tasks }) {

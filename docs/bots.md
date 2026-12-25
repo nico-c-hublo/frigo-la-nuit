@@ -1,6 +1,6 @@
 # Des bots qu'on prend pour des joueurs
 
-Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. De cette proposition, rien n'est encore dans le jeu ; ses bots ont seulement appris à saboter et à réparer.
+Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. De cette proposition, seules les phrases toutes prêtes sont dans le jeu : voir [parole.md](parole.md). Ses bots savent aussi saboter et réparer, mais ne raisonnent pas encore.
 
 ## En bref
 
@@ -23,7 +23,7 @@ Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée. Par
 | Avec déduction et quelques mots en réunion | 52 % | 76 % | 23 % |
 | Avec déduction et témoignages complets | 42 % | 70 % | 14 % |
 
-300 parties par case, 200 pour « quelques mots », soit une marge de 1 à 7 points. « Quelques mots » : le dernier endroit où l'on était et deux personnes vues, au plus ; trois fois sur dix, rien.
+300 parties par case, 200 pour « quelques mots », soit une marge de 1 à 7 points. « Quelques mots » : l'endroit du corps et qui l'on a vu attaquer, toujours ; sept fois sur dix, le dernier endroit où l'on était et deux personnes vues, au plus. Tout cela avec la position et l'heure exactes : c'est plus précis que les phrases du jeu, mesurées dans [parole.md](parole.md).
 
 - **Corriger les défauts un par un ne suffit pas.** Le moisi ne reste plus figé, mais le résultat des parties ne bouge presque pas.
 - **Sans parole, un sain ne peut presque rien savoir.** La réunion annonce qui est mort et qui l'a trouvé, pas où. Un bon raisonnement manque alors de matière.
@@ -65,7 +65,7 @@ L'horloge, le hasard et la connexion sont donnés au bot, comme `game.js` le fai
 
 Le bot décide d'abord d'un **acte de parole** : « j'étais aux œufs », « j'ai vu Maki près du moteur », « je soupçonne Lait », « pourquoi moi ? », « je passe ». Le canal ne change que la mise en mots.
 
-1. **Phrases toutes prêtes et emotes d'abord.** Humains et bots ont exactement le même vocabulaire : rien à comprendre, rien à générer, aucun style qui trahit. C'est aussi plus rapide au téléphone. Ce sont les « quelques mots » du tableau.
+1. **Phrases toutes prêtes et emotes d'abord.** Humains et bots ont exactement le même vocabulaire : rien à comprendre, rien à générer, aucun style qui trahit. C'est aussi plus rapide au téléphone. Les phrases sont dans le jeu, pas les emotes.
 2. **Chat écrit ensuite.** Il faut traduire les messages en actes de parole, puis écrire ceux des bots.
 3. **Voix en dernier.** C'est la même chaîne, avec transcription et synthèse en plus. C'est là qu'un bot sera le plus difficile à faire passer pour un humain.
 
@@ -103,7 +103,7 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 
 1. **Le socle, sans modèle** : les couches, le banc d'essai dans le dépôt, des noms crédibles. Règle les défauts 1, 2, 3 et 5.
 2. **De vrais joueurs** : enregistrer les gestes, régler les bots dessus, ajouter « qui était un bot ? ».
-3. **Phrases toutes prêtes et emotes**, pour tout le monde. Puis revoir l'équilibre, surtout à 7.
+3. **Phrases toutes prêtes et emotes**, pour tout le monde. Les phrases sont faites, avant les étapes 1 et 2. Restent les emotes, puis revoir l'équilibre.
 4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.
 5. **Voix.**
 

@@ -24,6 +24,9 @@ export const DOOR_SHUTS_MS = 60_000; // …until it closes by itself: a round mu
 export const MEETING_MS = 75_000; // cut short once everyone has voted
 export const VERDICT_MS = 9_500;
 export const BLANK = 0; // a vote against nobody
+export const SAY_EACH = 5; // sentences per meeting; answering « Où étais-tu ? » is free
+export const SAY_GAP_MS = 2_000; // between two sentences
+export const ANSWER_GAP_MS = 500; // between two « C’est vrai » or « C’est faux »
 
 export const TASKS_EACH = 6; // out of the eight in tasks.js
 export const WORK_RANGE = 4.25 * TILE; // enough to work from behind the object

@@ -1,5 +1,6 @@
 import { recipeOf } from '/shared/characters.js';
 import { BLANK } from '/shared/rules.js';
+import { createTalk } from './talk.js';
 
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
@@ -11,8 +12,9 @@ const tellRepairs = (repairs) =>
     .map(({ kind, by }) => `${names(by)} ${by.length > 1 ? 'ont' : 'a'} ${kind === 'door' ? 'fermé la porte' : 'changé l’ampoule'}.`)
     .join(' ');
 
-/** The voting screen. `onVote` receives the id of a player, or BLANK. */
-export function createMeeting(onVote) {
+/** What is said, and the vote. `onVote` receives the id of a player, or BLANK; the rest is for talk.js. */
+export function createMeeting({ onVote, ...talking }) {
+  const talk = createTalk(talking);
   const cards = new Map(); // id -> {button, image, name, note, votes, character}
   let picked = null;
   let status = null;
@@ -71,9 +73,9 @@ export function createMeeting(onVote) {
     $('vote').disabled = picked === null;
     $('vote').textContent = picked === null ? 'Voter' : `Voter contre ${cards.get(picked).name}`;
     const waiting = [...here].filter((id) => !dead.includes(id) && !voted.includes(id)).length;
-    let note = 'Discutez, puis choisis quelqu’un. Le vote est définitif.';
+    let note = 'Parlez, puis choisis quelqu’un. Le vote est définitif.';
     if (verdict) note = 'Résultat du vote';
-    else if (ghost) note = 'Les fantômes assistent à la réunion, sans voter.';
+    else if (ghost) note = 'Les fantômes assistent à la réunion, sans parler ni voter.';
     else if (mine !== null) note = `Vote enregistré. On attend encore ${plural(waiting, 'joueur', 'joueurs')}.`;
     if ($('meeting-note').textContent !== note) $('meeting-note').textContent = note;
   }
@@ -92,7 +94,7 @@ export function createMeeting(onVote) {
   $('vote-blank').addEventListener('click', () => onVote(BLANK));
 
   return {
-    /** `now` is {meeting, ghost, mates, myId}, `roster` everyone still connected. */
+    /** `now` is {meeting, ghost, mates, myId, readyAt: when we may speak again}, `roster` everyone still connected. */
     show(now, roster) {
       status = { ...now, here: new Set(roster.keys()) };
       const { caller, body, repairs, verdict } = now.meeting;
@@ -100,6 +102,7 @@ export function createMeeting(onVote) {
         picked = null;
         cards.clear();
         $('ballot').replaceChildren(...[...roster.values()].map(addCard));
+        talk.open();
         $('blank-votes').replaceChildren();
         $('meeting-title').textContent = body ? 'Corps signalé' : 'Réunion au minuteur';
         $('meeting-reason').textContent = body
@@ -110,6 +113,9 @@ export function createMeeting(onVote) {
         $('meeting').scrollTop = 0;
       }
       refresh();
+      const { lines, speak, dead } = now.meeting;
+      const { myId, readyAt } = now;
+      talk.show({ lines, speak, readyAt, body, dead, myId, people: cards, here: status.here });
       if (verdict) showVotes(verdict);
     },
     hide() {
