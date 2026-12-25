@@ -1,6 +1,7 @@
 // Every line of the recording, told in French, with the pictures that go with it.
 import { ROOMS, placeName } from '/shared/map.js';
 import { BLANK } from '/shared/rules.js';
+import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { TASKS } from '/shared/tasks.js';
 
 export const taskPicture = (id) => (TASKS[id] ? `decor/${TASKS[id].stops[0].at}` : null);
@@ -17,11 +18,15 @@ const nobody = { name: 'Quelqu’un', character: 'carotte' };
 const lower = (text) => text[0].toLowerCase() + text.slice(1);
 const taskTitle = (id) => TASKS[id]?.title ?? id;
 const roomName = (id) => ROOMS[id]?.name ?? id;
+const placeTitle = (id) => (PLACES[id]?.title ?? String(id)).toLowerCase();
+const placePicture = (id) => (id === 'ampoule' ? 'decor/ampoule' : 'decor/poignee');
+const brokenPicture = (kind) => placePicture(SABOTAGES[kind]?.places[0]);
 
 /** What a bot is up to, in a few words, for its card. */
 export function planText(plan, players) {
   const name = (id) => players.get(id)?.name ?? nobody.name;
   if (plan.kind === 'task') return `Va ${lower(taskTitle(plan.target))}`;
+  if (plan.kind === 'fix') return `Va réparer : ${placeTitle(plan.target)}`;
   if (plan.kind === 'wander') return `Se promène vers ${lower(roomName(plan.target))}`;
   if (plan.kind === 'hunt') return `Chasse ${name(plan.target)}`;
   if (plan.kind === 'report') return `Va signaler le corps de ${name(plan.target)}`;
@@ -32,6 +37,7 @@ export function planText(plan, players) {
 /** The picture that stands for a plan: an object, a face, a body; null when words are needed. */
 export function planPicture(plan, players) {
   if (plan.kind === 'task') return taskPicture(plan.target);
+  if (plan.kind === 'fix') return placePicture(plan.target);
   if (plan.kind === 'hunt') return portrait(players.get(plan.target));
   if (plan.kind === 'report') return portrait(players.get(plan.target), 'dead');
   if (plan.kind === 'vote' && plan.target !== BLANK) return portrait(players.get(plan.target));
@@ -46,6 +52,9 @@ const REQUESTS = {
   report: 'Signaler un corps',
   bell: 'Convoquer une réunion',
   vote: 'Voter',
+  sabotage: 'Saboter',
+  fix: 'Réparer',
+  fixed: 'Finir de réparer',
 };
 const PHASES = { lobby: 'salon', play: 'partie en cours', meeting: 'réunion', verdict: 'verdict', over: 'partie finie' };
 export const phaseName = (phase) => PHASES[phase] ?? phase;
@@ -103,6 +112,34 @@ export function describe(entry, recording) {
         detail: who.mould ? 'Faux travail de moisi, ne compte pas' : '',
         pictures: [face, taskPicture(entry.task)],
         tone: who.mould ? '' : 'cold',
+      };
+    case 'sabotage':
+      return {
+        title: entry.what === 'door' ? `${who.name} ouvre la porte` : `${who.name} coupe la lumière`,
+        pictures: [face, brokenPicture(entry.what)],
+        tone: 'danger',
+        big: true,
+      };
+    case 'fix':
+      return { title: `${who.name} commence à réparer : ${placeTitle(entry.place)}`, pictures: [face, placePicture(entry.place)] };
+    case 'repaired': {
+      const by = entry.by.map((id) => players.get(id) ?? nobody);
+      return {
+        title: entry.what === 'door' ? 'La porte est refermée' : 'La lumière est revenue',
+        detail: `Grâce à ${list(by.map((p) => p.name))}`,
+        pictures: [brokenPicture(entry.what)],
+        options: by.map((p) => portrait(p, p.mould ? 'mould' : 'idle')),
+        tone: 'good',
+      };
+    }
+    case 'shut':
+      return { title: 'La porte se referme toute seule', detail: 'Personne ne l’a fermée à temps', pictures: ['decor/poignee'], tone: 'warn' };
+    case 'warm':
+      return {
+        title: 'Le frigo se réchauffe',
+        detail: entry.undone.length ? `À refaire : ${list(entry.undone.map(([id, task]) => `${lower(taskTitle(task))} (${players.get(id)?.name ?? nobody.name})`))}` : 'Aucune mission à défaire',
+        pictures: ['decor/thermostat'],
+        tone: 'warn',
       };
     case 'report': {
       const body = players.get(entry.body) ?? nobody;
@@ -178,6 +215,10 @@ function describeThought(entry, { players }, who, face) {
         options: (entry.options ?? []).map(taskPicture).filter(Boolean),
         chosen: taskPicture(entry.target),
       };
+    case 'sabotage':
+      return { title: `${who.name} décide de saboter : ${lower(SABOTAGES[entry.target]?.title ?? entry.target)}`, detail, pictures: [face, brokenPicture(entry.target)], tone: 'danger' };
+    case 'fix':
+      return { title: `${who.name} va réparer : ${placeTitle(entry.target)}`, detail, pictures: [face, placePicture(entry.target)] };
     case 'wander':
       return { title: `${who.name} se promène vers ${lower(roomName(entry.target))}`, detail, pictures: [face] };
     case 'hunt':

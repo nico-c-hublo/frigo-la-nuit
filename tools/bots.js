@@ -1,13 +1,14 @@
 // Fills the fridge with characters that walk from room to room: npm run bots -- 5
-// They all go about their tasks. A mouldy bot goes after anyone it finds alone. The others report
-// bodies, and vote against whoever they saw attacking; otherwise they vote at random, or blank.
+// They all go about their tasks. A mouldy bot goes after anyone it finds alone, and sabotages when it
+// can; most of the others go and repair, without knowing who else does. The others report bodies, and vote against whoever they saw attacking; otherwise they vote at random, or blank.
 // With --auto, they start a round by themselves as soon as they are all in the lobby.
 // They tell the server what they decide and why: the dashboard shows it, the game ignores it.
 import WebSocket from 'ws';
 import { CHARACTERS } from '../shared/characters.js';
 import { CORRIDORS, ROOMS, TILE, route } from '../shared/map.js';
 import { TICK_RATE } from '../shared/movement.js';
-import { BLANK, KILL_RANGE, LOOK, MIN_PLAYERS, REPORT_RANGE, WORK_RANGE } from '../shared/rules.js';
+import { BLANK, KILL_RANGE, LOOK, MIN_PLAYERS, REPORT_RANGE, VISION, WORK_RANGE } from '../shared/rules.js';
+import { BULB, PLACES, SABOTAGES } from '../shared/sabotage.js';
 import { ICE, stopOf } from '../shared/tasks.js';
 
 const auto = process.argv.includes('--auto');
@@ -17,6 +18,8 @@ const url = address ?? 'ws://localhost:3000';
 const AUTO_START_MS = 3000;
 const tiles = (distance) => `${Math.round(distance / TILE)} case${distance >= 1.5 * TILE ? 's' : ''}`;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const between = (low, high) => low + Math.random() * (high - low);
+const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const roomIds = Object.keys(ROOMS);
 const contains = (r, { x, y }) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 /** The room we are in, or one at the end of our corridor. Ghosts may be anywhere. */
@@ -32,6 +35,7 @@ function startBot(number) {
   let position = null;
   let status = {};
   let readyAt = 0;
+  let sabotageAt = 0;
   let others = []; // the players this bot can see
   let bodies = [];
   let everyone = [];
@@ -41,6 +45,9 @@ function startBot(number) {
   let path = [];
   let waitUntil = 0;
   let job = null; // the task we are walking to: {id, stop, started}
+  let repair = null; // the bulb or the handle we are walking to: {place, since, patience}
+  let decideAt = 0; // when to make up our mind about the sabotage under way
+  let plot = null; // what a mould is about to break: {kind, at}
   let sequence = 0;
   let thought = '';
 
@@ -89,8 +96,15 @@ function startBot(number) {
         if (message.phase === 'lobby') suspect = null;
         voteAt = Date.now() + 4000 + Math.random() * 8000;
       }
+      if (message.sabotage && !status.sabotage) decideAt = Date.now() + between(700, 2000); // the time to notice
+      if (!message.sabotage && repair) {
+        repair = null;
+        path = [];
+      }
+      if (message.phase !== 'play' || message.sabotage) plot = null;
       status = message;
       readyAt = Date.now() + (message.cooldown ?? 0);
+      sabotageAt = Date.now() + (message.sabotageWait ?? 0);
     }
   });
   socket.on('error', (error) => {
@@ -149,6 +163,73 @@ function startBot(number) {
     }
   }
 
+  const stand = () => send({ t: 'input', s: ++sequence, x: 0, y: 0 });
+
+  /** Walks along `path`; true once there. */
+  function follow() {
+    if (!path.length) return true;
+    const distance = away(path[0], position);
+    if (distance >= 10) walkTowards(path[0], distance);
+    else path.shift();
+    return false;
+  }
+
+  /** The light just before being able to attack, the door as soon as possible. */
+  function plotSabotage() {
+    if (status.sabotage || Date.now() < sabotageAt) return;
+    plot ??= { kind: pick(Object.keys(SABOTAGES)), at: Date.now() + between(1000, 9000) };
+    if (Date.now() < plot.at || (plot.kind === 'light' && readyAt - Date.now() > 4000)) return;
+    think('sabotage', { target: plot.kind, why: plot.kind === 'light' ? 'il va pouvoir attaquer dans le noir' : 'pour séparer les autres' });
+    send({ t: 'sabotage', id: plot.kind });
+    plot = null;
+  }
+
+  /** Nobody knows who else is going: the closer, the likelier. */
+  function chooseRepair() {
+    const { kind, held } = status.sabotage;
+    const steps = (place) => route(roomAt(position), PLACES[place].room).length;
+    const free = SABOTAGES[kind].places.filter((place) => !held.includes(place));
+    const [place] = (free.length ? free : SABOTAGES[kind].places).sort((a, b) => steps(a) - steps(b) + between(-3, 3));
+    const chance = status.mould ? 0.3 : kind === 'door' ? 0.85 : steps(place) < 6 ? 0.8 : 0.4;
+    if (Math.random() > chance) {
+      decideAt = Date.now() + between(4000, 7000);
+      return;
+    }
+    goRepair(place, status.mould ? 'moisi, il répare pour se couvrir' : kind === 'light' ? 'on n’y voit plus rien' : 'personne n’y est encore');
+  }
+
+  function goRepair(place, why) {
+    repair = { place, since: 0, patience: between(5000, 9000) };
+    path = route(roomAt(position), PLACES[place].room);
+    job = null;
+    waitUntil = 0;
+    think('fix', { target: place, why, way: [...path, PLACES[place]] });
+  }
+
+  function doRepair() {
+    if (!follow()) return;
+    const { place, since, patience } = repair;
+    const distance = away(PLACES[place], position);
+    if (!since) {
+      if (distance > WORK_RANGE - 5) return walkTowards(PLACES[place], distance);
+      stand();
+      send({ t: 'fix', id: place });
+      repair.since = Date.now();
+      return;
+    }
+    if (Date.now() - since < patience) return;
+    if (place === BULB) {
+      send({ t: 'fixed' });
+      repair.since = Date.now();
+      return;
+    }
+    // Two at the same handle, or nobody at the other one: someone has to go round.
+    const other = place === 'haute' ? 'basse' : 'haute';
+    const company = others.some((p) => away(p, PLACES[place]) < 5 * TILE);
+    if (!status.sabotage.held.includes(other) && Math.random() < (company ? 0.5 : 0.15)) goRepair(other, 'personne à l’autre poignée');
+    else Object.assign(repair, { since: Date.now(), patience: between(2000, 4000) });
+  }
+
   const timer = setInterval(() => {
     if (status.phase === 'meeting') return vote();
     if (!position || status.phase === 'verdict') return;
@@ -160,21 +241,30 @@ function startBot(number) {
       else walkTowards(body, distance);
       path = [];
       job = null;
+      repair = null;
       return;
     }
+    if (status.phase === 'play' && status.mould && !status.ghost) plotSabotage();
     const hunting = status.phase === 'play' && status.mould && !status.ghost && Date.now() >= readyAt;
-    if (hunting && others.length === 1) {
-      const [prey] = others;
-      const distance = Math.hypot(prey.x - position.x, prey.y - position.y);
-      think('hunt', { target: prey.id, why: `seul en vue, à ${tiles(distance)}, et l’attaque est prête` });
+    // In the dark, whoever stands a little farther sees nothing.
+    const sight = status.sabotage?.kind === 'light' ? VISION.dark + TILE : Infinity;
+    const [prey] = others.filter((p) => !others.some((o) => o !== p && away(o, p) < sight)).sort((a, b) => away(a, position) - away(b, position));
+    if (hunting && prey) {
+      const distance = away(prey, position);
+      think('hunt', { target: prey.id, why: `${others.length > 1 ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(distance)}, et l’attaque est prête` });
       if (distance <= KILL_RANGE) send({ t: 'kill', id: prey.id });
       else walkTowards(prey, distance);
       path = [];
       job = null;
+      repair = null;
       return;
     }
     if (hunting && others.length > 1) {
       think('hold', { why: `attaque prête, mais ${others.length} personnages en vue`, options: others.map((p) => p.id) });
+    }
+    if (status.sabotage && !status.ghost) {
+      if (!repair && Date.now() >= decideAt) chooseRepair();
+      if (repair) return doRepair();
     }
     if (Date.now() < waitUntil) return;
     if (job && !path.length) return doJob();

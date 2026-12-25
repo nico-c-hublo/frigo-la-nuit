@@ -13,7 +13,8 @@ import { summarize } from '../observer/summary.js';
 import { startServer } from '../server.js';
 import { CHARACTERS } from '../shared/characters.js';
 import { roomCentre } from '../shared/map.js';
-import { FIRST_COOLDOWN_MS, MIN_WORK_MS, RESULT_MS } from '../shared/rules.js';
+import { DOOR_PUSH_MS, DOOR_WARMS_MS, FIRST_COOLDOWN_MS, FIRST_SABOTAGE_MS, MIN_WORK_MS, RESULT_MS } from '../shared/rules.js';
+import { PLACES } from '../shared/sabotage.js';
 import { stopOf } from '../shared/tasks.js';
 
 // The page asks for /shared/…, as served to the browser.
@@ -113,6 +114,39 @@ test('une mission abandonnée ou finie n’est plus en cours', () => {
     s.wait(100);
   }
   assert.equal(stateOf().work, null, 'partir, c’est abandonner');
+});
+
+test('un sabotage relu : ses bornes, la mission défaite, et ceux qui ont réparé', () => {
+  const s = setup();
+  const [worker, helper] = s.healthy;
+  const task = [...worker.tasks.keys()].find((id) => id !== 'glacons');
+  worker.ghost = true; // works through walls: no need to walk there
+  const { x, y } = stopOf(task, false);
+  worker.position = { x, y };
+  s.game.work(worker, task);
+  s.wait(MIN_WORK_MS);
+  s.game.finish(worker, task);
+  worker.ghost = false;
+  s.wait(FIRST_SABOTAGE_MS);
+  s.game.sabotage(s.mould, 'door');
+  s.wait(DOOR_WARMS_MS + 200);
+  for (const [player, place] of [[worker, 'haute'], [helper, 'basse']]) {
+    player.position = { x: PLACES[place].x - 30, y: PLACES[place].y };
+    s.game.fix(player, place);
+  }
+  s.wait(DOOR_PUSH_MS + 200);
+
+  const recording = Recording.from(s.recorder.history());
+  const warm = recording.entries.find((e) => e.kind === 'warm');
+  const doneAt = (at) => recording.stateAt(at).players.find((p) => p.id === worker.id).tasks.find((t) => t.id === task).done;
+  assert.deepEqual([doneAt(warm.at - 200), doneAt(warm.at + 200), doneAt(warm.at - 200)], [true, false, true]);
+  assert.equal(recording.stateAt(warm.at).sabotage, 'door');
+  assert.equal(recording.stateAt(recording.end).sabotage, null);
+  const [sabotage] = recording.sabotages;
+  const repaired = recording.entries.find((e) => e.kind === 'repaired');
+  assert.deepEqual([sabotage.kind, sabotage.to], ['door', repaired.at]);
+  assert.deepEqual(repaired.by.sort(), [worker.id, helper.id].sort());
+  for (const entry of recording.entries) assert.ok(describe(entry, recording).title, entry.kind);
 });
 
 test('une demande que les règles refusent est signalée, une seule fois', () => {

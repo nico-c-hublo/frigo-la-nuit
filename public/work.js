@@ -1,12 +1,11 @@
 // The panel in which a task is done. The game goes on behind it.
 import { MIN_WORK_MS } from '/shared/rules.js';
-import { TASKS } from '/shared/tasks.js';
 import { GAMES } from './games.js';
 
 const $ = (id) => document.getElementById(id);
 const PRAISE_MS = 800;
 
-/** `onStart` and `onDone` receive the id of the task. */
+/** `onStart` and `onDone` receive the id of the task, or of the bulb to change. */
 export function createWork({ onStart, onDone }) {
   const svg = $('task-game');
   let current = null; // {id, game, openedAt, finished}
@@ -62,10 +61,14 @@ export function createWork({ onStart, onDone }) {
     get open() {
       return current !== null;
     },
-    start(id) {
+    /** What is being done, until it is finished. */
+    get id() {
+      return current && !current.finished ? current.id : null;
+    },
+    start(id, title) {
       close();
       const { play, hint } = GAMES[id];
-      $('task-title').textContent = TASKS[id].title;
+      $('task-title').textContent = title;
       $('task-hint').textContent = hint;
       delete $('task').dataset.done;
       $('task').hidden = false;

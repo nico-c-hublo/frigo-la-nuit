@@ -1,0 +1,114 @@
+# Des bots qu'on prend pour des joueurs
+
+Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. De cette proposition, rien n'est encore dans le jeu ; ses bots ont seulement appris à saboter et à réparer.
+
+## En bref
+
+1. **Séparer le bot en couches** : sens, mémoire, soupçons, intentions, gestes. Aujourd'hui, une seule boucle fait tout, et les défauts connus viennent de là.
+2. **Calculer les soupçons, sans modèle d'IA.** Qui pouvait être près du corps à ce moment-là est une affaire de distances et de temps : le code y répond en 1 ms environ (médiane).
+3. **Faire parler les joueurs, bots compris, par phrases toutes prêtes avant le texte libre.** C'est ce qui change le plus le jeu, et c'est là qu'un bot se confond le mieux avec un humain.
+4. **Garder Jev pour comprendre et doser la conversation**, quand le chat écrit arrivera. Pas pour se déplacer, ni pour déduire.
+5. **Enregistrer de vrais joueurs.** Sans eux, « naturel » reste une opinion.
+
+## Ce que les mesures montrent
+
+Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée. Part des parties gagnées par les moisis :
+
+| | 5 joueurs | 7 joueurs | 10 joueurs |
+|---|---|---|---|
+| Bots actuels | 84 % | 99 % | 97 % |
+| Bots actuels, défauts 1 et 2 corrigés | 79 % | 99 % | 96 % |
+| Prototype, vote au hasard comme aujourd'hui | 67 % | 97 % | 90 % |
+| Prototype avec déduction | 61 % | 88 % | 79 % |
+| Avec déduction et quelques mots en réunion | 52 % | 76 % | 23 % |
+| Avec déduction et témoignages complets | 42 % | 70 % | 14 % |
+
+300 parties par case, 200 pour « quelques mots », soit une marge de 1 à 7 points. « Quelques mots » : le dernier endroit où l'on était et deux personnes vues, au plus ; trois fois sur dix, rien.
+
+- **Corriger les défauts un par un ne suffit pas.** Le moisi ne reste plus figé, mais le résultat des parties ne bouge presque pas.
+- **Sans parole, un sain ne peut presque rien savoir.** La réunion annonce qui est mort et qui l'a trouvé, pas où. Un bon raisonnement manque alors de matière.
+- **Les soupçons calculés sont honnêtes.** À 10 joueurs, sans parole, ceux annoncés à 40 % visent un vrai moisi 40 % du temps ; à 57 %, 56 % du temps.
+- **À 7 joueurs, le déséquilibre vient de la règle.** Avec quelques mots, les moisis gagnent 75 % des parties à deux et 15 % s'il n'y en a qu'un. À 8 joueurs et deux moisis : 53 %. Depuis, le jeu n'a deux moisis qu'à partir de 8 joueurs.
+
+### Ce qui trahit un bot aujourd'hui
+
+![Trajets de six parties à sept : à gauche les bots actuels, à droite le prototype](images/trajets-bots.png)
+
+| | Bots actuels | Prototype |
+|---|---|---|
+| Marche au centre exact des couloirs | 92 % du temps | environ 20 % |
+| Se tourne vers un corps après l'avoir vu | moins de 50 ms | environ 460 ms |
+| S'arrête devant une mission | toujours à la même distance | distance variable |
+| Moisi devant un corps | ne le signale jamais | le signale parfois |
+| Réunion au minuteur | jamais | s'il a vu une attaque |
+| Fantôme | suit les couloirs | traverse les murs |
+| Nom | « Bot 3 » | à faire |
+
+## L'architecture proposée
+
+Un bot reste un joueur connecté comme les autres, qui ne sait que ce que son personnage voit.
+
+| Couche | Rôle | Ce qu'elle corrige |
+|---|---|---|
+| Sens | Voir n'est pas remarquer : délai variable, plus long pendant une mission | Réactions instantanées |
+| Mémoire | Qui, où, quand, avec qui ; ce que chacun a dit et voté | Votes au hasard (défaut 3) |
+| Soupçons | Toutes les équipes de moisis possibles (36 au plus), chacune notée selon ce qu'elle explique | Votes au hasard |
+| Intentions | Un seul projet à la fois, abandonné proprement s'il arrive autre chose | Moisi figé, fantôme obstiné (défauts 1 et 2) |
+| Gestes | Un vrai trajet, suivi au clavier (8 directions) ou au doigt, avec de petites erreurs | Lignes droites, bots coincés (défaut 5) |
+| Parole | Ce que le bot veut dire, avant de choisir les mots | Prépare le chat |
+
+Un **caractère** traverse ces couches et dure toute la session : prudent ou audacieux, vif ou lent, bavard ou discret, sûr de lui ou non. Il doit aussi limiter le bot : un bot qui déduit trop bien passe pour un tricheur.
+
+L'horloge, le hasard et la connexion sont donnés au bot, comme `game.js` le fait déjà. Le même code joue alors en vrai et dans le banc d'essai : 1 800 parties des bots actuels en 10 secondes.
+
+## La parole : une seule idée pour les emotes, l'écrit et la voix
+
+Le bot décide d'abord d'un **acte de parole** : « j'étais aux œufs », « j'ai vu Maki près du moteur », « je soupçonne Lait », « pourquoi moi ? », « je passe ». Le canal ne change que la mise en mots.
+
+1. **Phrases toutes prêtes et emotes d'abord.** Humains et bots ont exactement le même vocabulaire : rien à comprendre, rien à générer, aucun style qui trahit. C'est aussi plus rapide au téléphone. Ce sont les « quelques mots » du tableau.
+2. **Chat écrit ensuite.** Il faut traduire les messages en actes de parole, puis écrire ceux des bots.
+3. **Voix en dernier.** C'est la même chaîne, avec transcription et synthèse en plus. C'est là qu'un bot sera le plus difficile à faire passer pour un humain.
+
+Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protège son complice. Le modèle qui écrit ne décide jamais du mensonge.
+
+## Jev : où il aide, où il n'aide pas
+
+[Jev](https://docs.typesafe.ai/concepts/system-one) répond à des questions fermées sur une situation décrite en texte, avec une probabilité par réponse. Il n'écrit pas de texte.
+
+| Décision | Jev ? | Pourquoi |
+|---|---|---|
+| Se déplacer, réagir, poursuivre | Non | Une réponse prend environ 0,4 s, et il en faudrait plusieurs par seconde |
+| Déduire qui est moisi | Non | Son éditeur le dit [faible en calcul, en comptage et en comparaison de dates](https://docs.typesafe.ai/model-jaggedness.md) |
+| Attaquer ou attendre, voter | À comparer | Le calcul suffit déjà ; Jev pourrait nuancer |
+| Comprendre un message : qui accuse qui, est-ce une question, une blague ? | **Oui** | Plusieurs questions fermées en un seul appel |
+| Se taire, répondre, accuser, se défendre | **Oui** | Un jugement social ; tirer au sort selon ses probabilités évite les bots prévisibles |
+| Écrire la phrase | Impossible | Il faut un modèle de langage, par exemple [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) |
+
+À savoir avant de s'engager :
+
+- **Pas encore essayé ici** : il faut une clé d'API. Aucune des études lues ne le teste sur un jeu à information cachée.
+- **Dans la seule étude lue qui oppose des modèles de décision à des règles simples sur un jeu, les règles font [au moins jeu égal](https://arxiv.org/abs/2611.28713).** D'où l'ordre proposé : un bon bot sans modèle, puis Jev s'il fait mieux.
+- **Le français n'est pas mentionné** dans la documentation lue. C'est le premier essai à faire, avec de vrais messages de joueurs.
+- **Coût négligeable** : à [0,042 $ par million de jetons lus](https://docs.typesafe.ai/models.md), environ 150 appels de 1 000 jetons coûtent moins d'un centime par partie. C'est une estimation.
+- **Les messages des joueurs partiraient chez un tiers.** Il faudra le leur dire.
+- **Le jeu doit marcher sans lui** : si la réponse tarde, le bot suit son propre calcul.
+
+## Savoir si c'est réussi
+
+- **La mesure qui compte** : en fin de partie, demander « qui était un bot ? », puis le révéler. L'objectif est atteint quand les joueurs ne désignent pas les bots plus souvent que les humains. Attention, un humain est souvent pris pour un bot : dans [une étude](https://www.frontiersin.org/articles/10.3389/frobt.2020.531805/full), 45 % seulement des humains ont été reconnus comme tels.
+- **Le réglage** : enregistrer les gestes des joueurs humains, délais, trajets, durée de chaque mission, moment du vote, et en tirer les valeurs des bots.
+- **Prévenir sans gâcher** : annoncer au salon que des bots peuvent compléter la table, sans dire lesquels. En Europe, l'article 50 du règlement sur l'IA impose depuis août 2026 d'informer les personnes qui échangent avec une IA. Son application à un jeu comme celui-ci reste à vérifier.
+
+## Étapes proposées
+
+1. **Le socle, sans modèle** : les couches, le banc d'essai dans le dépôt, des noms crédibles. Règle les défauts 1, 2, 3 et 5.
+2. **De vrais joueurs** : enregistrer les gestes, régler les bots dessus, ajouter « qui était un bot ? ».
+3. **Phrases toutes prêtes et emotes**, pour tout le monde. Puis revoir l'équilibre, surtout à 7.
+4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.
+5. **Voix.**
+
+## Limites de ces mesures
+
+- Ce sont des bots contre des bots. Ils parlent et raisonnent selon les mêmes hypothèses, ce qui est favorable : avec des humains, la déduction sera moins juste.
+- Les délais, les erreurs de geste et la durée des missions du prototype sont des estimations, pas des mesures sur des humains.
+- Personne n'a encore joué contre le prototype : rien ne prouve qu'il passe pour un humain.

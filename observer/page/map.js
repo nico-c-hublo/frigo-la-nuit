@@ -3,6 +3,7 @@ import { TITLE_FONT, box, drawFloor } from '/floor.js';
 import { CHARACTERS } from '/shared/characters.js';
 import { DECOR, SPAWNS, WORLD } from '/shared/map.js';
 import { BLANK, COOLDOWN_MS, LOOK, VISION } from '/shared/rules.js';
+import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { litArea } from '/shared/vision.js';
 import { CELL } from './recording.js';
 import { planPicture, taskPicture } from './words.js';
@@ -195,8 +196,8 @@ export function createMap(canvas, stamp, onSelect) {
   }
 
   /** Darkens what this player does not see. */
-  function drawVision(player) {
-    const area = litArea(player, player.mould ? VISION.mould : VISION.healthy);
+  function drawVision(player, sabotage) {
+    const area = litArea(player, player.mould ? VISION.mould : sabotage === 'light' ? VISION.dark : VISION.healthy);
     ctx.beginPath();
     ctx.rect(WORLD.x - 5000, WORLD.y - 5000, 12000, 12000);
     area.forEach(({ x, y }, i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -312,6 +313,20 @@ export function createMap(canvas, stamp, onSelect) {
     return picture && [picture, player.plan.kind === 'hunt' ? DANGER : player.plan.kind === 'report' ? YOLK : INK];
   }
 
+  /** What is broken, and where the others have to go. */
+  function drawSabotage(kind, now) {
+    if (!SABOTAGES[kind]) return;
+    const beat = 0.5 + 0.5 * Math.sin(now / 200);
+    for (const place of SABOTAGES[kind].places) {
+      const { x, y } = PLACES[place];
+      ctx.beginPath();
+      ctx.arc(x, y, (26 + 7 * beat) / Math.min(1, camera.scale), 0, 2 * Math.PI);
+      ctx.lineWidth = 5 / camera.scale;
+      ctx.strokeStyle = DANGER;
+      ctx.stroke();
+    }
+  }
+
   /** `state` comes from Recording.stateAt(), `layers` is {bubbles, trails, paths, heat}. */
   function draw(state, recording, { selected, layers, now }) {
     if (width < 100 || height < 100) return; // the window is too small to show anything
@@ -326,6 +341,7 @@ export function createMap(canvas, stamp, onSelect) {
     if (layers.heat) drawHeat(recording.steps);
     for (const d of DECOR) stamp(ctx, `decor/${d.sprite}`, d.x, d.y, d.w, d.h);
     if (!state) return;
+    if (state.sabotage) drawSabotage(state.sabotage, now);
 
     const size = Math.max(FACE, FACE_PX / camera.scale);
     // At a meeting, ghosts are left out, except the one who has just been thrown out.
@@ -336,7 +352,7 @@ export function createMap(canvas, stamp, onSelect) {
     const byId = new Map(present.map((p) => [p.id, p]));
     const chosen = byId.get(selected);
     const playing = state.phase === 'play';
-    if (chosen && playing && !chosen.ghost) drawVision(state.players.find((p) => p.id === selected));
+    if (chosen && playing && !chosen.ghost) drawVision(state.players.find((p) => p.id === selected), state.sabotage);
 
     if (layers.trails && !voting) {
       for (const p of present) {

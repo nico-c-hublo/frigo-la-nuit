@@ -1,5 +1,5 @@
 // What the healthy have to do to bring the fridge back to 4 °C, and where.
-import { DECOR } from './map.js';
+import { baseOf } from './map.js';
 
 // `stops` are the objects to go to, in order. Most tasks have one; the ice is carried to a second.
 export const TASKS = {
@@ -21,12 +21,7 @@ export const TASKS = {
 export const ICE = 'glacons';
 
 for (const { stops } of Object.values(TASKS)) {
-  for (const stop of stops) {
-    const d = DECOR.find((item) => item.sprite === stop.at);
-    stop.x = d.x + d.w / 2; // the middle of its base, where it touches the floor
-    stop.y = d.y + d.h - (d.flat ? d.h : d.solid) / 2;
-    stop.top = d.y;
-  }
+  for (const stop of stops) Object.assign(stop, baseOf(stop.at));
 }
 
 /** Where to go now for this task. `carrying`: the ice is already in our hands. */

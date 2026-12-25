@@ -5,7 +5,7 @@ import { LOOK } from '/shared/rules.js';
 const LOBBY_FRAMES = 900; // same idea as on the server: the lobby may last for hours
 const JUMP = 60; // farther than this between two frames, someone was moved, not walking
 const SETTLE_MS = 300; // someone who has just stopped still counts as moving for a moment
-const REMARKS = new Set(['hold', 'suspect']); // what a bot notices, without changing its plan
+const REMARKS = new Set(['hold', 'suspect', 'sabotage']); // what a bot notices or does, without changing its plan
 export const CELL = 20; // of the map of footsteps
 
 export const ACTIVITY = { still: 0, walk: 1, work: 2, hunt: 3 };
@@ -35,6 +35,7 @@ export class Recording {
   tracks = new Map(); // id -> what one player did, see track()
   events = []; // the entries that did happen in the game, as opposed to intentions and logs
   phases = []; // {at, phase}, one per change
+  sabotages = []; // {at, to, kind}
   steps = new Map(); // cell -> number of frames someone alive spent moving there
 
   static from(lines) {
@@ -71,7 +72,10 @@ export class Recording {
 
   #addEntry(entry) {
     this.entries.push(entry);
-    if (entry.source === 'game') this.events.push(entry);
+    if (entry.source === 'game') {
+      this.events.push(entry);
+      this.#followSabotage(entry);
+    }
     if (entry.who === undefined) return;
     const own = this.trackOf(entry.who);
     if (entry.source === 'bot') {
@@ -79,11 +83,25 @@ export class Recording {
       if (!REMARKS.has(entry.kind)) own.plans.push(entry);
     } else if (entry.kind === 'work') own.work.push({ at: entry.at, to: Infinity, task: entry.task });
     else if (entry.kind === 'done') {
-      own.done.set(entry.task, entry.at);
+      this.#setDone(entry.who, entry.task, entry.at, true);
       this.#stopWork(own, entry.at);
-    }
-    else if (entry.kind === 'vote') own.votes.push(entry);
+    } else if (entry.kind === 'vote') own.votes.push(entry);
     else if (entry.kind === 'kill') this.trackOf(entry.target).diedAt = entry.at;
+  }
+
+  /** An open door undoes tasks: keep every change, or going back in time would lie. */
+  #setDone(id, task, at, done) {
+    const own = this.trackOf(id);
+    if (!own.done.has(task)) own.done.set(task, []);
+    own.done.get(task).push({ at, done });
+  }
+
+  #followSabotage({ kind, at, what, undone }) {
+    if (kind === 'sabotage') this.sabotages.push({ at, to: Infinity, kind: what });
+    else if (['repaired', 'shut', 'report', 'bell', 'end'].includes(kind)) {
+      const last = this.sabotages.at(-1);
+      if (last) last.to = Math.min(last.to, at);
+    } else if (kind === 'warm') for (const [id, task] of undone) this.#setDone(id, task, at, false);
   }
 
   #stopWork(own, at) {
@@ -171,7 +189,7 @@ export class Recording {
         plan: plan && plan.at >= meetingAt - 50 && !this.#isOver(plan, at) ? plan : null,
         suspect: latest(own.suspicions, at)?.target ?? null,
         vote: vote && vote.at >= votesFrom ? vote.target : null,
-        tasks: who.tasks.map((task) => ({ id: task, done: (own.done.get(task) ?? Infinity) <= at })),
+        tasks: who.tasks.map((task) => ({ id: task, done: latest(own.done.get(task) ?? [], at)?.done ?? false })),
       };
     });
     const verdict = frame.phase === 'verdict' ? this.events.findLast((e) => e.kind === 'verdict' && e.at <= at) : null;

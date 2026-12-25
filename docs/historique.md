@@ -2,6 +2,27 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : sabotages
+
+**But** : donner au moisi autre chose à faire qu'attendre de pouvoir attaquer, et une raison aux autres de se séparer ou de se retrouver.
+
+**Fait**
+
+- Le moisi peut griller l'ampoule ou ouvrir la porte, depuis la carte. Règles et mesures dans [sabotages.md](sabotages.md).
+- La Nuit noire a trouvé son usage, et la vision des sains y est réduite de moitié.
+- Deux poignées sur la carte, contre la porte, et un mini-jeu pour changer l'ampoule.
+- La réunion dit qui a réparé quoi.
+- Deux moisis à partir de 8 joueurs au lieu de 7.
+- Les bots sabotent et réparent. Le tableau de bord montre les sabotages sur la carte, dans le journal et dans la frise.
+- Sur téléphone, la carte se place sous la liste des missions au lieu de passer dessous, et les messages ne la cachent plus.
+- Huit tests de plus.
+
+**Choix**
+
+- La porte ouverte défait des missions au lieu de faire perdre la partie : on évite une défaite soudaine, et elle menace quand même.
+- Elle se referme seule au bout de 60 s, parce qu'une simulation est restée bloquée sans cela.
+- Les règles ont été simulées avant d'être codées. C'est ce qui a fait passer les délais de 20 et 30 s à 10 et 15 s.
+
 ## 25 décembre 2026 : décor des pièces
 
 **But** : les pièces étaient trop pauvres (un sol uni, une grille, un ou deux objets), le jeu devait devenir plus immersif.

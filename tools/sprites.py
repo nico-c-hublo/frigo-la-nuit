@@ -20,6 +20,7 @@ DECOR = {
     'moteur': (88, 74, '<rect x="4" y="16" width="66" height="46" rx="12" fill="#7C95A0"/><path d="M70 30 h14 v18 h-14 M18 28 v22 M32 28 v22 M46 28 v22 M14 62 v8 M60 62 v8"/>'),
     'restes': (96, 72, '<path d="M6 36 h84 c0 22 -14 32 -42 32 s-42 -10 -42 -32 z" fill="#fff"/><path d="M14 34 c4 -24 24 -10 32 -22 c10 -10 32 0 34 22 z" fill="#E98AA8"/>'),
     'bouteilles': (116, 138, '<path d="M18 4 h16 v26 c0 8 12 12 12 26 v70 a8 8 0 0 1 -8 8 h-24 a8 8 0 0 1 -8 -8 v-70 c0 -14 12 -18 12 -26 z" fill="#5BA36B"/><rect x="6" y="72" width="40" height="28" fill="#fff"/><path d="M78 26 h20 v18 l12 18 v64 a8 8 0 0 1 -8 8 h-28 a8 8 0 0 1 -8 -8 v-64 l12 -18 z" fill="#fff"/><path d="M66 86 h44"/>'),
+    'poignee': (24, 72, '<rect x="14" y="3" width="8" height="66" rx="3" fill="#DCE9EE"/><path d="M14 14 H10 Q4 14 4 21 V51 Q4 58 10 58 H14" fill="#E63B30"/>'),
     'radis': (76, 72, '<path d="M38 30 C20 26 14 14 18 4 C30 6 36 14 38 28 C40 12 48 4 60 4 C62 16 54 26 40 30 Z" fill="#7CC36A"/><path d="M38 28 C56 26 66 36 62 48 C58 60 46 62 40 70 C32 62 18 60 14 48 C10 36 20 26 38 28 Z" fill="#E8517E"/><path d="M22 42 q2 -6 8 -7" stroke="#fff"/>'),
 }
 

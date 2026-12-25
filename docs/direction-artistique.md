@@ -5,7 +5,7 @@ Choisie le 25 décembre 2026 sur des maquettes jouables : la **Veilleuse** pour 
 ![Les condiments : avant, Veilleuse, Emballages (écartée) et Nuit noire](images/pistes.png)
 
 - **Veilleuse** : chaque pièce est un petit plateau de théâtre, avec un mur de fond, un sol à elle, de la nourriture géante en guise de meubles et sa propre lumière. La nuit est un bleu qui assombrit sans effacer.
-- **Nuit noire** : les mêmes dessins presque éteints, une seule couleur de lumière par pièce, un sol mouillé qui reflète. **Rien ne la déclenche encore**, puisque les sabotages n'existent pas : ajouter `?nuit-noire` à l'adresse du jeu pour la voir.
+- **Nuit noire** : les mêmes dessins presque éteints, une seule couleur de lumière par pièce, un sol mouillé qui reflète. Le moisi la déclenche en grillant l'ampoule. Pour la voir sans sabotage, ajouter `?nuit-noire` à l'adresse du jeu : seule l'image change alors.
 
 ## Règles à garder
 
@@ -20,14 +20,14 @@ Choisie le 25 décembre 2026 sur des maquettes jouables : la **Veilleuse** pour 
 | Fichier | Rôle |
 |---|---|
 | `public/scenery/rooms.js` | Ce qu'il y a dans chaque pièce : sol, mur, nourriture, lumières, air |
-| `public/scenery/objects.js` | Les 15 objets de mission |
+| `public/scenery/objects.js` | Les objets de la carte : missions, minuteur, ampoule, poignées de la porte |
 | `public/scenery/sets.js` | Murs, couloirs, fond du frigo, et les deux ambiances (`VEILLEUSE`, `NUIT_NOIRE`) |
 | `public/scenery/brush.js` | Les outils de dessin |
 | `public/scenery.js` | Assemble le tout à chaque image, garde en mémoire ce qui ne bouge pas, dessine la nuit |
 
-## Brancher le sabotage de la lumière
+## La lumière coupée
 
-Le jeu choisit l'ambiance avec `dark`, passé à `renderer.draw` dans `public/main.js`. Il suffira de le relier à l'état envoyé par le serveur. Restent à décider : qui coupe la lumière, combien de temps, comment on la rétablit, et si la vision diminue aussi (aujourd'hui, la Nuit noire ne change que l'image).
+Le jeu choisit l'ambiance avec `dark`, passé à `renderer.draw` dans `public/main.js`, selon l'état envoyé par le serveur. Les sains voient alors à 3 cases au lieu de 6 ; le moisi voit comme avant, dans la même ambiance. Règles : [sabotages.md](sabotages.md).
 
 ## Mesures du 25 décembre 2026
 

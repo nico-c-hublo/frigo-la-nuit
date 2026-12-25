@@ -4,6 +4,13 @@ import { BLANK } from '/shared/rules.js';
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
+const names = (list) => new Intl.ListFormat('fr').format(list);
+/** « Maki a changé l’ampoule. Lait et Brie ont fermé la porte. » The mould may well be among them. */
+const tellRepairs = (repairs) =>
+  repairs
+    .map(({ kind, by }) => `${names(by)} ${by.length > 1 ? 'ont' : 'a'} ${kind === 'door' ? 'fermé la porte' : 'changé l’ampoule'}.`)
+    .join(' ');
+
 /** The voting screen. `onVote` receives the id of a player, or BLANK. */
 export function createMeeting(onVote) {
   const cards = new Map(); // id -> {button, image, name, note, votes, character}
@@ -88,7 +95,7 @@ export function createMeeting(onVote) {
     /** `now` is {meeting, ghost, mates, myId}, `roster` everyone still connected. */
     show(now, roster) {
       status = { ...now, here: new Set(roster.keys()) };
-      const { caller, body, verdict } = now.meeting;
+      const { caller, body, repairs, verdict } = now.meeting;
       if ($('meeting').hidden) {
         picked = null;
         cards.clear();
@@ -98,6 +105,7 @@ export function createMeeting(onVote) {
         $('meeting-reason').textContent = body
           ? `${caller} a trouvé ${body.name} : ${recipeOf(body.character)}.`
           : `${caller} a quelque chose à dire.`;
+        $('meeting-repairs').textContent = tellRepairs(repairs);
         $('meeting').hidden = false;
         $('meeting').scrollTop = 0;
       }

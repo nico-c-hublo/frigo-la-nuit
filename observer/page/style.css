@@ -191,6 +191,7 @@ main { display: grid; grid-template-columns: 296px minmax(0, 1fr) 372px; gap: 10
 #legend [data-mark="walk"] { height: 4px; vertical-align: 2px; background: #6f93a3; }
 #legend [data-mark="still"] { height: 1px; vertical-align: 4px; border-radius: 0; background: #6f93a3; }
 #legend [data-mark="meeting"] { background: rgb(255 183 3 / 0.22); }
+#legend [data-mark="sabotage"] { background: rgb(235 98 99 / 0.5); }
 #rounds { display: flex; gap: 5px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 #rounds button { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; font-variant-numeric: tabular-nums; }
 #rounds img { width: 21px; height: 22px; }

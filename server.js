@@ -33,6 +33,9 @@ const ACTIONS = new Map([
   ['report', (game, player, id) => game.report(player, id)],
   ['bell', (game, player) => game.ringBell(player)],
   ['vote', (game, player, id) => game.vote(player, id)],
+  ['sabotage', (game, player, id) => game.sabotage(player, id)],
+  ['fix', (game, player, id) => game.fix(player, id)],
+  ['fixed', (game, player) => game.finishFix(player)],
 ]);
 
 /**
