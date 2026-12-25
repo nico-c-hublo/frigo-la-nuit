@@ -8,7 +8,7 @@ C'est un prototype jouable. Les sabotages et les passages secrets du moisi n'exi
 
 ## Jouer
 
-Il faut Node 22.15 ou plus récent.
+Il faut Node 26 ou plus récent.
 
     npm install
     npm start
