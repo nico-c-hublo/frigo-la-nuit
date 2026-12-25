@@ -32,6 +32,7 @@ export function planText(plan, players) {
   if (plan.kind === 'wander') return `Se promène vers ${lower(roomName(plan.target))}`;
   if (plan.kind === 'hunt') return `Chasse ${name(plan.target)}`;
   if (plan.kind === 'report') return `Va signaler le corps de ${name(plan.target)}`;
+  if (plan.kind === 'bell') return 'Va convoquer une réunion';
   if (plan.kind === 'vote') return plan.target === BLANK ? 'Vote blanc' : `Vote contre ${name(plan.target)}`;
   return plan.kind;
 }
@@ -40,6 +41,7 @@ export function planText(plan, players) {
 export function planPicture(plan, players) {
   if (plan.kind === 'task') return taskPicture(plan.target);
   if (plan.kind === 'fix') return placePicture(plan.target);
+  if (plan.kind === 'bell') return 'decor/minuteur';
   if (plan.kind === 'hunt') return portrait(players.get(plan.target));
   if (plan.kind === 'report') return portrait(players.get(plan.target), 'dead');
   if (plan.kind === 'vote' && plan.target !== BLANK) return portrait(players.get(plan.target));
@@ -246,6 +248,8 @@ function describeThought(entry, { players }, who, face) {
       return { title: `${who.name} a démasqué ${name(entry.target)}`, detail, pictures: [face, portrait(players.get(entry.target), 'mould')], tone: 'good' };
     case 'report':
       return { title: `${who.name} a trouvé ${name(entry.target)}`, detail, pictures: [face, portrait(players.get(entry.target), 'dead')], tone: 'warn' };
+    case 'bell':
+      return { title: `${who.name} va convoquer une réunion`, detail, pictures: [face, 'decor/minuteur'], tone: 'warn' };
     case 'vote':
       return {
         title: `${who.name} ${lower(planText(entry, players))}`,

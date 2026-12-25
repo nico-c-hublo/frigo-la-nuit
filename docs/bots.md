@@ -1,23 +1,53 @@
 # Des bots qu'on prend pour des joueurs
 
-Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. De cette proposition, seules les phrases toutes prêtes sont dans le jeu : voir [parole.md](parole.md). Ses bots savent aussi saboter et réparer, mais ne raisonnent pas encore.
+Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs milliers de parties simulées. **Le socle est dans le jeu**, ainsi que les phrases toutes prêtes, décrites dans [parole.md](parole.md). Les bots ne raisonnent pas encore sur ce qu'ils entendent.
 
 ## En bref
 
-1. **Séparer le bot en couches** : sens, mémoire, soupçons, intentions, gestes. Aujourd'hui, une seule boucle fait tout, et les défauts connus viennent de là.
+1. **Séparer le bot en couches** : sens, mémoire, soupçons, intentions, gestes. C'est fait, sauf les soupçons. Avant, une seule boucle faisait tout, et plusieurs défauts venaient de là.
 2. **Calculer les soupçons, sans modèle d'IA.** Qui pouvait être près du corps à ce moment-là est une affaire de distances et de temps : le code y répond en 1 ms environ (médiane).
 3. **Faire parler les joueurs, bots compris, par phrases toutes prêtes avant le texte libre.** C'est ce qui change le plus le jeu, et c'est là qu'un bot se confond le mieux avec un humain.
 4. **Garder Jev pour comprendre et doser la conversation**, quand le chat écrit arrivera. Pas pour se déplacer, ni pour déduire.
 5. **Enregistrer de vrais joueurs.** Sans eux, « naturel » reste une opinion.
 
-## Ce que les mesures montrent
+## Le socle, dans le jeu
 
-Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée. Part des parties gagnées par les moisis :
+| Fichier de `bots/` | Couche |
+|---|---|
+| `bot.js` | Assemble les autres et tient à jour ce que le bot sait. On lui donne l'heure, le hasard et une fonction `send`, comme à `game.js`. |
+| `temper.js` | Le caractère : au pouce ou au clavier, vif ou lent, audacieux ou non, ses missions préférées |
+| `senses.js` | Remarquer prend un moment, plus long pendant une mission |
+| `plans.js` | Les intentions. Un seul projet à la fois ; l'abandonner n'en laisse rien, délais compris |
+| `hands.js`, `paths.js` | Les gestes, et les trajets autour des murs et des objets |
+| `meeting.js` | Ce qu'il dit en réunion, et son vote |
+
+La mémoire est celle de l'aide-mémoire des joueurs, `shared/memory.js`.
+
+    npm run bench -- 5,7,8,10 --rounds=200
+
+Le banc d'essai fait jouer ces mêmes bots avec le vrai `game.js` et une horloge accélérée, puis affiche qui gagne et les manies qu'un joueur remarquerait. Une même graine redonne exactement les mêmes parties. Anciens bots, puis nouveaux, sur 300 et 600 parties par case :
+
+| | 5 joueurs | 7 joueurs | 8 joueurs | 10 joueurs |
+|---|---|---|---|---|
+| Moisis gagnants | 87 → 82 % | 77 → 50 % | 100 → 97 % | 98 → 92 % |
+| Victoires par missions | 0 → 5 % | 4 → 29 % | 0 → 2 % | 0 → 5 % |
+| Moisi figé après une attaque, pour 100 parties | 56 → 0 | 113 → 1 | 104 → 1 | 188 → 1 |
+| Fausse fin de mission, pour 100 parties | 56 → 0 | 108 → 2 | 93 → 2 | 171 → 3 |
+| Missions faites à deux en même temps | 16 → 22 % | 21 → 29 % | 27 → 33 % | 31 → 36 % |
+
+- La marge est de 1 à 5 points sur les victoires.
+- **À 7 joueurs, le jeu devient équilibré**, presque uniquement grâce aux victoires par missions. Quand les bots écouteront, les sains pourraient y prendre l'avantage.
+- **Les fausses fins de mission qui restent sont normales** : dans les sept cas regardés, le bot dit avoir fini à l'instant où une réunion ou la fin de partie commence.
+- **Les missions en double augmentent**, parce que les bots tiennent maintenant compte du trajet : voir [ameliorations.md](ameliorations.md).
+
+## Ce que montrait le prototype
+
+Avant le socle et avant les sabotages, avec une horloge accélérée. « Bots actuels » désigne donc ici les anciens bots. Part des parties gagnées par les moisis :
 
 | | 5 joueurs | 7 joueurs | 10 joueurs |
 |---|---|---|---|
 | Bots actuels | 84 % | 99 % | 97 % |
-| Bots actuels, défauts 1 et 2 corrigés | 79 % | 99 % | 96 % |
+| Bots actuels, sans moisi figé ni fantôme obstiné | 79 % | 99 % | 96 % |
 | Prototype, vote au hasard comme aujourd'hui | 67 % | 97 % | 90 % |
 | Prototype avec déduction | 61 % | 88 % | 79 % |
 | Avec déduction et quelques mots en réunion | 52 % | 76 % | 23 % |
@@ -30,36 +60,38 @@ Le vrai `game.js` et le vrai `tools/bots.js`, avec une horloge accélérée. Par
 - **Les soupçons calculés sont honnêtes.** À 10 joueurs, sans parole, ceux annoncés à 40 % visent un vrai moisi 40 % du temps ; à 57 %, 56 % du temps.
 - **À 7 joueurs, le déséquilibre vient de la règle.** Avec quelques mots, les moisis gagnent 75 % des parties à deux et 15 % s'il n'y en a qu'un. À 8 joueurs et deux moisis : 53 %. Depuis, le jeu n'a deux moisis qu'à partir de 8 joueurs.
 
-### Ce qui trahit un bot aujourd'hui
+### Ce qui trahissait un bot
 
 ![Trajets de six parties à sept : à gauche les bots actuels, à droite le prototype](images/trajets-bots.png)
 
-| | Bots actuels | Prototype |
+| | Anciens bots | Bots du jeu |
 |---|---|---|
-| Marche au centre exact des couloirs | 92 % du temps | environ 20 % |
-| Se tourne vers un corps après l'avoir vu | moins de 50 ms | environ 460 ms |
+| Marche au centre exact des couloirs | 92 % du temps | 14 % |
+| Remarque un corps en vue | aussitôt | en 0,3 à 0,6 s, le plus souvent |
 | S'arrête devant une mission | toujours à la même distance | distance variable |
 | Moisi devant un corps | ne le signale jamais | le signale parfois |
 | Réunion au minuteur | jamais | s'il a vu une attaque |
 | Fantôme | suit les couloirs | traverse les murs |
-| Nom | « Bot 3 » | à faire |
+| Nom | « Bot 3 » | « Bot 3 », à faire |
 
-## L'architecture proposée
+L'image vient du prototype, dont les gestes ont été repris.
+
+## L'architecture
 
 Un bot reste un joueur connecté comme les autres, qui ne sait que ce que son personnage voit.
 
 | Couche | Rôle | Ce qu'elle corrige |
 |---|---|---|
 | Sens | Voir n'est pas remarquer : délai variable, plus long pendant une mission | Réactions instantanées |
-| Mémoire | Qui, où, quand, avec qui ; ce que chacun a dit et voté | Votes au hasard (défaut 3) |
+| Mémoire | Qui, où, quand, avec qui ; ce que chacun a dit et voté | Votes au hasard, quand les bots écouteront |
 | Soupçons | Toutes les équipes de moisis possibles (36 au plus), chacune notée selon ce qu'elle explique | Votes au hasard |
-| Intentions | Un seul projet à la fois, abandonné proprement s'il arrive autre chose | Moisi figé, fantôme obstiné (défauts 1 et 2) |
-| Gestes | Un vrai trajet, suivi au clavier (8 directions) ou au doigt, avec de petites erreurs | Lignes droites, bots coincés (défaut 5) |
+| Intentions | Un seul projet à la fois, abandonné proprement s'il arrive autre chose | Moisi figé, fantôme obstiné |
+| Gestes | Un vrai trajet, suivi au clavier (8 directions) ou au doigt, avec de petites erreurs | Lignes droites, bots coincés |
 | Parole | Ce que le bot veut dire, avant de choisir les mots | Prépare le chat |
 
 Un **caractère** traverse ces couches et dure toute la session : prudent ou audacieux, vif ou lent, bavard ou discret, sûr de lui ou non. Il doit aussi limiter le bot : un bot qui déduit trop bien passe pour un tricheur.
 
-L'horloge, le hasard et la connexion sont donnés au bot, comme `game.js` le fait déjà. Le même code joue alors en vrai et dans le banc d'essai : 1 800 parties des bots actuels en 10 secondes.
+L'horloge, le hasard et la connexion sont donnés au bot, comme pour `game.js`. Le même code joue donc en vrai et dans le banc d'essai.
 
 ## La parole : une seule idée pour les emotes, l'écrit et la voix
 
@@ -101,7 +133,7 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 
 ## Étapes proposées
 
-1. **Le socle, sans modèle** : les couches, le banc d'essai dans le dépôt, des noms crédibles. Règle les défauts 1, 2, 3 et 5.
+1. **Le socle, sans modèle** : les couches et le banc d'essai sont faits. Restent les soupçons, pour que les bots écoutent et votent en conséquence, et des noms crédibles.
 2. **De vrais joueurs** : enregistrer les gestes, régler les bots dessus, ajouter « qui était un bot ? ».
 3. **Phrases toutes prêtes et emotes**, pour tout le monde. Les phrases sont faites, avant les étapes 1 et 2. Restent les emotes, puis revoir l'équilibre.
 4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.
@@ -110,5 +142,5 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 ## Limites de ces mesures
 
 - Ce sont des bots contre des bots. Ils parlent et raisonnent selon les mêmes hypothèses, ce qui est favorable : avec des humains, la déduction sera moins juste.
-- Les délais, les erreurs de geste et la durée des missions du prototype sont des estimations, pas des mesures sur des humains.
-- Personne n'a encore joué contre le prototype : rien ne prouve qu'il passe pour un humain.
+- Les délais, les erreurs de geste et la durée des missions, repris du prototype, sont des estimations, pas des mesures sur des humains.
+- Personne n'a encore joué contre ces bots : rien ne prouve qu'ils passent pour des humains.

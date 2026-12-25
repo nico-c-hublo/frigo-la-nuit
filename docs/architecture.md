@@ -9,7 +9,9 @@
 | `shared/` | Ce que le serveur et le navigateur calculent de la même façon : carte, déplacements, vision, missions, sabotages, phrases des réunions, aide-mémoire, valeurs des règles. |
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
-| `tools/bots.js` | Les bots. Ils se connectent comme des joueurs et ne savent que ce que leur personnage voit. |
+| `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
+| `tools/bots.js` | Connecte les bots au serveur, comme des joueurs. |
+| `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
 | `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. |
 
 ## Principes à garder
@@ -30,6 +32,7 @@
 | Nombre de missions, température en direct ou non | `TASKS_EACH` et `LIVE_TEMPERATURE` dans `shared/rules.js` |
 | Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
 | Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
+| Réactions, portées et durées des bots | en tête des fichiers de `bots/` |
 | Mémoire gardée pour le décor | `MAX_PIXELS` dans `public/scenery.js` |
 
 ## Ajouter ou changer
@@ -43,7 +46,7 @@
 - **Un personnage** : `tools/characters.py`, puis `npm run sprites` (Python 3).
 - **Le style du décor** : les règles à garder sont dans [direction-artistique.md](direction-artistique.md).
 - **Un événement de jeu** : l'annoncer avec `this.onEvent(nom, détails)` dans `game.js`, puis le mettre en mots dans `observer/page/words.js`. Sans mots, il s'affiche sous son nom brut.
-- **Une décision de bot** : l'annoncer avec `think()` dans `tools/bots.js`, toujours avec sa raison (`why`), puis la mettre en mots au même endroit.
+- **Une décision de bot** : l'annoncer avec `think()` dans `bots/`, toujours avec sa raison (`why`), puis la mettre en mots au même endroit.
 
 ## Messages
 
@@ -69,4 +72,4 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 
 ## Tests
 
-`npm test` couvre la carte, les murs, la vision, les règles, les phrases, le serveur et les enregistrements, et joue 40 parties entières à pied avec une horloge accélérée. La page du jeu et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.
+`npm test` couvre la carte, les murs, la vision, les règles, les phrases, les bots, le serveur et les enregistrements, et joue des parties entières avec une horloge accélérée. La page du jeu et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.

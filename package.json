@@ -11,6 +11,7 @@
     "start": "node server.js",
     "dashboard": "node server.js --dashboard",
     "bots": "node tools/bots.js",
+    "bench": "node tools/bench.js",
     "sprites": "python3 tools/sprites.py",
     "test": "node --test"
   },

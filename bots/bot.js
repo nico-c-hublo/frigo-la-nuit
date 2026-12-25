@@ -1,0 +1,166 @@
+// A bot is a player like any other: it is told what its character sees, and answers with the same
+// messages as a browser. It knows nothing of the network: time, chance and `send` are given to it.
+//   temper.js   who it is             senses.js   what it notices
+//   plans.js    what it is up to      hands.js    how it walks, along the ways of paths.js
+//   meeting.js  what it says, and its vote
+// It says what it decides and why: the dashboard shows it, the game ignores it.
+import { CHARACTERS } from '../shared/characters.js';
+import { nearestRoom } from '../shared/map.js';
+import { createMemory } from '../shared/memory.js';
+import { MIN_PLAYERS } from '../shared/rules.js';
+import { createHands } from './hands.js';
+import { createMeeting } from './meeting.js';
+import { createPlans } from './plans.js';
+import { createSenses } from './senses.js';
+import { createDice, createTemper } from './temper.js';
+
+const AUTO_START_MS = 3000;
+const RETRY_MS = 500; // when the character has just been taken, or a round is under way
+
+/**
+ * `receive` is to be given each message, `tick` called TICK_RATE times per second. With `auto`, the
+ * first bot starts a round as soon as `count` players are in the lobby. `leave`: there is no room left.
+ */
+export function createBot({ number, count = 1, auto = false, now, random, send, leave = () => {} }) {
+  const dice = createDice(random);
+  const temper = createTemper(dice);
+  const memory = createMemory();
+  /** All this player knows. The other files read it; only this one writes it, but for `prey`. */
+  const self = {
+    id: null,
+    me: null, // where we are; null until we are told
+    status: {}, // the last one received
+    everyone: [], // ids
+    dead: new Set(), // those we know of
+    around: [], // the players we are aware of
+    bodies: [],
+    lastSeen: new Map(), // id -> {x, y, at}, since the last meeting
+    memory,
+    prey: null, // id of the last player attacked
+    struck: null, // a mould's last attack, until the next meeting is over: {at, x, y, victim, room, before: the rooms it had been in}
+    readyAt: 0,
+    sabotageAt: 0,
+    bellAt: 0,
+    /** Someone alive that we saw attacking. */
+    culprit: () => memory.attackers.findLast((id) => !self.dead.has(id)),
+  };
+
+  let sequence = 0;
+  let thought = '';
+  let taken = new Set();
+  let joinAt = null; // null until the first list of players
+  let startAt = Infinity;
+
+  /**
+   * `kind` is task, wander, hunt, fix, report, bell or vote for what the bot is now up to; hold, suspect,
+   * sabotage and lie are remarks made along the way. Remarks are not repeated.
+   */
+  function think(kind, { target, why, options, way = [] }) {
+    const key = `${kind} ${target}`;
+    if (key === thought && !way.length) return;
+    thought = key;
+    send({ t: 'think', kind, target, why, options, path: way.map(({ x, y }) => [Math.round(x), Math.round(y)]) });
+  }
+
+  const senses = createSenses({ now, dice, temper });
+  const hands = createHands({ self, now, dice, temper, push: (x, y) => send({ t: 'input', s: ++sequence, x, y }) });
+  const plans = createPlans({ self, now, dice, temper, hands, send, think });
+  const meeting = createMeeting({ self, now, dice, send, think });
+
+  // --- Coming in
+
+  function join() {
+    joinAt = Infinity;
+    const free = CHARACTERS.filter((c) => !taken.has(c.id));
+    if (free.length) send({ t: 'join', name: `Bot ${number}`, character: dice.pick(free).id });
+    else leave();
+  }
+
+  function start() {
+    startAt = now() + AUTO_START_MS;
+    if (self.everyone.length >= Math.max(count, MIN_PLAYERS)) send({ t: 'start' });
+  }
+
+  // --- What we are told
+
+  function look(message) {
+    const { status } = self;
+    const { me, around, bodies } = senses.look(message, { id: self.id, busy: plans.busy });
+    self.me = me ?? self.me;
+    if (status.phase !== 'play' || status.ghost) return;
+    Object.assign(self, { around, bodies });
+    for (const { id, x, y } of around) self.lastSeen.set(id, { x, y, at: now() });
+    for (const { id } of bodies) self.lastSeen.delete(id);
+    const known = memory.attackers.length;
+    memory.look({ me: self.me, others: around, lying: bodies });
+    if (memory.attackers.length === known || status.mould) return;
+    think('suspect', { target: memory.attackers.at(-1), why: 'l’a vu attaquer, de ses yeux' });
+  }
+
+  function update(status) {
+    const t = now();
+    const before = self.status;
+    const wait = Math.max(0, self.readyAt - t);
+    self.status = status;
+    if (status.phase !== before.phase) changePhase(before.phase);
+    else if (status.phase === 'play') {
+      if (status.mould && status.cooldown > wait + 1000) strike(); // the attack went through
+      if (status.ghost && !before.ghost) {
+        Object.assign(self, { around: [], bodies: [] });
+        plans.drop(dice.about(1800, 0.4));
+      }
+      if (status.sabotage && !before.sabotage) plans.alert();
+    }
+    self.readyAt = t + (status.cooldown ?? 0);
+    self.sabotageAt = t + (status.sabotageWait ?? 0);
+    self.bellAt = t + (status.bell?.wait ?? 0);
+  }
+
+  function strike() {
+    self.struck = { at: now(), x: self.me.x, y: self.me.y, victim: self.prey, room: nearestRoom(self.me), before: memory.rooms };
+    self.lastSeen.delete(self.prey);
+  }
+
+  function changePhase(before) {
+    const { phase, meeting: debate } = self.status;
+    Object.assign(self, { me: null, around: [], bodies: [] }); // everyone is sent back to the centre
+    senses.forget();
+    plans.drop();
+    thought = '';
+    if (phase === 'lobby') {
+      self.dead.clear();
+      if (auto && number === 1) startAt = now() + AUTO_START_MS;
+    } else if (phase === 'play') {
+      memory.forget({ everything: before === 'lobby' });
+      self.struck = null;
+      self.lastSeen.clear();
+      plans.drop(dice.about(before === 'lobby' ? 1700 : 650, 0.4));
+    } else if (phase === 'meeting') {
+      for (const id of debate.dead) self.dead.add(id);
+      meeting.open();
+    } else if (phase === 'verdict' && debate.verdict.ejected !== null) self.dead.add(debate.verdict.ejected);
+  }
+
+  return {
+    receive(message) {
+      if (message.t === 'roster') {
+        self.everyone = message.players.map((p) => p.id);
+        taken = new Set(message.players.map((p) => p.character));
+        joinAt ??= now();
+      } else if (message.t === 'refused') joinAt = now() + RETRY_MS;
+      else if (message.t === 'welcome') self.id = message.id;
+      else if (message.t === 'state') look(message);
+      else if (message.t === 'status') update(message);
+    },
+    tick() {
+      const { phase } = self.status;
+      if (self.id === null) {
+        if (joinAt !== null && now() >= joinAt) join();
+        return;
+      }
+      if (phase === 'lobby' && now() >= startAt) start();
+      if (phase === 'meeting') meeting.tick();
+      else if (self.me && phase !== 'verdict') plans.tick();
+    },
+  };
+}
