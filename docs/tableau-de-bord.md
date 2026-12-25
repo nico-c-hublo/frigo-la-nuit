@@ -29,6 +29,25 @@ Quand plusieurs personnages sont exactement au même endroit, la carte les dessi
 | Cliquer sur une partie passée | La rejoue |
 | Passages | Montre où l'on marche le plus : utile pour revoir la carte |
 
+## Faire le bilan
+
+    npm run stats
+
+Lit toutes les parties de `logs/` et affiche trois tableaux :
+
+1. **Les parties**, par nombre de joueurs, avec les mêmes lignes que `npm run bench`.
+2. **Les habitudes**, humains et bots côte à côte : le temps pour signaler un corps ou réparer, les phrases, le moment du vote, qui dit la vérité.
+3. **La durée des missions**, à côté du réglage des bots.
+
+| Option | Effet |
+|---|---|
+| `npm run stats -- 2026-12-25` | Seulement les parties dont le nom commence ainsi |
+| `npm run stats -- --all` | Compte aussi les parties entre bots, laissées de côté sinon |
+
+- Sous 30 parties, il donne « 3 sur 5 » et non un pourcentage : c'est une tendance, pas un résultat.
+- « Dit où il est vraiment » compare « J'étais… » à la pièce où le joueur se trouvait quand la réunion a commencé. Un humain peut se tromper de bonne foi, ou parler d'un peu avant.
+- « Voir un corps » veut dire que le corps est entré dans son champ de vision. Personne ne sait s'il l'a remarqué.
+
 ## Les fichiers de `logs/`
 
 Chaque partie est écrite au fur et à mesure dans `logs/<date>_<heure>.jsonl`, une ligne JSON par information. Ce dossier n'est pas dans git et peut être effacé sans risque.

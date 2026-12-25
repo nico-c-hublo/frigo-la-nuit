@@ -20,10 +20,10 @@ export function seeded(seed) {
 }
 
 /**
- * `onEvent(kind, data)` hears what the game announces, `onAttempt(player, action, id, heeded)` what each
- * bot asks for, and `onTick()` comes after each tick of the game.
+ * `onEvent(kind, data)` hears what the game announces, `onIgnored(player, action, id)` what a bot asks for
+ * in vain, `onThought(player, message)` what it says of itself, and `onTick()` comes after each tick of the game.
  */
-export function createWorld({ count, seed, onEvent = () => {}, onAttempt = () => {}, onTick = () => {} }) {
+export function createWorld({ count, seed, onEvent = () => {}, onIgnored = () => {}, onThought = () => {}, onTick = () => {} }) {
   const random = seeded(seed);
   let steps = 0;
   let events = 0;
@@ -46,10 +46,11 @@ export function createWorld({ count, seed, onEvent = () => {}, onAttempt = () =>
     if (message.t === 'join') seat.player ??= game.join(message, seat.post);
     else if (!seat.player) return;
     else if (message.t === 'input') game.input(seat.player, message);
+    else if (message.t === 'think') onThought(seat.player, message);
     else if (ACTIONS.has(message.t)) {
       const before = events;
       ACTIONS.get(message.t)(game, seat.player, message.id);
-      onAttempt(seat.player, message.t, message.id, events !== before);
+      if (events === before) onIgnored(seat.player, message.t, message.id);
     }
   }
 

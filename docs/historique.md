@@ -2,6 +2,22 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : le bilan des parties, et des noms pour les bots
+
+**But** : tout ce qu'on sait vient de parties entre bots. Il fallait pouvoir tirer des chiffres de la première partie entre humains, et ne plus reconnaître les bots à leur nom.
+
+**Fait**
+
+- `npm run stats` lit les parties enregistrées : qui gagne, comment jouent les humains à côté des bots, et la durée des missions. Mode d'emploi dans [tableau-de-bord.md](tableau-de-bord.md).
+- Le bilan et le banc d'essai comptent avec le même code, `tools/measure/`. Un test vérifie qu'une même partie donne les mêmes chiffres des deux côtés.
+- Les bots prennent un nom qu'un joueur aurait pu taper, et que personne n'a déjà. Le tableau de bord dit toujours qui est humain.
+- Trois tests de plus.
+
+**Choix**
+
+- Les parties entre bots sont laissées de côté par défaut, pour ne pas noyer celles des humains.
+- Aucun nom de bot ne rappelle un personnage : on parle déjà du lait et de la tomate.
+
 ## 25 décembre 2026 : un moisi plus malin
 
 **But** : depuis que les bots écoutent, le moisi se trahissait trop facilement, et les sains gagnaient 83 % des parties à 7 joueurs et 71 % à 10.

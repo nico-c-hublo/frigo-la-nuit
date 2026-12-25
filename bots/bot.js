@@ -11,6 +11,7 @@ import { MIN_PLAYERS } from '../shared/rules.js';
 import { createDoubts } from './doubts.js';
 import { createHands } from './hands.js';
 import { createMeeting } from './meeting.js';
+import { freeNames } from './names.js';
 import { createPlans } from './plans.js';
 import { createSenses } from './senses.js';
 import { createDice, createTemper } from './temper.js';
@@ -33,6 +34,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     status: {}, // the last one received
     everyone: [], // ids
     faces: new Map(), // character -> id
+    names: [], // everyone's
     dead: new Set(), // those we were told of
     fallen: new Set(), // those we saw lying, since the last meeting
     around: [], // the players we are aware of
@@ -75,7 +77,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   function join() {
     joinAt = Infinity;
     const free = CHARACTERS.filter((c) => !self.faces.has(c.id));
-    if (free.length) send({ t: 'join', name: `Bot ${number}`, character: dice.pick(free).id });
+    if (free.length) send({ t: 'join', name: dice.pick(freeNames(self.names)), character: dice.pick(free).id });
     else leave();
   }
 
@@ -160,6 +162,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       if (message.t === 'roster') {
         self.everyone = message.players.map((p) => p.id);
         self.faces = new Map(message.players.map((p) => [p.character, p.id]));
+        self.names = message.players.map((p) => p.name);
         joinAt ??= now();
       } else if (message.t === 'refused') joinAt = now() + RETRY_MS;
       else if (message.t === 'welcome') self.id = message.id;
