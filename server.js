@@ -57,6 +57,7 @@ export async function loadFiles(root = HERE, folders = GAME_FOLDERS) {
   const hash = createHash('sha256');
   for (const [url, { body }] of files) hash.update(url).update(body);
   files.set('/', files.get('/index.html'));
+  files.set('/qr', files.get('/invite.html')); // short enough to be typed
   return { files, version: hash.digest('hex').slice(0, 12) };
 }
 
@@ -76,9 +77,15 @@ function serveFrom(files) {
   };
 }
 
-const lanUrls = (port) =>
-  Object.values(networkInterfaces())
-    .flat()
+// Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not
+// left out: a Mac that shares its connection talks to phones through a bridge.
+const VIRTUAL = /^(bridge|br-|docker|veth|virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
+
+/** Where the others can find us, the most likely address first. */
+export const lanUrls = (port, networks = networkInterfaces()) =>
+  Object.entries(networks)
+    .sort(([a], [b]) => VIRTUAL.test(a) - VIRTUAL.test(b))
+    .flatMap(([, addresses]) => addresses)
     .filter((i) => i.family === 'IPv4' && !i.internal)
     .map((i) => `http://${i.address}:${port}`);
 
@@ -202,6 +209,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { port } = await startServer({ port: wanted, recorder });
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
+    console.log(`  QR code à scanner  : http://localhost:${port}/qr`);
     if (watched) {
       const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });
       console.log(`  Tableau de bord    : http://localhost:${dashboard.port} (sur cet ordinateur seulement)`);

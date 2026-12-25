@@ -2,6 +2,20 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : un QR code pour rejoindre la partie
+
+**But** : sur téléphone, il fallait recopier une adresse à la main, et l'ordinateur en annonçait parfois deux.
+
+**Fait**
+
+- La page `/qr` montre un QR code, l'adresse, et qui est déjà au salon. La page d'entrée y mène, et le serveur l'affiche au démarrage.
+- L'adresse du vrai réseau passe avant celles des machines virtuelles et des VPN. Un bouton essaie les autres.
+- Trois tests de plus, dont un qui fige un QR code relu par macOS.
+
+**Choix**
+
+- Le QR code est calculé par le projet, sans dépendance ni service extérieur : une seule taille suffit pour une adresse locale.
+
 ## 25 décembre 2026 : le bilan des parties, et des noms pour les bots
 
 **But** : tout ce qu'on sait vient de parties entre bots. Il fallait pouvoir tirer des chiffres de la première partie entre humains, et ne plus reconnaître les bots à leur nom.
