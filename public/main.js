@@ -237,7 +237,8 @@ const send = connect({
     if (version !== current) return location.reload(); // the server was updated: so must the page
     $('lost').hidden = true;
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-    $('share').textContent = local && urls.length ? `Sur téléphone, même Wi-Fi : ${urls.join(' ou ')}` : '';
+    $('share').hidden = !local || !urls.length;
+    $('address').textContent = urls[0] ?? '';
     if (wanted) send({ t: 'join', ...wanted });
   },
   roster({ phase, players }) {

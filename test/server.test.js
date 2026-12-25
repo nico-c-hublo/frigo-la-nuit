@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
-import { loadFiles, startServer } from '../server.js';
+import { lanUrls, loadFiles, startServer } from '../server.js';
 import { SPEED } from '../shared/movement.js';
 
 let game;
@@ -110,6 +110,7 @@ test('seuls les fichiers du jeu sont servis', async () => {
   const refused = ['/../package.json', '/..%2fserver.js', '/shared/../server.js', '/server.js', '/%00', '/%', '/shared/', '/x.json', '/__proto__'];
   for (const bad of refused) assert.equal((await get(bad)).status, 404, bad);
   assert.match((await get('/')).body, /Frigo la nuit/);
+  assert.match((await get('/qr')).body, /Rejoins le frigo/);
   for (const good of ['/main.js?x=1', '/shared/map.js', '/sprites/decor/minuteur.svg']) {
     assert.equal((await get(good)).status, 200, good);
   }
@@ -129,6 +130,13 @@ test('le serveur garde les fichiers de son démarrage, et sa version change avec
   } finally {
     await rm(root, { recursive: true });
   }
+});
+
+test('l’adresse à donner aux autres est d’abord celle du vrai réseau', () => {
+  const at = (address, more) => [{ family: 'IPv6', address: 'fe80::1', internal: false }, { family: 'IPv4', address, internal: false, ...more }];
+  const networks = { lo0: at('127.0.0.1', { internal: true }), bridge100: at('192.168.139.3'), utun4: at('10.8.0.2'), en0: at('192.168.1.20') };
+  assert.deepEqual(lanUrls(3000, networks), ['http://192.168.1.20:3000', 'http://192.168.139.3:3000', 'http://10.8.0.2:3000']);
+  assert.deepEqual(lanUrls(3000, { lo0: networks.lo0 }), []);
 });
 
 test('un port déjà pris donne une erreur claire au lieu d’un plantage', async () => {
