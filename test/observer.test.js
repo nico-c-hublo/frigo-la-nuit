@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import { registerHooks } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import WebSocket from 'ws';
+import { Game } from '../game.js';
+import { Recorder, cleanThought } from '../observer/recorder.js';
+import { startDashboard } from '../observer/server.js';
+import { summarize } from '../observer/summary.js';
+import { startServer } from '../server.js';
+import { CHARACTERS } from '../shared/characters.js';
+import { roomCentre } from '../shared/map.js';
+import { FIRST_COOLDOWN_MS, MIN_WORK_MS, RESULT_MS } from '../shared/rules.js';
+import { stopOf } from '../shared/tasks.js';
+
+// The page asks for /shared/…, as served to the browser.
+registerHooks({
+  resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`..${name}`, import.meta.url).href : name, context),
+});
+const { Recording } = await import('../observer/page/recording.js');
+const { describe } = await import('../observer/page/words.js');
+
+/** A round of five under observation, with a clock we move by hand. */
+function setup(folder = null) {
+  const clock = { time: 1000 };
+  const now = () => clock.time;
+  const recorder = new Recorder({ folder, now });
+  const lines = [];
+  recorder.onLine = (line) => lines.push(line);
+  const game = new Game({ now, onEvent: (kind, data) => recorder.event(kind, data) });
+  recorder.watch(game);
+  const players = CHARACTERS.slice(0, 5).map(({ id }) => game.join({ name: id, character: id }, () => {}));
+  game.start();
+  const [mould] = players.filter((p) => p.mould);
+  const healthy = players.filter((p) => !p.mould);
+  for (const p of players) p.position = { ...roomCentre('bouteilles') };
+  return {
+    recorder,
+    game,
+    lines,
+    mould,
+    healthy,
+    wait(ms) {
+      for (const end = clock.time + ms; clock.time < end; ) {
+        clock.time += 50;
+        game.tick();
+        recorder.frame();
+      }
+    },
+    /** The mould attacks, alone with its prey unless there is a witness. */
+    attack(prey, ...witnesses) {
+      [mould, prey, ...witnesses].forEach((p, i) => (p.position = { x: 640 + 20 * i, y: 640 }));
+      game.kill(mould, prey.id);
+    },
+  };
+}
+
+test('une partie relue raconte ce qui s’est passé, moment par moment', () => {
+  const s = setup();
+  s.wait(FIRST_COOLDOWN_MS);
+  const [prey, witness] = s.healthy;
+  s.recorder.think(s.mould, { kind: 'hunt', target: prey.id, why: 'seul en vue' });
+  s.wait(500);
+  s.attack(prey, witness);
+  s.wait(500);
+
+  const recording = Recording.from(s.recorder.history());
+  assert.equal(recording.kind, 'round');
+  const kill = recording.entries.find((e) => e.kind === 'kill');
+  assert.deepEqual([kill.who, kill.target, kill.witnesses], [s.mould.id, prey.id, [witness.id]]);
+
+  const before = recording.stateAt(kill.at - 200);
+  const after = recording.stateAt(kill.at + 200);
+  const [hunterBefore, hunterAfter] = [before, after].map((state) => state.players.find((p) => p.id === s.mould.id));
+  assert.deepEqual([before.healthy, before.moulds, before.bodies.length], [4, 1, 0]);
+  assert.deepEqual([after.healthy, after.moulds, after.bodies.length], [3, 1, 1]);
+  assert.equal(hunterBefore.plan.kind, 'hunt');
+  assert.equal(hunterAfter.plan, null, 'la chasse s’arrête avec la proie');
+  assert.ok(hunterBefore.mould && hunterBefore.bot);
+  for (const entry of recording.entries) assert.ok(describe(entry, recording).title, entry.kind);
+});
+
+test('une mission abandonnée ou finie n’est plus en cours', () => {
+  const s = setup();
+  const [worker] = s.healthy;
+  const [task, other] = [...worker.tasks.keys()].filter((id) => id !== 'glacons');
+  const stateOf = () => {
+    const recording = Recording.from(s.recorder.history());
+    return recording.stateAt(recording.end).players.find((p) => p.id === worker.id);
+  };
+  worker.ghost = true; // works through walls: no need to walk there
+  const begin = (id) => {
+    const { x, y } = stopOf(id, false);
+    worker.position = { x, y };
+    s.game.work(worker, id);
+  };
+  begin(task);
+  s.wait(MIN_WORK_MS);
+  assert.equal(stateOf().work, task);
+  s.game.finish(worker, task);
+  s.wait(200);
+  assert.equal(stateOf().work, null);
+  assert.ok(stateOf().tasks.find((t) => t.id === task).done);
+
+  begin(other);
+  s.wait(1000);
+  assert.equal(stateOf().work, other);
+  for (let i = 1; i <= 5; i++) {
+    s.game.input(worker, { s: i, x: 100, y: 0 });
+    s.wait(100);
+  }
+  assert.equal(stateOf().work, null, 'partir, c’est abandonner');
+});
+
+test('une demande que les règles refusent est signalée, une seule fois', () => {
+  const s = setup();
+  const [prey] = s.healthy;
+  const ignored = () => s.lines.map((l) => JSON.parse(l)).filter((l) => l.kind === 'ignored');
+  const ask = () => s.recorder.attempt(s.mould, 'kill', prey.id, () => s.game.kill(s.mould, prey.id));
+  for (let i = 0; i < 10; i++) ask();
+  assert.equal(ignored().length, 1);
+  assert.equal(ignored()[0].cooldown, FIRST_COOLDOWN_MS);
+  s.wait(FIRST_COOLDOWN_MS);
+  ask();
+  assert.equal(ignored().length, 1, 'l’attaque a réussi');
+  assert.ok(prey.ghost);
+});
+
+test('ce que dit un bot est nettoyé avant d’être gardé', () => {
+  assert.equal(cleanThought({}), null);
+  assert.equal(cleanThought({ kind: { a: 1 } }), null);
+  const thought = cleanThought({ kind: 'task', target: {}, why: 'x'.repeat(999), options: [1, null, 'joint', {}], path: [[1.4, 2.6], ['a', 1], 3, [1, 2, 3]] });
+  assert.deepEqual(thought, { kind: 'task', why: 'x'.repeat(160), options: [1, 'joint'], path: [[1, 3]] });
+});
+
+test('chaque partie est gardée sur le disque et retrouvée au démarrage suivant', async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'frigo-logs-'));
+  try {
+    const s = setup(folder);
+    await s.recorder.open();
+    s.wait(FIRST_COOLDOWN_MS);
+    s.attack(s.healthy[0]);
+    s.recorder.think(s.healthy[1], { kind: 'report', target: s.healthy[0].id }); // meant to, never did
+    for (const player of s.healthy.slice(1)) s.game.disconnect(player, false); // the mould wins
+    s.wait(RESULT_MS + 100);
+    assert.equal(s.game.phase, 'lobby');
+    const [round] = s.recorder.rounds;
+    assert.deepEqual([round.winner, round.kills, round.meetings, round.players], ['mould', 1, 0, 5]);
+
+    const [name] = await readdir(folder);
+    while (!(await readFile(path.join(folder, name), 'utf8')).includes('"kind":"lobby"')) await new Promise((r) => setTimeout(r, 10));
+    await writeFile(path.join(folder, 'coupee.jsonl'), '{"t":"begin","id":"coupee","kind":"round","started":1}\n{"t":"fra');
+    const later = new Recorder({ folder });
+    await later.open();
+    assert.deepEqual(later.rounds.map((r) => [r.id, r.winner]), [[round.id, 'mould'], ['coupee', null]]);
+    assert.deepEqual(summarize(await later.read(round.id)), round);
+    for (const bad of ['../package', 'inconnue', '']) assert.equal(await later.read(bad), null);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test('le salon ne garde que ses dernières minutes', () => {
+  const recorder = new Recorder({ now: () => 0 });
+  recorder.watch(new Game());
+  for (let i = 0; i < 10_000; i++) recorder.frame();
+  assert.ok(recorder.history().split('\n').length < 1500);
+});
+
+test('le tableau de bord suit le jeu en direct, et refuse les autres sites', async () => {
+  const recorder = new Recorder();
+  const game = await startServer({ port: 0, host: '127.0.0.1', recorder });
+  const files = new Map([['/dashboard/index.html', { type: 'text/html', body: 'page' }]]);
+  const dashboard = await startDashboard({ port: 0, recorder, files, version: 'v' });
+  const address = `127.0.0.1:${dashboard.port}`;
+  const status = (headers) =>
+    new Promise((resolve) => http.get(`http://${address}/`, { headers }, (r) => resolve(r.resume().statusCode)));
+  try {
+    assert.equal(await status({}), 200);
+    assert.equal(await status({ host: 'ailleurs.example' }), 403);
+    assert.equal(await status({ origin: 'http://ailleurs.example' }), 403);
+    const stranger = new WebSocket(`ws://${address}`, { origin: 'http://ailleurs.example' });
+    await new Promise((resolve) => stranger.once('error', resolve));
+
+    const page = new WebSocket(`ws://${address}`);
+    const heard = (match) =>
+      new Promise((resolve) => page.on('message', (data) => {
+        for (const line of String(data).split('\n')) if (match(JSON.parse(line))) resolve(JSON.parse(line));
+      }));
+    const joined = heard((m) => m.kind === 'join');
+    const thought = heard((m) => m.source === 'bot');
+    await heard((m) => m.t === 'begin');
+    const player = new WebSocket(`ws://127.0.0.1:${game.port}`);
+    await new Promise((resolve) => player.once('open', resolve));
+    player.send(JSON.stringify({ t: 'join', name: 'Ana', character: 'maki' }));
+    player.send(JSON.stringify({ t: 'think', kind: 'wander', target: 'bac', why: 'pour voir' }));
+    const { who } = await joined;
+    assert.deepEqual({ ...(await thought), at: 0 }, { t: 'entry', at: 0, source: 'bot', kind: 'wander', who, target: 'bac', why: 'pour voir' });
+    player.terminate();
+    page.terminate();
+  } finally {
+    await Promise.all([game.close(), dashboard.close()]);
+  }
+});

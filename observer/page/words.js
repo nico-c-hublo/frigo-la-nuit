@@ -1,0 +1,206 @@
+// Every line of the recording, told in French, with the pictures that go with it.
+import { ROOMS, placeName } from '/shared/map.js';
+import { BLANK } from '/shared/rules.js';
+import { TASKS } from '/shared/tasks.js';
+
+export const taskPicture = (id) => (TASKS[id] ? `decor/${TASKS[id].stops[0].at}` : null);
+export const portrait = (player, pose = 'idle') => player && `${player.character}-${pose}`;
+export const list = (names) => new Intl.ListFormat('fr').format(names);
+export const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+export function clock(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+const nobody = { name: 'Quelqu’un', character: 'carotte' };
+const lower = (text) => text[0].toLowerCase() + text.slice(1);
+const taskTitle = (id) => TASKS[id]?.title ?? id;
+const roomName = (id) => ROOMS[id]?.name ?? id;
+
+/** What a bot is up to, in a few words, for its card. */
+export function planText(plan, players) {
+  const name = (id) => players.get(id)?.name ?? nobody.name;
+  if (plan.kind === 'task') return `Va ${lower(taskTitle(plan.target))}`;
+  if (plan.kind === 'wander') return `Se promène vers ${lower(roomName(plan.target))}`;
+  if (plan.kind === 'hunt') return `Chasse ${name(plan.target)}`;
+  if (plan.kind === 'report') return `Va signaler le corps de ${name(plan.target)}`;
+  if (plan.kind === 'vote') return plan.target === BLANK ? 'Vote blanc' : `Vote contre ${name(plan.target)}`;
+  return plan.kind;
+}
+
+/** The picture that stands for a plan: an object, a face, a body; null when words are needed. */
+export function planPicture(plan, players) {
+  if (plan.kind === 'task') return taskPicture(plan.target);
+  if (plan.kind === 'hunt') return portrait(players.get(plan.target));
+  if (plan.kind === 'report') return portrait(players.get(plan.target), 'dead');
+  if (plan.kind === 'vote' && plan.target !== BLANK) return portrait(players.get(plan.target));
+  return null;
+}
+
+const REQUESTS = {
+  start: 'Lancer la partie',
+  kill: 'Attaquer',
+  work: 'Commencer une mission',
+  done: 'Finir une mission',
+  report: 'Signaler un corps',
+  bell: 'Convoquer une réunion',
+  vote: 'Voter',
+};
+const PHASES = { lobby: 'salon', play: 'partie en cours', meeting: 'réunion', verdict: 'verdict', over: 'partie finie' };
+export const phaseName = (phase) => PHASES[phase] ?? phase;
+
+/**
+ * {title, detail, pictures: [left, right?], options: [pictures], chosen, tone, big, votes}.
+ * `tone` is danger, cold, good or warn; `big` entries are the turning points of a round.
+ */
+export function describe(entry, recording) {
+  const { players } = recording;
+  const who = players.get(entry.who) ?? nobody;
+  const target = players.get(entry.target) ?? nobody;
+  const face = portrait(who, who.mould ? 'mould' : 'idle');
+  if (entry.source === 'server') return { title: entry.message, detail: '', pictures: [], tone: entry.kind === 'warn' ? 'warn' : '' };
+  if (entry.source === 'bot') return describeThought(entry, recording, who, face);
+
+  switch (entry.kind) {
+    case 'start': {
+      const moulds = [...players.values()].filter((p) => p.mould);
+      return {
+        title: `La partie commence à ${players.size}`,
+        detail: `${moulds.length > 1 ? 'Moisis' : 'Moisi'} : ${list(moulds.map((p) => p.name))}`,
+        pictures: moulds.map((p) => portrait(p, 'mould')),
+        big: true,
+      };
+    }
+    case 'join':
+      return { title: `${who.name} entre dans le frigo`, pictures: [face] };
+    case 'leave':
+      return { title: `${who.name} quitte le frigo`, pictures: [face] };
+    case 'drop':
+      return { title: `${who.name} perd la connexion`, detail: 'Vingt secondes pour revenir', pictures: [face], tone: 'warn' };
+    case 'back':
+      return { title: `${who.name} est de retour`, pictures: [face] };
+    case 'kill': {
+      const seen = entry.witnesses.map((id) => players.get(id)).filter(Boolean);
+      return {
+        title: `${who.name} élimine ${target.name}`,
+        detail: `${placeName(entry.x, entry.y)}, ${seen.length ? `sous les yeux de ${list(seen.map((p) => p.name))}` : 'sans témoin'}`,
+        pictures: [face, portrait(target, 'dead')],
+        options: seen.map((p) => portrait(p)),
+        tone: 'danger',
+        big: true,
+      };
+    }
+    case 'work':
+      return { title: `${who.name} commence : ${lower(taskTitle(entry.task))}`, pictures: [face, taskPicture(entry.task)] };
+    case 'ice':
+      return { title: `${who.name} prend des glaçons`, pictures: [face, 'decor/glacons'] };
+    case 'melt':
+      return { title: `Les glaçons de ${who.name} ont fondu`, detail: 'Trop lent jusqu’au moteur', pictures: [face, 'decor/glacons'], tone: 'warn' };
+    case 'done':
+      return {
+        title: `${who.name} a fini : ${lower(taskTitle(entry.task))}`,
+        detail: who.mould ? 'Faux travail de moisi, ne compte pas' : '',
+        pictures: [face, taskPicture(entry.task)],
+        tone: who.mould ? '' : 'cold',
+      };
+    case 'report': {
+      const body = players.get(entry.body) ?? nobody;
+      const kill = recording.events.findLast((e) => e.kind === 'kill' && e.target === entry.body);
+      return {
+        title: `${who.name} signale le corps de ${body.name}`,
+        detail: kill ? `Trouvé ${Math.round((entry.at - kill.at) / 1000)} s après l’attaque` : '',
+        pictures: [face, portrait(body, 'dead')],
+        tone: 'warn',
+        big: true,
+      };
+    }
+    case 'bell':
+      return { title: `${who.name} convoque une réunion`, pictures: [face, 'decor/minuteur'], tone: 'warn', big: true };
+    case 'vote':
+      return {
+        title: entry.target === BLANK ? `${who.name} vote blanc` : `${who.name} vote contre ${target.name}`,
+        pictures: [face, entry.target === BLANK ? null : portrait(target)],
+      };
+    case 'verdict': {
+      const out = players.get(entry.ejected);
+      const piles = new Map();
+      for (const [voter, against] of entry.votes) piles.set(against, [...(piles.get(against) ?? []), portrait(players.get(voter))]);
+      return {
+        title: out ? `${out.name} part à la poubelle` : 'Personne ne sort',
+        detail: out ? (entry.wasMould ? 'C’était bien un moisi' : 'C’était un aliment sain') : 'Égalité, ou majorité de blancs',
+        pictures: out ? [portrait(out, entry.wasMould ? 'mould' : 'dead')] : [],
+        votes: [...piles]
+          .sort((a, b) => b[1].length - a[1].length)
+          .map(([against, voters]) => ({ against: portrait(players.get(against)), name: players.get(against)?.name ?? 'Blanc', voters })),
+        tone: out && !entry.wasMould ? 'danger' : 'good',
+        big: true,
+      };
+    }
+    case 'resume':
+      return { title: 'La partie reprend', pictures: [] };
+    case 'end':
+      return {
+        title: entry.winner === 'mould' ? 'Les moisis gagnent' : 'Les aliments sains gagnent',
+        detail: entry.reason,
+        pictures: [...players.values()].filter((p) => p.mould === (entry.winner === 'mould')).map((p) => portrait(p, p.mould ? 'mould' : 'idle')),
+        tone: entry.winner === 'mould' ? 'danger' : 'good',
+        big: true,
+      };
+    case 'lobby':
+      return { title: 'Retour au salon', pictures: [] };
+    case 'ignored': {
+      const facts = [phaseName(entry.phase)];
+      if (entry.tiles !== undefined) facts.push(`à ${String(entry.tiles).replace('.', ',')} cases du but`);
+      if (entry.cooldown) facts.push(`attaque prête dans ${Math.ceil(entry.cooldown / 1000)} s`);
+      return {
+        title: `Demande ignorée de ${who.name} : ${lower(REQUESTS[entry.action] ?? entry.action)}`,
+        detail: facts.join(', '),
+        pictures: [face],
+        tone: 'warn',
+      };
+    }
+    default:
+      return { title: `${entry.kind} (${who.name})`, pictures: [face] };
+  }
+}
+
+function describeThought(entry, { players }, who, face) {
+  const name = (id) => players.get(id)?.name ?? nobody.name;
+  const detail = entry.why ? entry.why[0].toUpperCase() + entry.why.slice(1) : '';
+  const people = (entry.options ?? []).map((id) => (id === BLANK ? 'blank' : portrait(players.get(id)))).filter(Boolean);
+  switch (entry.kind) {
+    case 'task':
+      return {
+        title: `${who.name} choisit : ${lower(taskTitle(entry.target))}`,
+        detail,
+        pictures: [face, taskPicture(entry.target)],
+        options: (entry.options ?? []).map(taskPicture).filter(Boolean),
+        chosen: taskPicture(entry.target),
+      };
+    case 'wander':
+      return { title: `${who.name} se promène vers ${lower(roomName(entry.target))}`, detail, pictures: [face] };
+    case 'hunt':
+      return { title: `${who.name} prend ${name(entry.target)} en chasse`, detail, pictures: [face, portrait(players.get(entry.target))], tone: 'danger' };
+    case 'hold':
+      return { title: `${who.name} se retient d’attaquer`, detail, pictures: [face], options: people };
+    case 'suspect':
+      return { title: `${who.name} a démasqué ${name(entry.target)}`, detail, pictures: [face, portrait(players.get(entry.target), 'mould')], tone: 'good' };
+    case 'report':
+      return { title: `${who.name} a trouvé ${name(entry.target)}`, detail, pictures: [face, portrait(players.get(entry.target), 'dead')], tone: 'warn' };
+    case 'vote':
+      return {
+        title: `${who.name} ${lower(planText(entry, players))}`,
+        detail,
+        pictures: [face, entry.target === BLANK ? null : portrait(players.get(entry.target))],
+        options: people,
+        chosen: entry.target === BLANK ? 'blank' : portrait(players.get(entry.target)),
+      };
+    default:
+      return { title: `${who.name} : ${entry.kind}`, detail, pictures: [face] };
+  }
+}
+
+/** Room names are written « Le moteur »: « dans le moteur » reads better in the middle of a line. */
+export const placeOf = ({ x, y }) => lower(placeName(x, y));
+

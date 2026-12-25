@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Game } from './game.js';
+import { Recorder } from './observer/recorder.js';
+import { startDashboard } from './observer/server.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT_RATE = 20;
@@ -19,14 +21,27 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
+const GAME_FOLDERS = [['public', '/'], ['shared', '/shared/']]; // folder, address
+const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];
+
+// What a player can ask for, besides moving. Each receives the player and the `id` of the message.
+const ACTIONS = new Map([
+  ['start', (game) => game.start()],
+  ['kill', (game, player, id) => game.kill(player, id)],
+  ['work', (game, player, id) => game.work(player, id)],
+  ['done', (game, player, id) => game.finish(player, id)],
+  ['report', (game, player, id) => game.report(player, id)],
+  ['bell', (game, player) => game.ringBell(player)],
+  ['vote', (game, player, id) => game.vote(player, id)],
+]);
 
 /**
  * Reads public/ and shared/ once, at the start. The pages then always match the rules this server
  * runs, even if the files change on disk meanwhile; and nothing else can be asked for.
  */
-export async function loadFiles(root = HERE) {
+export async function loadFiles(root = HERE, folders = GAME_FOLDERS) {
   const files = new Map(); // URL path -> {type, body}
-  for (const [folder, prefix] of [['public', '/'], ['shared', '/shared/']]) {
+  for (const [folder, prefix] of folders) {
     const names = await readdir(path.join(root, folder), { recursive: true });
     const served = names.filter((name) => TYPES[path.extname(name)]).sort();
     const bodies = await Promise.all(served.map((name) => readFile(path.join(root, folder, name))));
@@ -62,10 +77,11 @@ const lanUrls = (port) =>
     .filter((i) => i.family === 'IPv4' && !i.internal)
     .map((i) => `http://${i.address}:${port}`);
 
-export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
+/** `recorder` is told everything, for the dashboard; without it, nothing is kept. */
+export async function startServer({ port = 3000, host = '0.0.0.0', recorder = null } = {}) {
   const { files, version } = await loadFiles();
   const server = http.createServer(serveFrom(files));
-  const sockets = new WebSocketServer({ server, maxPayload: 512 });
+  const sockets = new WebSocketServer({ server, maxPayload: 2048 });
   sockets.on('error', () => {}); // repeats the HTTP server's errors, already handled at listen()
   const seats = new Map(); // socket -> player
 
@@ -78,25 +94,38 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
       const message = rosterMessage();
       for (const socket of sockets.clients) send(socket, message);
     },
+    onEvent: (kind, data) => recorder?.event(kind, data),
   });
+  recorder?.watch(game);
 
   function join(socket, message) {
     if (seats.has(socket)) return;
     const player = game.join(message, (m) => send(socket, m));
-    if (!player) return;
+    if (!player) {
+      recorder?.log(`Entrée refusée (personnage demandé : ${String(message.character).slice(0, 20)}, phase : ${game.phase}).`, 'warn');
+      return;
+    }
     // The same player on a new connection: the old one no longer speaks for them.
     for (const [other, seated] of seats) if (seated === player) seats.delete(other);
     seats.set(socket, player);
   }
 
-  sockets.on('connection', (socket) => {
-    if (sockets.clients.size > MAX_SOCKETS) return socket.close(1013, 'Serveur plein');
+  sockets.on('connection', (socket, request) => {
+    if (sockets.clients.size > MAX_SOCKETS) {
+      recorder?.log(`Connexion refusée : déjà ${MAX_SOCKETS} connexions.`, 'warn');
+      return socket.close(1013, 'Serveur plein');
+    }
+    recorder?.log(`Connexion depuis ${request.socket.remoteAddress} (${sockets.clients.size} en tout).`);
     socket.alive = true;
-    socket.on('pong', () => (socket.alive = true));
+    socket.on('pong', () => {
+      socket.alive = true;
+      if (seats.has(socket)) recorder?.latency(seats.get(socket), performance.now() - socket.pingedAt);
+    });
     socket.on('error', () => socket.terminate());
     socket.on('close', (code) => {
       const player = seats.get(socket);
       seats.delete(socket);
+      recorder?.log(`Connexion fermée${player ? ` : ${player.name}` : ''} (code ${code}).`, code === ABRUPT_CLOSE ? 'warn' : 'info');
       if (player) game.disconnect(player, code === ABRUPT_CLOSE);
     });
     socket.on('message', (data) => {
@@ -104,6 +133,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
       try {
         message = JSON.parse(data);
       } catch {
+        recorder?.log('Message illisible, ignoré.', 'warn');
         return;
       }
       const player = seats.get(socket);
@@ -111,13 +141,12 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
       else if (message?.t === 'ping') send(socket, { t: 'pong', at: message.at });
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
-      else if (message?.t === 'start') game.start();
-      else if (message?.t === 'kill') game.kill(player, message.id);
-      else if (message?.t === 'work') game.work(player, message.id);
-      else if (message?.t === 'done') game.finish(player, message.id);
-      else if (message?.t === 'report') game.report(player, message.id);
-      else if (message?.t === 'bell') game.ringBell(player);
-      else if (message?.t === 'vote') game.vote(player, message.id);
+      else if (message?.t === 'think') recorder?.think(player, message);
+      else if (ACTIONS.has(message?.t)) {
+        const act = () => ACTIONS.get(message.t)(game, player, message.id);
+        if (recorder) recorder.attempt(player, message.t, message.id, act);
+        else act();
+      }
     });
     send(socket, { t: 'hello', version, urls: lanUrls(server.address().port) });
     send(socket, rosterMessage());
@@ -130,6 +159,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
 
   const snapshots = setInterval(() => {
     game.tick();
+    recorder?.frame();
     for (const [socket, player] of seats) send(socket, game.snapshot(player));
   }, 1000 / SNAPSHOT_RATE);
 
@@ -139,6 +169,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
       if (!socket.alive) socket.terminate();
       else {
         socket.alive = false;
+        socket.pingedAt = performance.now();
         socket.ping();
       }
     }
@@ -159,13 +190,20 @@ export async function startServer({ port = 3000, host = '0.0.0.0' } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const wanted = Number(process.env.PORT) || 3000;
+  const watched = process.argv.includes('--dashboard');
   try {
-    const { port } = await startServer({ port: wanted });
+    const recorder = watched ? new Recorder({ folder: path.join(HERE, 'logs') }) : null;
+    await recorder?.open();
+    const { port } = await startServer({ port: wanted, recorder });
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
+    if (watched) {
+      const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });
+      console.log(`  Tableau de bord    : http://localhost:${dashboard.port} (sur cet ordinateur seulement)`);
+    }
   } catch (error) {
     if (error.code !== 'EADDRINUSE') throw error;
-    console.error(`Le port ${wanted} est déjà pris. Essaie : PORT=${wanted + 1} npm start`);
+    console.error(`Le port ${error.port} est déjà pris. Essaie : PORT=${wanted + 10} npm ${watched ? 'run dashboard' : 'start'}`);
     process.exit(1);
   }
 }

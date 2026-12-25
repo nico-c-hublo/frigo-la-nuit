@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tableau de bord · Frigo la nuit</title>
+<link rel="icon" href="/sprites/oeuf-mould.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
+<link rel="stylesheet" href="/dashboard/style.css">
+</head>
+<body>
+<header id="top">
+  <h1>Frigo la nuit</h1>
+  <div id="phase">
+    <strong id="phase-name"></strong>
+    <span id="phase-clock"></span>
+  </div>
+  <div id="thermometer">
+    <div class="labels"><span>Température réelle</span><strong id="real"></strong><span id="shown"></span></div>
+    <div id="gauge" role="img"><span id="gauge-bar"></span><i id="gauge-shown"></i></div>
+  </div>
+  <div id="balance">
+    <div id="camps"></div>
+    <span id="margin"></span>
+  </div>
+  <div id="stats"></div>
+</header>
+
+<main>
+  <section id="players" aria-label="Joueurs"><div id="cards"></div></section>
+
+  <section id="stage" aria-label="Carte">
+    <canvas id="map" aria-label="Le frigo vu de dessus, avec tout ce que les joueurs ne voient pas"></canvas>
+    <div id="layers" role="group" aria-label="Calques de la carte">
+      <button type="button" data-layer="bubbles" aria-pressed="true">Intentions</button>
+      <button type="button" data-layer="trails" aria-pressed="true">Traces</button>
+      <button type="button" data-layer="paths" aria-pressed="false">Trajets prévus</button>
+      <button type="button" data-layer="heat" aria-pressed="false">Passages</button>
+    </div>
+    <p id="map-note" hidden></p>
+    <div id="empty" hidden>
+      <h2>Personne dans le frigo</h2>
+      <p>Pour regarder des bots enchaîner les parties, lance dans un autre terminal :</p>
+      <code id="command"></code>
+    </div>
+  </section>
+
+  <section id="journal" aria-label="Journal">
+    <div id="filters" role="group" aria-label="Ce que montre le journal">
+      <button type="button" data-source="game" aria-pressed="true">Jeu</button>
+      <button type="button" data-source="bot" aria-pressed="true">Décisions</button>
+      <button type="button" data-source="server" aria-pressed="true">Serveur</button>
+      <button type="button" id="only" hidden></button>
+    </div>
+    <ol id="entries"></ol>
+  </section>
+</main>
+
+<section id="time" aria-label="Déroulé de la partie">
+  <div id="controls">
+    <button type="button" id="live" aria-pressed="true">Direct</button>
+    <button type="button" id="previous" aria-label="Moment fort précédent" title="Moment fort précédent (←)"><svg viewBox="0 0 24 24"><path d="M18 5 8 12l10 7zM6 5v14"/></svg></button>
+    <button type="button" id="play" aria-label="Lecture" title="Lecture ou pause (Espace)"><svg viewBox="0 0 24 24"><path id="play-shape" d=""/></svg></button>
+    <button type="button" id="next" aria-label="Moment fort suivant" title="Moment fort suivant (→)"><svg viewBox="0 0 24 24"><path d="M6 5l10 7-10 7zM18 5v14"/></svg></button>
+    <button type="button" id="speed" title="Vitesse de relecture"></button>
+    <ul id="legend">
+      <li><i data-mark="work"></i>Mission</li>
+      <li><i data-mark="hunt"></i>Chasse</li>
+      <li><i data-mark="walk"></i>Déplacement</li>
+      <li><i data-mark="still"></i>Immobile</li>
+      <li><i data-mark="meeting"></i>Réunion</li>
+    </ul>
+    <div id="rounds" role="group" aria-label="Parties enregistrées"></div>
+  </div>
+  <canvas id="lanes" tabindex="0" role="slider" aria-label="Moment affiché"></canvas>
+  <div id="tip" hidden></div>
+</section>
+
+<p id="lost" role="alert" hidden>Le serveur ne répond plus. Nouvelle tentative…</p>
+<script type="module" src="/dashboard/main.js"></script>
+</body>
+</html>

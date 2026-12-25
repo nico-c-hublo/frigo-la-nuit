@@ -1,17 +1,15 @@
 import { CHARACTERS } from '/shared/characters.js';
-import { CORRIDORS, DECOR, ROOMS, TILE, WALL, WORLD } from '/shared/map.js';
+import { DECOR, TILE, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
 import { litArea } from '/shared/vision.js';
+import { TITLE_FONT, box, drawFloor } from './floor.js';
 
 // Everyone sees the same surface of map, whatever the shape of their screen.
 export const VIEW_AREA = 460 * 270;
 
 const INK = '#10242E';
 const NIGHT = '#0C1C25';
-const LIGHT = '#C4DCE5';
-const BACK = '#29424E';
 const YOLK = '#FFB703';
-const TITLE_FONT = 'Fredoka, ui-rounded, "Trebuchet MS", system-ui, sans-serif';
 const TARGET = '#E63B30';
 const DARKNESS = 0.8; // the layout stays readable, the characters do not show
 const POSES = ['idle', 'walk', 'walk2', 'mould', 'ghost', 'dead'];
@@ -22,25 +20,6 @@ const SPRITE_SCALE = 34 / 228;
 const SPRITE = { w: 240 * SPRITE_SCALE, h: 250 * SPRITE_SCALE, footX: 120 * SPRITE_SCALE, footY: 230 * SPRITE_SCALE };
 
 const ICE_CUBES = { w: 24, h: 22 }; // in someone's arms
-
-// Fridge shell, from the plan: [x, y, w, h, colour]
-const SHELL = [
-  [64, 200, 860, 240, LIGHT],
-  [64, 470, 440, 900, BACK],
-  [444, 200, 480, 1170, LIGHT],
-  [1004, 200, 310, 1170, LIGHT],
-];
-
-// Wire shelf pattern: without it, a plain floor hides the movement.
-const FLOOR_LINES = 'rgb(16 36 46 / 0.09)';
-const GRID = 2 * TILE;
-const floorLines = new Path2D();
-for (const { x, y, w, h, dir } of [...Object.values(ROOMS), ...CORRIDORS]) {
-  const [ix, iy] = [dir === 'h' ? -WALL : WALL, dir === 'v' ? -WALL : WALL]; // corridors run into the rooms
-  const [x1, y1, x2, y2] = [x + ix, y + iy, x + w - ix, y + h - iy];
-  for (let gx = Math.ceil(x1 / GRID) * GRID; gx < x2; gx += GRID) floorLines.rect(gx - 0.75, y1, 1.5, y2 - y1);
-  for (let gy = Math.ceil(y1 / GRID) * GRID; gy < y2; gy += GRID) floorLines.rect(x1, gy - 0.75, x2 - x1, 1.5);
-}
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -95,45 +74,6 @@ export async function createRenderer(canvas) {
       cache.set(key, copy);
     }
     return cache.get(key);
-  }
-
-  function box(x, y, w, h, radius, fill, stroke) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
-    }
-  }
-
-  function drawFloor(titleSize) {
-    for (const [x, y, w, h, colour] of SHELL) box(x, y, w, h, 28, colour);
-    ctx.lineWidth = WALL;
-    for (const r of Object.values(ROOMS)) {
-      box(r.x + WALL / 2, r.y + WALL / 2, r.w - WALL, r.h - WALL, 16, r.color, INK);
-    }
-    for (const c of CORRIDORS) {
-      const [ox, oy] = c.dir === 'h' ? [WALL, 0] : [0, WALL];
-      ctx.fillStyle = INK;
-      ctx.fillRect(c.x - ox, c.y - oy, c.w + 2 * ox, c.h + 2 * oy);
-      // Overlaps both rooms by a hair, or a seam shows between the two floors.
-      const [fx, fy] = c.dir === 'h' ? [WALL + 0.5, -WALL] : [-WALL, WALL + 0.5];
-      ctx.fillStyle = '#F1F7F9';
-      ctx.fillRect(c.x - fx, c.y - fy, c.w + 2 * fx, c.h + 2 * fy);
-    }
-    ctx.fillStyle = FLOOR_LINES;
-    ctx.fill(floorLines);
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    for (const r of Object.values(ROOMS)) {
-      ctx.font = `600 ${titleSize}px ${TITLE_FONT}`;
-      const fit = Math.min(1, (r.w - 32) / ctx.measureText(r.name).width);
-      if (fit < 1) ctx.font = `600 ${titleSize * fit}px ${TITLE_FONT}`;
-      ctx.fillText(r.name, r.x + 18, r.y + 18);
-    }
   }
 
   function drawSprite(character, pose, x, y, facing = 1, alpha = 1) {
@@ -234,7 +174,7 @@ export async function createRenderer(canvas) {
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(player.name).width + 14 * px;
     const y = player.y - 36 - 11 * px;
-    box(player.x - w / 2, y - 11 * px, w, 22 * px, 11 * px, player.self ? YOLK : targeted ? TARGET : 'rgb(12 28 37 / 0.8)');
+    box(ctx, player.x - w / 2, y - 11 * px, w, 22 * px, 11 * px, player.self ? YOLK : targeted ? TARGET : 'rgb(12 28 37 / 0.8)');
     ctx.fillStyle = player.self ? INK : '#FFFFFF';
     ctx.fillText(player.name, player.x, y + px);
     ctx.globalAlpha = 1;
@@ -274,10 +214,10 @@ export async function createRenderer(canvas) {
       ctx.translate(Math.max(left, (width - w) / 2), Math.max(top, (height - h) / 2));
       ctx.scale(scale, scale);
       ctx.translate(-WORLD.x, -WORLD.y);
-      drawFloor(Math.min(40, 11 / scale));
+      drawFloor(ctx, Math.min(40, 11 / scale));
       ctx.lineWidth = 2 / scale;
       ctx.strokeStyle = INK;
-      for (const { x, y } of markers) box(x - 7 / scale, y - 7 / scale, 14 / scale, 14 / scale, 4 / scale, YOLK, INK);
+      for (const { x, y } of markers) box(ctx, x - 7 / scale, y - 7 / scale, 14 / scale, 14 / scale, 4 / scale, YOLK, INK);
       const me = players.find((p) => p.self);
       if (me) {
         const pose = me.look === LOOK.ghost ? 'ghost' : 'idle';
@@ -291,7 +231,7 @@ export async function createRenderer(canvas) {
     ctx.translate(width / 2, height / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-camera.x, -camera.y);
-    drawFloor(15);
+    drawFloor(ctx, 15);
     const drawDecor = (d) => ctx.drawImage(bitmap(`decor/${d.sprite}`, d.w, d.h), d.x, d.y, d.w, d.h);
     DECOR.forEach(drawDecor);
     const lit = radius && outline(litArea(camera, radius));

@@ -5,10 +5,11 @@
   "description": "Prototype : se déplacer à plusieurs dans le frigo, au clavier et au doigt.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.15"
   },
   "scripts": {
     "start": "node server.js",
+    "dashboard": "node server.js --dashboard",
     "bots": "node tools/bots.js",
     "sprites": "python3 tools/sprites.py",
     "test": "node --test"

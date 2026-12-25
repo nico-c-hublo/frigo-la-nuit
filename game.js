@@ -58,11 +58,15 @@ export class Game {
   #temperature = WARM; // as last shown to everyone
   #nextId = 1;
 
-  /** `onRoster` is called whenever the public list of players or the phase changes. */
-  constructor({ now = () => performance.now(), random = Math.random, onRoster = () => {} } = {}) {
+  /**
+   * `onRoster` is called whenever the public list of players or the phase changes.
+   * `onEvent` hears everything that happens, secrets included: it is for the dashboard only.
+   */
+  constructor({ now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
     this.now = now;
     this.random = random;
     this.onRoster = onRoster;
+    this.onEvent = onEvent;
   }
 
   // --- Coming and going
@@ -74,6 +78,7 @@ export class Game {
       back.send = send;
       back.goneAt = null;
       back.ack = 0; // the client starts counting its inputs again
+      this.onEvent('back', { who: back.id });
       this.#welcome(back);
       return back;
     }
@@ -108,6 +113,7 @@ export class Game {
       iceUntil: 0, // carrying ice until it melts; 0: empty-handed
     };
     this.players.set(player.id, player);
+    this.onEvent('join', { who: player.id });
     this.#welcome(player);
     this.onRoster();
     return player;
@@ -119,11 +125,13 @@ export class Game {
     if (abrupt && this.phase !== 'lobby' && this.phase !== 'over') {
       player.goneAt = this.now();
       player.send = () => {};
+      this.onEvent('drop', { who: player.id });
     } else this.#remove(player);
   }
 
   #remove(player) {
     this.players.delete(player.id);
+    this.onEvent('leave', { who: player.id });
     this.meeting?.votes.delete(player.id);
     this.#checkEnd();
     this.onRoster();
@@ -185,23 +193,43 @@ export class Game {
     return canSeeCharacter(viewer.position, other.position, viewer.mould ? VISION.mould : VISION.healthy);
   }
 
-  snapshot(viewer) {
+  #appearance(player) {
     const now = this.now();
-    const players = [...this.players.values()]
-      .filter((p) => this.#sees(viewer, p))
-      .map((p) => [
-        p.id,
-        round(p.position.x),
-        round(p.position.y),
-        p.facing,
-        now - p.lastMove < 150 ? 1 : 0,
-        p.ghost ? LOOK.ghost : now < p.revealedUntil ? LOOK.attacking : LOOK.normal,
-        p.iceUntil ? 1 : 0,
-      ]);
+    return [
+      player.id,
+      round(player.position.x),
+      round(player.position.y),
+      player.facing,
+      now - player.lastMove < 150 ? 1 : 0,
+      player.ghost ? LOOK.ghost : now < player.revealedUntil ? LOOK.attacking : LOOK.normal,
+      player.iceUntil ? 1 : 0,
+    ];
+  }
+
+  snapshot(viewer) {
+    const players = [...this.players.values()].filter((p) => this.#sees(viewer, p)).map((p) => this.#appearance(p));
     const bodies = this.bodies
       .filter((b) => this.#sees(viewer, { ghost: false, position: b }))
       .map((b) => [b.id, b.character, round(b.x), round(b.y)]);
     return { t: 'state', ack: viewer.ack, players, bodies };
+  }
+
+  /** The whole truth, for the dashboard: never to be sent to a player. */
+  inspect() {
+    const now = this.now();
+    return {
+      phase: this.phase,
+      left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - now)),
+      temperature: this.#realTemperature(),
+      shown: this.#temperature,
+      players: [...this.players.values()].map((p) => [
+        ...this.#appearance(p),
+        p.work?.id ?? 0,
+        p.mould ? Math.max(0, Math.round(p.readyAt - now)) : 0,
+        p.goneAt === null ? 0 : 1,
+      ]),
+      bodies: this.bodies.map((b) => [b.id, b.character, round(b.x), round(b.y)]),
+    };
   }
 
   // --- Actions
@@ -241,6 +269,7 @@ export class Game {
       player.readyAt = now + FIRST_COOLDOWN_MS;
       player.tasks = new Map(this.#shuffle(Object.keys(TASKS)).slice(0, TASKS_EACH).map((id) => [id, false]));
     }
+    this.onEvent('start', {});
     this.#announce();
   }
 
@@ -258,10 +287,20 @@ export class Game {
     if (this.phase !== 'play' || !player.mould || player.ghost || now < player.readyAt) return;
     if (!target || target.mould || target.ghost) return;
     if (!canSee(player.position, target.position, KILL_RANGE + TOLERANCE)) return;
+    const witnesses = [...this.players.values()].filter(
+      (p) => p !== player && p !== target && !p.ghost && p.goneAt === null && this.#sees(p, player),
+    );
     Object.assign(target, { ghost: true, work: null, iceUntil: 0 });
     this.bodies.push({ id: target.id, name: target.name, character: target.character, ...target.position });
     player.readyAt = now + COOLDOWN_MS;
     player.revealedUntil = now + REVEAL_MS;
+    this.onEvent('kill', {
+      who: player.id,
+      target: target.id,
+      x: round(target.position.x),
+      y: round(target.position.y),
+      witnesses: witnesses.map((p) => p.id),
+    });
     this.#sendStatus(target);
     this.#sendStatus(player);
     this.#checkEnd();
@@ -284,8 +323,12 @@ export class Game {
     if (id === ICE) {
       if (player.iceUntil) return;
       player.iceUntil = this.now() + ICE_MS;
+      this.onEvent('ice', { who: player.id });
       this.#sendStatus(player);
-    } else player.work = { id, since: this.now() };
+    } else {
+      player.work = { id, since: this.now() };
+      this.onEvent('work', { who: player.id, task: id });
+    }
   }
 
   finish(player, id) {
@@ -298,6 +341,7 @@ export class Game {
       player.work = null;
     }
     player.tasks.set(id, true);
+    this.onEvent('done', { who: player.id, task: id });
     if (LIVE_TEMPERATURE) {
       this.#readThermometer();
       this.#announce();
@@ -311,8 +355,12 @@ export class Game {
     return tasks.length ? tasks.filter(Boolean).length / tasks.length : 0;
   }
 
+  #realTemperature() {
+    return Math.round((WARM - (WARM - COLD) * this.#progress()) * 10) / 10;
+  }
+
   #readThermometer() {
-    this.#temperature = Math.round((WARM - (WARM - COLD) * this.#progress()) * 10) / 10;
+    this.#temperature = this.#realTemperature();
   }
 
   // --- Meetings
@@ -320,13 +368,16 @@ export class Game {
   report(player, bodyId) {
     if (this.phase !== 'play' || player.ghost) return;
     const body = this.bodies.find((b) => b.id === bodyId);
-    if (body && canSee(player.position, body, REPORT_RANGE + TOLERANCE)) this.#meet(player, body);
+    if (!body || !canSee(player.position, body, REPORT_RANGE + TOLERANCE)) return;
+    this.onEvent('report', { who: player.id, body: body.id });
+    this.#meet(player, body);
   }
 
   ringBell(player) {
     if (this.phase !== 'play' || player.ghost || !player.bells || this.now() < this.#bellAt) return;
     if (!canSee(player.position, BELL, BELL_RANGE + TOLERANCE)) return;
     player.bells -= 1;
+    this.onEvent('bell', { who: player.id });
     this.#meet(player, null);
   }
 
@@ -354,6 +405,7 @@ export class Game {
     const target = this.players.get(targetId);
     if (targetId !== BLANK && (!target || target.ghost)) return;
     this.meeting.votes.set(player.id, targetId);
+    this.onEvent('vote', { who: player.id, target: targetId });
     this.#announce();
   }
 
@@ -380,6 +432,7 @@ export class Game {
       wasMould: ejected?.mould ?? null,
       mouldsLeft: this.#moulds().filter((p) => !p.ghost).length,
     };
+    this.onEvent('verdict', { ejected: ejected?.id ?? null, wasMould: ejected?.mould ?? null, votes: [...votes] });
     this.phase = 'verdict';
     this.endsAt = this.now() + VERDICT_MS;
     this.#announce();
@@ -392,7 +445,9 @@ export class Game {
     this.#bellAt = now + BELL_DELAY_MS;
     for (const mould of this.#moulds()) mould.readyAt = now + FIRST_COOLDOWN_MS;
     this.#checkEnd();
-    if (this.phase === 'play') this.#announce();
+    if (this.phase !== 'play') return;
+    this.onEvent('resume', {});
+    this.#announce();
   }
 
   /** Called regularly; everything that depends on the clock happens here. */
@@ -411,6 +466,7 @@ export class Game {
     for (const player of this.players.values()) {
       if (!player.iceUntil || this.now() < player.iceUntil) continue;
       player.iceUntil = 0;
+      this.onEvent('melt', { who: player.id });
       this.#sendStatus(player);
     }
   }
@@ -453,6 +509,7 @@ export class Game {
       reason,
       moulds: this.#moulds().map(({ name, character }) => ({ name, character })),
     };
+    this.onEvent('end', { winner, reason });
     for (const player of [...this.players.values()]) if (player.goneAt !== null) this.players.delete(player.id);
     this.#announce();
   }
@@ -462,6 +519,7 @@ export class Game {
     this.bodies = [];
     this.result = null;
     for (const player of this.players.values()) this.#reset(player);
+    this.onEvent('lobby', {});
     this.#announce();
   }
 
