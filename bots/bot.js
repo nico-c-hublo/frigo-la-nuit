@@ -33,7 +33,8 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     status: {}, // the last one received
     everyone: [], // ids
     faces: new Map(), // character -> id
-    dead: new Set(), // those we know of
+    dead: new Set(), // those we were told of
+    fallen: new Set(), // those we saw lying, since the last meeting
     around: [], // the players we are aware of
     bodies: [],
     lastSeen: new Map(), // id -> {x, y, at}, since the last meeting
@@ -92,7 +93,10 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     if (status.phase !== 'play' || status.ghost) return;
     Object.assign(self, { around, bodies });
     for (const { id, x, y } of around) self.lastSeen.set(id, { x, y, at: now() });
-    for (const { id } of bodies) self.lastSeen.delete(id);
+    for (const { id } of bodies) {
+      self.lastSeen.delete(id);
+      self.fallen.add(id);
+    }
     doubts.look();
     const known = memory.attackers.length;
     memory.look({ me: self.me, others: around, lying: bodies });
@@ -138,6 +142,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       memory.forget({ everything: before === 'lobby' });
       self.struck = null;
       self.lastSeen.clear();
+      self.fallen.clear();
       doubts.resume(before === 'lobby');
       plans.drop(dice.about(before === 'lobby' ? 1700 : 650, 0.4));
     } else if (phase === 'meeting') {

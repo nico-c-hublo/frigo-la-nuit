@@ -5,7 +5,7 @@ import { createDoubts } from '../bots/doubts.js';
 import { findPath, isClear, walkingDistance } from '../bots/paths.js';
 import { createSenses } from '../bots/senses.js';
 import { createDice, createTemper } from '../bots/temper.js';
-import { BELL, ROOMS, roomCentre } from '../shared/map.js';
+import { BELL, ROOMS, nearestRoom, roomCentre } from '../shared/map.js';
 import { TICK_RATE, step } from '../shared/movement.js';
 import { BLANK, LOOK, REPORT_RANGE } from '../shared/rules.js';
 import { PLACES } from '../shared/sabotage.js';
@@ -284,4 +284,53 @@ test('un moisi n’accuse ni ne contredit son complice', () => {
     assert.ok(!said.some(({ player }) => player === 3));
     assert.deepEqual(answers, []);
   }
+});
+
+// --- As a mould
+
+const ALONE = { mould: true, mates: [], sabotageWait: 600_000 };
+
+test('un moisi n’attaque pas devant témoin, sauf si c’est le coup gagnant', () => {
+  const { x, y } = roomCentre('oeufs');
+  const both = [2, 3].map((id) => [id, x + 30 * id, y, 1, 0, LOOK.normal, 0]);
+  for (let seed = 1; seed <= 10; seed++) {
+    const world = lonely({ at: { x, y }, seed, ...ALONE, cooldown: 0 });
+    world.others = both;
+    world.run(8);
+    assert.equal(world.asked('kill').length, 0, `graine ${seed} : attaque devant témoin`);
+
+    world.tell({ phase: 'meeting', meeting: { dead: [4, 5, 6], body: null, lines: [], speak: null, mine: BLANK } });
+    world.tell({ phase: 'play', meeting: null });
+    world.position = { x, y };
+    world.run(8, () => world.asked('kill').length);
+    assert.equal(world.asked('kill').length, 1, `graine ${seed} : n’ose pas finir`);
+  }
+});
+
+/** A mould attacks by the eggs, walks for a while, then goes to a meeting where someone says they saw it there. */
+function strikeThenMeet(seed, seconds) {
+  const { x, y } = roomCentre('oeufs');
+  const world = lonely({ at: { x, y }, seed, ...ALONE, cooldown: 0 });
+  world.others = [[6, x + 30, y, 1, 0, LOOK.normal, 0]];
+  world.run(10, () => world.asked('kill').length);
+  world.others = [];
+  world.tell({ cooldown: 20_000 });
+  world.run(seconds);
+  const { said, answers } = summon(world, [{ from: 2, kind: 'saw', player: 1, room: 'oeufs' }]);
+  return { room: nearestRoom(world.position), claim: said.find(({ kind }) => kind === 'here')?.room, answers };
+}
+
+test('un moisi ne ment que s’il est encore là où il a attaqué, et ne dément pas qui l’y a vu', () => {
+  const count = { lies: 0, truths: 0 };
+  for (let seed = 1; seed <= 20; seed++) {
+    for (const seconds of [0, 9]) {
+      const { room, claim, answers } = strikeThenMeet(seed, seconds);
+      assert.deepEqual(answers, [], `graine ${seed} : il répond`);
+      if (!claim) continue; // « Je n’ai rien vu »
+      if (room === 'oeufs') assert.notEqual(claim, 'oeufs');
+      else assert.equal(claim, room);
+      count[room === 'oeufs' ? 'lies' : 'truths'] += 1;
+    }
+  }
+  assert.ok(count.lies >= 5 && count.truths >= 5, JSON.stringify(count));
 });

@@ -37,6 +37,12 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
   const strangers = () => self.around.filter((p) => !isMate(p.id));
   /** Those who would see us attack: in the dark, whoever stands a little farther sees nothing. */
   const onlookers = () => strangers().filter((p) => !isDark() || gap(p, self.me) < VISION.dark + 1.25 * TILE);
+  /** One more loss and the moulds win: it no longer matters who sees it. */
+  function isLastBlow() {
+    const alive = self.everyone.filter((id) => !self.dead.has(id) && !self.fallen.has(id));
+    const moulds = alive.filter((id) => id === self.id || isMate(id)).length;
+    return alive.length - moulds - 1 <= moulds;
+  }
   const hasJustStruck = () => isMould() && self.struck && now() - self.struck.at < AVOID_MS;
   /** Too close to the body we have just left. */
   const isHot = (place) => hasJustStruck() && walkingDistance(place, self.struck) < AVOID;
@@ -78,32 +84,35 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     return { kind: 'bell', target: self.culprit(), why: 'pour dire qui il a vu attaquer', goal: BELL, reach: dice.between(CLOSE_REACH, 3 * TILE) };
   }
 
-  /** The mould: someone on their own, or a body it had better report itself. */
+  /** The mould: someone on their own, or a body it had better report itself. Seldom its own victim: that is asking for trouble. */
   function temptation() {
     const t = now();
     const [body] = self.bodies;
     if (body && plan?.kind !== 'report' && t >= coverAt) {
       coverAt = t + 1500;
-      const share = strangers().length ? 0.4 : self.struck ? 0.03 : 0.12;
-      if (dice.chance(share)) return planReport(body, 'moisi, il signale pour se couvrir');
+      const share = strangers().length ? 0.4 : 0.12;
+      if (dice.chance(self.struck ? share / 8 : share)) return planReport(body, 'moisi, il signale pour se couvrir');
     }
     if (plan?.kind === 'hunt' || t < self.readyAt || t < weighAt) return null;
     const seen = onlookers().sort((a, b) => gap(a, self.me) - gap(b, self.me));
     if (!seen.length) return null;
     weighAt = t + 350;
     const [prey] = seen;
+    if (isLastBlow()) {
+      if (!dice.chance(0.6 * temper.bold)) return null;
+      return { kind: 'hunt', target: prey.id, why: 'une perte de plus et c’est gagné : tant pis pour les témoins', goal: prey, isLast: true };
+    }
+    if (seen.length > 1) {
+      think('hold', { why: `attaque prête, mais ${seen.length} personnages en vue`, options: seen.map((p) => p.id) });
+      return null;
+    }
     // Someone who was there a moment ago is not far.
     const hidden = [...self.lastSeen].filter(
       ([id, s]) => !seen.some((p) => p.id === id) && !isMate(id) && t - s.at < 3000 && gap(s, prey) < 10 * TILE,
     );
-    const alone = seen.length === 1;
-    if (dice.chance(temper.bold * (alone ? 0.5 * 0.45 ** hidden.length : 0.01))) {
-      const where = `${isDark() ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(gap(prey, self.me))}`;
-      const why = alone ? `${where}, et l’attaque est prête` : `${seen.length} personnages en vue, mais il tente sa chance`;
-      return { kind: 'hunt', target: prey.id, why, goal: prey };
-    }
-    if (!alone) think('hold', { why: `attaque prête, mais ${seen.length} personnages en vue`, options: seen.map((p) => p.id) });
-    return null;
+    if (!dice.chance(temper.bold * 0.5 * 0.45 ** hidden.length)) return null;
+    const why = `${isDark() ? 'isolé dans le noir' : 'seul en vue'}, à ${tiles(gap(prey, self.me))}, et l’attaque est prête`;
+    return { kind: 'hunt', target: prey.id, why, goal: prey };
   }
 
   /** Some go, the others carry on: nobody knows who else is going, but the closer, the likelier. */
@@ -233,8 +242,8 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
   function hunt() {
     const t = now();
     const prey = self.around.find((p) => p.id === plan.target);
-    const watched = onlookers().some((p) => p.id !== plan.target);
-    if (!prey || t - plan.since > 7000 || (watched && !plan.strikeAt && dice.chance(0.12))) return drop(dice.about(250));
+    const watched = !plan.isLast && onlookers().some((p) => p.id !== plan.target);
+    if (!prey || watched || t - plan.since > 7000) return drop(dice.about(250));
     if (gap(prey, self.me) <= KILL_RANGE - 3 && canSee(self.me, prey)) {
       plan.strikeAt ??= t + dice.about(150 * temper.pace);
       if (t >= plan.strikeAt) {

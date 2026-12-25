@@ -2,6 +2,23 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : un moisi plus malin
+
+**But** : depuis que les bots écoutent, le moisi se trahissait trop facilement, et les sains gagnaient 83 % des parties à 7 joueurs et 71 % à 10.
+
+**Fait**
+
+- Le moisi ne ment que s'il est encore là où il a attaqué, se tait au lieu de démentir qui l'y a vu, et signale rarement sa propre victime.
+- Il n'attaque plus devant témoin, sauf quand une perte de plus fait gagner la partie.
+- Deux tests de plus.
+
+**Choix**
+
+- Partir de mesures : chaque idée a été essayée seule dans le banc d'essai, et seules celles qui servent sont restées. Détail dans [bots.md](bots.md).
+- Les règles du jeu n'ont pas changé. Les moisis gagnent maintenant 77 % des parties à 8 joueurs et 31 % à 7 : voir [ameliorations.md](ameliorations.md).
+
+**Corrigé** : le banc d'essai comptait le complice parmi les témoins d'une attaque.
+
 ## 25 décembre 2026 : des bots qui écoutent
 
 **But** : les bots parlaient sans tenir compte de ce qu'ils entendaient, et quatre réunions sur cinq, ou plus, finissaient sans exclusion.

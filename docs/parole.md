@@ -48,7 +48,7 @@ Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md]
 
 - L'endroit du corps s'ils l'ont signalé, et qui ils ont vu attaquer.
 - Le plus souvent, où ils étaient, puis où ils ont vu les deux derniers joueurs croisés. Une fois sur sept environ, seulement « Je n'ai rien vu ».
-- **Le moisi ment** s'il a attaqué dans les 12 dernières secondes : il se dit dans une autre pièce où il est passé. Il ne parle ni de sa victime, ni de son complice. Il accuse celui qui paraît le plus suspect.
+- **Le moisi ment le moins possible** : seulement s'il est encore dans la pièce où il a attaqué. Il se dit alors dans une autre, si possible une où il n'a croisé personne. Si quelqu'un dit l'avoir vu là où il a attaqué, il se tait. Il ne parle ni de sa victime, ni de son complice, et accuse celui qui paraît le plus suspect.
 - Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux, ou dont ils savent quelque chose.
 - **Ils écoutent.** Ils demandent où il était à celui qu'ils soupçonnent, disent qui ils soupçonnent, puis votent. Voir [bots.md](bots.md).
 

@@ -16,7 +16,7 @@ const newRound = (at) => ({
   byTasks: false,
   temperature: WARM,
   kills: 0,
-  seen: 0, // kills with a witness
+  seen: 0, // kills with a witness, the other mould aside
   frozen: 0, // moulds that stood by the body
   meetings: 0,
   ejected: { mould: 0, healthy: 0, nobody: 0 },
@@ -45,7 +45,7 @@ export function playRounds({ count, rounds, seed }) {
     if (!round) return;
     if (kind === 'kill') {
       round.kills += 1;
-      if (data.witnesses.length) round.seen += 1;
+      if (data.witnesses.some((id) => !game.players.get(id).mould)) round.seen += 1;
       const { x, y } = game.players.get(data.who).position;
       strikes.push({ who: data.who, at: now(), x, y });
     } else if (kind === 'report' || kind === 'bell') {
