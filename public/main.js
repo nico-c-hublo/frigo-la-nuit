@@ -1,5 +1,5 @@
 import { CHARACTERS, recipeOf } from '/shared/characters.js';
-import { BELL, ROOMS, placeName, roomCentre } from '/shared/map.js';
+import { BELL, placeName, roomCentre, shortName } from '/shared/map.js';
 import { TICK_RATE, step } from '/shared/movement.js';
 import {
   BELL_RANGE,
@@ -40,6 +40,8 @@ const work = createWork({
   },
   onDone: (id) => send({ t: 'done', id }),
 });
+// Until a sabotage turns the light off, the only way to see the fridge in the dark.
+const DARK = new URLSearchParams(location.search).has('nuit-noire');
 const LOBBY = { phase: 'lobby', ghost: false, mould: false, mates: [], tasks: [], endsAt: 0, readyAt: 0, iceUntil: 0 };
 
 export const game = {
@@ -435,8 +437,7 @@ function updateTasks(now) {
   const lines = left.map(([id]) => {
     const { title } = TASKS[id];
     if (id === ICE && status.iceUntil) return `*Glaçons au moteur, vite : ${Math.max(0, Math.ceil((status.iceUntil - now) / 1000))} s`;
-    const room = ROOMS[stopOf(id).room].name.replace(/^(Le |Les |L’)/, '');
-    return `${title}|${room[0].toUpperCase()}${room.slice(1)}`;
+    return `${title}|${shortName(stopOf(id).room)}`;
   });
   if (status.tasks.length && !left.length) lines.push(status.mould ? 'Fausses missions terminées' : 'Tes missions sont terminées');
   const key = lines.join('\n');
@@ -549,6 +550,8 @@ function frame(now) {
     stick: input.stick,
     reach: input.fullPush,
     overview: game.overview && Boolean(me),
+    dark: DARK,
+    temperature: degrees(status.temperature ?? WARM),
     now,
   });
   requestAnimationFrame(frame);

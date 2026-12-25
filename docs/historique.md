@@ -2,6 +2,20 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 25 décembre 2026 : décor des pièces
+
+**But** : les pièces étaient trop pauvres (un sol uni, une grille, un ou deux objets), le jeu devait devenir plus immersif.
+
+**Fait**
+
+- Chaque pièce a son mur de fond, son sol, sa nourriture géante, sa lumière et son air (neige, vapeur, vent…). C'est la « Veilleuse ».
+- Le même décor presque éteint, la « Nuit noire », est prêt pour un futur sabotage de la lumière. En attendant, on le voit en ajoutant `?nuit-noire` à l'adresse du jeu.
+- Le plan (touche M et tableau de bord) reste simple : noms plus courts, qu'aucun objet ne couvre, couleurs accordées aux pièces, fond plus sombre.
+- L'ombre des personnages est devenue transparente : l'ancienne était faite pour un sol clair.
+- Les règles, les murs et les trajets n'ont pas changé. Un test de plus.
+
+**Choix** : trois directions ont été essayées en maquettes jouables. « Emballages », où chaque pièce était une boîte ouverte, a été écartée. Détails et règles à garder dans [direction-artistique.md](direction-artistique.md).
+
 ## 25 décembre 2026 : tableau de bord
 
 **But** : comprendre ce qui se passe dans une partie, et pourquoi les bots agissent comme ils le font, pour améliorer le jeu.

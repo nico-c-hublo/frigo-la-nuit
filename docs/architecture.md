@@ -7,10 +7,10 @@
 | `game.js` | Les règles. Fait autorité. Ne connaît pas le réseau : on lui donne l'heure, le hasard et une fonction `send` par joueur. |
 | `server.js` | Relie `game.js` au réseau, 20 fois par seconde, et sert les fichiers des pages. |
 | `shared/` | Ce que le serveur et le navigateur calculent de la même façon : carte, déplacements, vision, missions, valeurs des règles. |
-| `public/` | La page du jeu. |
+| `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
 | `tools/bots.js` | Les bots. Ils se connectent comme des joueurs et ne savent que ce que leur personnage voit. |
-| `tools/*.py` | Dessinent les personnages et les objets, en SVG. |
+| `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. |
 
 ## Principes à garder
 
@@ -28,12 +28,17 @@
 | Vision, portées, délais, durées, nombre de moisis, réunions | `shared/rules.js` |
 | Nombre de missions, température en direct ou non | `TASKS_EACH` et `LIVE_TEMPERATURE` dans `shared/rules.js` |
 | Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
+| Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
+| Mémoire gardée pour le décor | `MAX_PIXELS` dans `public/scenery.js` |
 
 ## Ajouter ou changer
 
-- **Une pièce, un couloir, un objet** : `shared/map.js`. Le jeu, les bots et le tableau de bord suivent.
+- **Un couloir** : `shared/map.js`. Le jeu, les bots et le tableau de bord suivent.
+- **Une pièce** : `shared/map.js`, puis son décor dans `public/scenery/rooms.js`. Son motif sur le plan, dans `public/floor.js`, est facultatif.
+- **Un objet** : `shared/map.js`, puis ses deux dessins : celui des joueurs dans `public/scenery/objects.js`, celui du plan avec `tools/sprites.py`. `npm test` signale un décor ou un dessin de joueur oublié.
 - **Une mission** : son lieu dans `shared/tasks.js`, son mini-jeu dans `public/games.js`.
-- **Un dessin** : `tools/characters.py` ou `tools/sprites.py`, puis `npm run sprites` (Python 3).
+- **Un personnage** : `tools/characters.py`, puis `npm run sprites` (Python 3).
+- **Le style du décor** : les règles à garder sont dans [direction-artistique.md](direction-artistique.md).
 - **Un événement de jeu** : l'annoncer avec `this.onEvent(nom, détails)` dans `game.js`, puis le mettre en mots dans `observer/page/words.js`. Sans mots, il s'affiche sous son nom brut.
 - **Une décision de bot** : l'annoncer avec `think()` dans `tools/bots.js`, toujours avec sa raison (`why`), puis la mettre en mots au même endroit.
 

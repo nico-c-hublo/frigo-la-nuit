@@ -106,9 +106,11 @@ MOULD={'carotte':[(134,72,24),(66,146,17),(128,150,12)],'oeuf':[(134,66,25),(56,
 'aubergine':[(134,96,20),(58,160,20),(144,168,14)],'brocoli':[(148,60,24),(48,88,18),(126,172,12)],
 'yaourt':[(140,86,22),(62,160,17),(134,164,13)],'chocolat':[(76,42,20),(60,170,18),(142,156,14)]}
 LEAN={'walk':(-4,6),'walk2':(-9,3)}
+# Translucent: the floors of the fridge are of all colours, and dark at night.
+SHADOW='<ellipse cx="100" cy="220" rx="54" ry="9" fill="#0A1A26" fill-opacity="0.32"/>'
 def char(k,state='idle',shadow=True):
     n,cn,main,fn,(fx,fy,g),(al,ar,ay),(ll,lr,ly),mc,mk,bk=CH[k]
-    o=el(100,220,54,9,'#9DB9C4',st='none',sw=0) if shadow and state!='ghost' else ''
+    o=SHADOW if shadow and state!='ghost' else ''
     up=state=='carry'; L=''; A=''; F=''
     if state=='walk':
         L=p(f'M{ll} {ly} C{ll-4} {ly+12} {ll-16} {ly+14} {ll-22} {ly+18}',sw=9)+p(f'M{lr} {ly} C{lr+8} {ly+10} {lr+12} {ly+18} {lr+14} {ly+28}',sw=9)+foot(ll-26,ly+20,40)+foot(lr+14,ly+32,-8)

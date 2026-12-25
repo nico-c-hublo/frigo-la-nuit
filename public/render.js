@@ -1,8 +1,8 @@
 import { CHARACTERS } from '/shared/characters.js';
 import { DECOR, TILE, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
-import { litArea } from '/shared/vision.js';
 import { TITLE_FONT, box, drawFloor } from './floor.js';
+import { MAX_SCALE, NUIT_NOIRE, VEILLEUSE, createScenery, litPath } from './scenery.js';
 
 // Everyone sees the same surface of map, whatever the shape of their screen.
 export const VIEW_AREA = 460 * 270;
@@ -11,7 +11,6 @@ const INK = '#10242E';
 const NIGHT = '#0C1C25';
 const YOLK = '#FFB703';
 const TARGET = '#E63B30';
-const DARKNESS = 0.8; // the layout stays readable, the characters do not show
 const POSES = ['idle', 'walk', 'walk2', 'mould', 'ghost', 'dead'];
 const WALK_FRAME_MS = 130;
 
@@ -19,7 +18,9 @@ const WALK_FRAME_MS = 130;
 const SPRITE_SCALE = 34 / 228;
 const SPRITE = { w: 240 * SPRITE_SCALE, h: 250 * SPRITE_SCALE, footX: 120 * SPRITE_SCALE, footY: 230 * SPRITE_SCALE };
 
-const ICE_CUBES = { w: 24, h: 22 }; // in someone's arms
+const REFLECTION = 0.2; // of the characters, on a wet floor
+const LABEL_FONTS = ['600 20px Fredoka', '400 20px "Caveat Brush"', '400 20px Shrikhand', '400 20px "Alfa Slab One"'];
+const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -32,20 +33,20 @@ function loadImage(src) {
 
 export async function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const mask = document.createElement('canvas').getContext('2d');
+  const scenery = createScenery();
   const images = {};
   await Promise.all([
     ...CHARACTERS.flatMap(({ id }) =>
       POSES.map(async (pose) => (images[`${id}-${pose}`] = await loadImage(`/sprites/${id}-${pose}.svg`))),
     ),
-    ...DECOR.map(async ({ sprite }) => (images[`decor/${sprite}`] = await loadImage(`/sprites/decor/${sprite}.svg`))),
-    document.fonts.load(`600 20px Fredoka`).catch(() => {}),
+    ...LABEL_FONTS.map((font) => document.fonts.load(font, 'Aéœ').catch(() => {})),
   ]);
 
   let width = 0;
   let height = 0;
   let ratio = 1;
   let zoom = 1;
+  let scale = 1; // pixels per unit of the scenery
   let cache = new Map();
 
   function resize() {
@@ -55,33 +56,39 @@ export async function createRenderer(canvas) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     zoom = Math.sqrt((width * height) / VIEW_AREA);
+    // By steps, so that dragging the edge of the window does not redraw every room each time.
+    scale = Math.min(MAX_SCALE, Math.max(0.5, Math.ceil(zoom * ratio * 2) / 2));
     cache = new Map();
-    // Half the size is enough for a soft shadow, and four times cheaper.
-    mask.canvas.width = Math.ceil(width / 2);
-    mask.canvas.height = Math.ceil(height / 2);
   }
   addEventListener('resize', resize);
   resize();
 
   /** SVG drawn once at the right size: redrawing the vector every frame is slow on phones. */
   function bitmap(name, w, h) {
-    const key = `${name} ${w}`; // the ice cubes exist in two sizes
-    if (!cache.has(key)) {
+    if (!cache.has(name)) {
       const copy = document.createElement('canvas');
       copy.width = Math.ceil(w * zoom * ratio);
       copy.height = Math.ceil(h * zoom * ratio);
       copy.getContext('2d').drawImage(images[name], 0, 0, copy.width, copy.height);
-      cache.set(key, copy);
+      cache.set(name, copy);
     }
-    return cache.get(key);
+    return cache.get(name);
   }
 
-  function drawSprite(character, pose, x, y, facing = 1, alpha = 1) {
+  function drawSprite(character, pose, x, y, facing = 1, alpha = 1, reflected = false) {
+    const picture = bitmap(`${character}-${pose}`, SPRITE.w, SPRITE.h);
     ctx.save();
-    ctx.globalAlpha = alpha;
     ctx.translate(x, y);
     ctx.scale(facing, 1);
-    ctx.drawImage(bitmap(`${character}-${pose}`, SPRITE.w, SPRITE.h), -SPRITE.footX, -SPRITE.footY, SPRITE.w, SPRITE.h);
+    if (reflected) {
+      ctx.save();
+      ctx.scale(1, -0.8);
+      ctx.globalAlpha = REFLECTION * alpha;
+      ctx.drawImage(picture, -SPRITE.footX, -SPRITE.footY + 2, SPRITE.w, SPRITE.h);
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(picture, -SPRITE.footX, -SPRITE.footY, SPRITE.w, SPRITE.h);
     ctx.restore();
   }
 
@@ -93,55 +100,25 @@ export async function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  function drawCharacter(player, now, targeted) {
+  function drawCharacter(player, now, targeted, set) {
     if (targeted) drawRing(player.x, player.y, 15, TARGET);
     if (player.look === LOOK.ghost) {
       const float = 2 * Math.sin(now / 350 + player.id);
       drawSprite(player.character, 'ghost', player.x, player.y - 3 + float, player.facing, 0.75 * player.alpha);
-      return drawIce(player);
+      return drawIce(player, set);
     }
     let pose = 'idle';
     if (player.look === LOOK.attacking) pose = 'mould';
     else if (player.moving) pose = Math.floor(now / WALK_FRAME_MS + player.id) % 2 ? 'walk' : 'walk2';
-    drawSprite(player.character, pose, player.x, player.y, player.facing, player.alpha);
-    drawIce(player);
+    drawSprite(player.character, pose, player.x, player.y, player.facing, player.alpha, set.mirror);
+    drawIce(player, set);
   }
 
-  function drawIce({ ice, x, y, alpha }) {
+  function drawIce({ ice, x, y, alpha }, set) {
     if (!ice) return;
-    const { w, h } = ICE_CUBES;
     ctx.globalAlpha = alpha;
-    ctx.drawImage(bitmap('decor/glacons', w, h), x - w / 2, y - 18, w, h);
+    scenery.drawIce(ctx, set, x, y - 3, scale);
     ctx.globalAlpha = 1;
-  }
-
-  function outline(points) {
-    const path = new Path2D();
-    for (const { x, y } of points) path.lineTo(x, y);
-    path.closePath();
-    return path;
-  }
-
-  /** Night everywhere except in `lit`, which fades out towards its radius. */
-  function drawDarkness(camera, radius, lit) {
-    const k = zoom / 2;
-    mask.setTransform(1, 0, 0, 1, 0, 0);
-    mask.globalCompositeOperation = 'source-over';
-    mask.clearRect(0, 0, mask.canvas.width, mask.canvas.height);
-    mask.fillStyle = NIGHT;
-    mask.fillRect(0, 0, mask.canvas.width, mask.canvas.height);
-    mask.globalCompositeOperation = 'destination-out';
-    mask.setTransform(k, 0, 0, k, width / 4 - camera.x * k, height / 4 - camera.y * k);
-    const light = mask.createRadialGradient(camera.x, camera.y, radius * 0.65, camera.x, camera.y, radius);
-    light.addColorStop(0, '#000');
-    light.addColorStop(1, 'transparent');
-    mask.fillStyle = light;
-    mask.fill(lit);
-    ctx.save();
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.globalAlpha = DARKNESS;
-    ctx.drawImage(mask.canvas, 0, 0, mask.canvas.width * 2, mask.canvas.height * 2);
-    ctx.restore();
   }
 
   /** Where one of our tasks waits. Drawn over the darkness: we know the fridge by heart. */
@@ -198,8 +175,9 @@ export async function createRenderer(canvas) {
    * `players` are {id, character, name, x, y, facing, moving, look, ice, alpha, self}, `bodies` {id, character, x, y},
    * `markers` {x, y, top, near}: the tasks left to do.
    * `radius` is how far the camera sees, or null when nothing is hidden.
+   * `dark` turns the light of the fridge off, `temperature` is what its display says.
    */
-  function draw({ players, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, now }) {
+  function draw({ players, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, dark, temperature, now }) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, width, height);
@@ -227,15 +205,26 @@ export async function createRenderer(canvas) {
       return;
     }
 
+    const set = dark ? NUIT_NOIRE : VEILLEUSE;
+    const t = stillness.matches ? 0 : now / 1000;
+    const view = { x: camera.x - width / 2 / zoom, y: camera.y - height / 2 / zoom, w: width / zoom, h: height / zoom };
+    const near = DECOR.filter((d) => d.x < view.x + view.w && d.x + d.w > view.x && d.y < view.y + view.h && d.y + d.h > view.y);
+    const lit = radius && litPath(camera, radius);
+    const aim = () => {
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camera.x, -camera.y);
+    };
     ctx.save();
-    ctx.translate(width / 2, height / 2);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-camera.x, -camera.y);
-    drawFloor(ctx, 15);
-    const drawDecor = (d) => ctx.drawImage(bitmap(`decor/${d.sprite}`, d.w, d.h), d.x, d.y, d.w, d.h);
-    DECOR.forEach(drawDecor);
-    const lit = radius && outline(litArea(camera, radius));
-    if (lit) drawDarkness(camera, radius, lit);
+    aim();
+    scenery.drawSet(ctx, set, view, scale, t, temperature);
+    for (const d of near) scenery.drawObject(ctx, set, d, scale);
+    scenery.drawAir(ctx, set, view, scale, t);
+    ctx.restore();
+    if (lit) scenery.drawNight(ctx, set, { width, height, zoom, camera, radius, lit });
+    ctx.save();
+    aim();
+    scenery.drawLights(ctx, set, view, t, set.night.glow * (lit ? 1 : 0.5));
 
     // Characters are drawn over the darkness: the server only sends those we can see, and
     // their heads would otherwise vanish against the wall behind them.
@@ -248,17 +237,17 @@ export async function createRenderer(canvas) {
           drawSprite(b.character, 'dead', b.x, b.y);
         },
       })),
-      ...players.map((p) => ({ x: p.x, y: p.y, paint: () => drawCharacter(p, now, p.id === targetId) })),
+      ...players.map((p) => ({ x: p.x, y: p.y, paint: () => drawCharacter(p, now, p.id === targetId, set) })),
     ];
     // An object with someone behind it is painted again, over them.
-    const inFront = DECOR.filter((d) =>
+    const inFront = near.filter((d) =>
       !d.flat && standing.some((s) => s.y < d.y + d.h && s.y > d.y && s.x > d.x - TILE && s.x < d.x + d.w + TILE),
     ).map((d) => ({
       y: d.y + d.h,
       paint() {
         ctx.save();
         if (lit) ctx.clip(lit);
-        drawDecor(d);
+        scenery.drawObject(ctx, set, d, scale);
         ctx.restore();
       },
     }));

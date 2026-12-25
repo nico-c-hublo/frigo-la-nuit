@@ -1,29 +1,53 @@
-// The fridge itself, empty: shared by the game and by the dashboard.
-import { CORRIDORS, ROOMS, TILE, WALL } from '/shared/map.js';
+// The fridge as a plan, empty: the map of the game and the one of the dashboard.
+// Plainer than what the players walk in, which is in scenery.js.
+import { CORRIDORS, ROOMS, WALL, shortName } from '/shared/map.js';
+import { Brush, INK, el, fade, mix, rr } from './scenery/brush.js';
 
-const INK = '#10242E';
-const LIGHT = '#C4DCE5';
-const BACK = '#29424E';
+const BACK = '#16303C';
+const INSIDE = '#1D3B49';
 export const TITLE_FONT = 'Fredoka, ui-rounded, "Trebuchet MS", system-ui, sans-serif';
 
 // Fridge shell, from the plan: [x, y, w, h, colour]
 const SHELL = [
-  [64, 200, 860, 240, LIGHT],
   [64, 470, 440, 900, BACK],
-  [444, 200, 480, 1170, LIGHT],
-  [1004, 200, 310, 1170, LIGHT],
+  [64, 200, 860, 240, INSIDE],
+  [444, 200, 480, 1170, INSIDE],
+  [1004, 200, 310, 1170, INSIDE],
 ];
+const TITLE_RIGHT = new Set(['bac']); // an object stands where the name would be
 
-// Wire shelf pattern: without it, a plain floor hides the movement.
-const FLOOR_LINES = 'rgb(16 36 46 / 0.09)';
-const GRID = 2 * TILE;
-const floorLines = new Path2D();
-for (const { x, y, w, h, dir } of [...Object.values(ROOMS), ...CORRIDORS]) {
-  const [ix, iy] = [dir === 'h' ? -WALL : WALL, dir === 'v' ? -WALL : WALL]; // corridors run into the rooms
-  const [x1, y1, x2, y2] = [x + ix, y + iy, x + w - ix, y + h - iy];
-  for (let gx = Math.ceil(x1 / GRID) * GRID; gx < x2; gx += GRID) floorLines.rect(gx - 0.75, y1, 1.5, y2 - y1);
-  for (let gy = Math.ceil(y1 / GRID) * GRID; gy < y2; gy += GRID) floorLines.rect(x1, gy - 0.75, x2 - x1, 1.5);
-}
+// One quiet motif each, to recall what the players see
+const MOTIF = {
+  congelateur: (b, w, h) => b.line(`M0 ${h * 0.55} L60 ${h * 0.45} L120 ${h * 0.56} L190 ${h * 0.4} M120 ${h * 0.56} L140 ${h * 0.85} M60 ${h * 0.45} L48 ${h * 0.2}`, fade('#ffffff', 0.8), 3),
+  plafonnier(b, w, h) {
+    for (let y = 0; y < h; y += 40) for (let x = (y / 40) % 2 ? 0 : -24; x < w; x += 48) b.fill(`M${x} ${y + 40} l24 -40 l24 40 Z`, fade('#ffffff', 0.24));
+  },
+  condiments(b, w, h) {
+    for (let x = 0; x < w; x += 48) b.fill(rr(x, 0, 24, h), fade('#D8503D', 0.14));
+    for (let y = 0; y < h; y += 48) b.fill(rr(0, y, w, 24), fade('#D8503D', 0.14));
+  },
+  ventilateur(b, w, h) {
+    for (let x = 16; x < w; x += 24) for (let y = 16; y < h; y += 24) b.fill(el(x, y, 3), fade(INK, 0.16));
+  },
+  etagere(b, w, h) {
+    b.fill(`M150 0 h60 L110 ${h} h-60 Z M330 0 h28 L258 ${h} h-28 Z`, fade('#ffffff', 0.34));
+    b.line(el(220, 122, 104, 64), fade('#D8503D', 0.4), 3, { dash: [9, 7] });
+  },
+  oeufs(b, w, h) {
+    for (let y = 40; y < h; y += 46) for (let x = (y / 46) % 2 > 1 ? 52 : 28; x < w; x += 56) b.fill(el(x, y, 17, 12), fade('#8C6B41', 0.15));
+  },
+  moteur(b, w, h) {
+    for (let x = 94; x < w; x += 94) b.line(`M${x} 0 V${h}`, fade(INK, 0.24), 3);
+    b.line(`M0 ${h / 2} H${w}`, fade(INK, 0.24), 3);
+  },
+  restes: (b, w, h) => b.line(rr(18, 18, w - 36, h - 36, 14), fade('#ffffff', 0.7), 4),
+  bouteilles(b, w, h) {
+    for (let y = 30; y < h; y += 30) b.line(`M0 ${y} H${w}`, fade('#ffffff', 0.5), 3);
+  },
+  bac(b, w, h) {
+    for (let x = 44; x < w; x += 44) b.line(`M${x} 0 V${h}`, fade('#3F6B2E', 0.16), 5);
+  },
+};
 
 export function box(ctx, x, y, w, h, radius, fill, stroke) {
   ctx.beginPath();
@@ -38,29 +62,29 @@ export function box(ctx, x, y, w, h, radius, fill, stroke) {
 
 /** `titleSize` is in map units. */
 export function drawFloor(ctx, titleSize) {
+  const b = new Brush(ctx);
   for (const [x, y, w, h, colour] of SHELL) box(ctx, x, y, w, h, 28, colour);
-  ctx.lineWidth = WALL;
-  for (const r of Object.values(ROOMS)) {
-    box(ctx, r.x + WALL / 2, r.y + WALL / 2, r.w - WALL, r.h - WALL, 16, r.color, INK);
+  for (const [id, r] of Object.entries(ROOMS)) {
+    box(ctx, r.x, r.y, r.w, r.h, 14, INK);
+    b.within(rr(r.x + WALL, r.y + WALL, r.w - 2 * WALL, r.h - 2 * WALL, 10), () => {
+      b.fill(rr(r.x, r.y, r.w, r.h), r.color);
+      b.at(r.x, r.y, () => MOTIF[id]?.(b, r.w, r.h));
+    });
   }
   for (const c of CORRIDORS) {
-    const [ox, oy] = c.dir === 'h' ? [WALL, 0] : [0, WALL];
-    ctx.fillStyle = INK;
-    ctx.fillRect(c.x - ox, c.y - oy, c.w + 2 * ox, c.h + 2 * oy);
+    const [from, to] = [ROOMS[c.a].color, ROOMS[c.b].color];
     // Overlaps both rooms by a hair, or a seam shows between the two floors.
-    const [fx, fy] = c.dir === 'h' ? [WALL + 0.5, -WALL] : [-WALL, WALL + 0.5];
-    ctx.fillStyle = '#F1F7F9';
-    ctx.fillRect(c.x - fx, c.y - fy, c.w + 2 * fx, c.h + 2 * fy);
+    const over = WALL + 0.5;
+    if (c.dir === 'h') {
+      box(ctx, c.x - WALL, c.y, c.w + 2 * WALL, c.h, 0, INK);
+      box(ctx, c.x - over, c.y + WALL, c.w + 2 * over, c.h - 2 * WALL, 0, b.sweep(c.x, 0, c.x + c.w, 0, [[0, from], [1, to]]));
+    } else {
+      box(ctx, c.x, c.y - WALL, c.w, c.h + 2 * WALL, 0, INK);
+      box(ctx, c.x + WALL, c.y - over, c.w - 2 * WALL, c.h + 2 * over, 0, b.sweep(0, c.y, 0, c.y + c.h, [[0, from], [1, to]]));
+    }
   }
-  ctx.fillStyle = FLOOR_LINES;
-  ctx.fill(floorLines);
-  ctx.fillStyle = INK;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  for (const r of Object.values(ROOMS)) {
-    ctx.font = `600 ${titleSize}px ${TITLE_FONT}`;
-    const fit = Math.min(1, (r.w - 32) / ctx.measureText(r.name).width);
-    if (fit < 1) ctx.font = `600 ${titleSize * fit}px ${TITLE_FONT}`;
-    ctx.fillText(r.name, r.x + 18, r.y + 18);
+  for (const [id, r] of Object.entries(ROOMS)) {
+    const right = TITLE_RIGHT.has(id);
+    b.text(shortName(id), right ? r.x + r.w - 16 : r.x + 16, r.y + 14 + titleSize / 2, titleSize, mix(INK, r.color, 0.12), { align: right ? 'right' : 'left', max: r.w - 32 });
   }
 }

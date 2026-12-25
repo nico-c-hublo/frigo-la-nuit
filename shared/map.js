@@ -4,16 +4,16 @@ export const WALL = 4;
 export const CORRIDOR_WIDTH = 60;
 
 export const ROOMS = {
-  congelateur: { name: 'Le congélateur', x: 84, y: 220, w: 320, h: 200, color: '#D5F0FB' },
-  plafonnier: { name: 'Le plafonnier', x: 544, y: 220, w: 340, h: 200, color: '#FFF3C4' },
-  condiments: { name: 'Les condiments', x: 1024, y: 220, w: 240, h: 200, color: '#FFE0D6' },
-  ventilateur: { name: 'Le ventilateur', x: 84, y: 550, w: 260, h: 200, color: '#B5C8D0' },
-  etagere: { name: 'L’étagère centrale', x: 464, y: 510, w: 440, h: 280, color: '#FFFFFF' },
-  oeufs: { name: 'Les œufs', x: 1024, y: 530, w: 240, h: 240, color: '#FBF0DC' },
-  moteur: { name: 'Le moteur', x: 84, y: 890, w: 280, h: 220, color: '#B5C8D0' },
-  restes: { name: 'Les restes', x: 514, y: 890, w: 340, h: 180, color: '#FBE3EC' },
-  bouteilles: { name: 'Les bouteilles', x: 1024, y: 990, w: 240, h: 360, color: '#DDF0DD' },
-  bac: { name: 'Le bac à légumes', x: 464, y: 1170, w: 440, h: 180, color: '#D9F0C8' },
+  congelateur: { name: 'Le congélateur', x: 84, y: 220, w: 320, h: 200, color: '#BFE3F4' },
+  plafonnier: { name: 'Le plafonnier', x: 544, y: 220, w: 340, h: 200, color: '#F8DB92' },
+  condiments: { name: 'Les condiments', x: 1024, y: 220, w: 240, h: 200, color: '#F6C3B2' },
+  ventilateur: { name: 'Le ventilateur', x: 84, y: 550, w: 260, h: 200, color: '#B4C4CC' },
+  etagere: { name: 'L’étagère centrale', x: 464, y: 510, w: 440, h: 280, color: '#C6E2E9' },
+  oeufs: { name: 'Les œufs', x: 1024, y: 530, w: 240, h: 240, color: '#E6D0A6' },
+  moteur: { name: 'Le moteur', x: 84, y: 890, w: 280, h: 220, color: '#8799A3' },
+  restes: { name: 'Les restes', x: 514, y: 890, w: 340, h: 180, color: '#F5C6D4' },
+  bouteilles: { name: 'Les bouteilles', x: 1024, y: 990, w: 240, h: 360, color: '#B5DAC5' },
+  bac: { name: 'Le bac à légumes', x: 464, y: 1170, w: 440, h: 180, color: '#BFDC9C' },
 };
 
 // [room, room, direction, centre line]
@@ -82,6 +82,12 @@ const inside = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y +
 export function placeName(x, y) {
   for (const room of Object.values(ROOMS)) if (inside(room, x, y)) return room.name;
   return 'Couloir';
+}
+
+/** « Étagère centrale » for « L’étagère centrale ». */
+export function shortName(id) {
+  const name = ROOMS[id].name.replace(/^(Le |Les |L’)/, '');
+  return name[0].toUpperCase() + name.slice(1);
 }
 
 export const roomCentre = (id) => ({
