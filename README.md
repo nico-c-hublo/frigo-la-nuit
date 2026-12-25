@@ -1,21 +1,38 @@
 # Frigo la nuit
 
-Prototype multijoueur : les aliments font des missions pour ramener le frigo à 4 °C, pendant qu'un moisi caché parmi eux les élimine un par un. Ils signalent les corps, se réunissent et votent. Il n'y a pas encore de sabotages.
+Un jeu de déduction à plusieurs, dans le navigateur, sur ordinateur et sur téléphone. Les aliments font des missions pour ramener le frigo à 4 °C, pendant qu'un moisi caché parmi eux les élimine un par un. Ils signalent les corps, se réunissent et votent.
+
+![Une partie, vue par un joueur](docs/images/jeu.png)
+
+C'est un prototype jouable. Les sabotages et les passages secrets du moisi n'existent pas encore.
 
 ## Jouer
+
+Il faut Node 22.15 ou plus récent.
 
     npm install
     npm start
 
 - **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour attaquer (moisi), E pour faire une mission, signaler un corps ou convoquer une réunion, M pour la carte.
 - **Téléphone** : même Wi-Fi, ouvrir l'adresse affichée au démarrage. Poser le doigt n'importe où fait apparaître le joystick.
-- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions. S'ils sont moisis, ils attaquent ceux qu'ils trouvent seuls. Sinon, ils signalent les corps et votent.
+- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent s'ils sont moisis, signalent les corps et votent.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Autre port : `PORT=4000 npm start`.
 
-## Règles actuelles
+## Observer
 
-- 4 joueurs au minimum. Un moisi, deux à partir de 7 joueurs.
+    npm run dashboard
+    npm run bots -- 7 --auto
+
+La première commande remplace `npm start` et ajoute un tableau de bord sur http://localhost:3001. La seconde, dans un autre terminal, fait enchaîner les parties à sept bots.
+
+![Le tableau de bord pendant une partie de bots](docs/images/tableau-de-bord.png)
+
+Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
+
+## Règles
+
+- 4 joueurs au minimum, 10 au maximum. Un moisi, deux à partir de 7 joueurs.
 - Chacun voit autour de soi, pas à travers les murs. Le moisi voit un peu plus loin.
 - Le moisi gagne quand il reste autant de moisis que de sains. Les sains gagnent s'ils excluent tous les moisis, ou si toutes leurs missions sont faites : le frigo est alors à 4 °C. Il n'y a pas de limite de temps.
 - Chacun reçoit 6 missions sur 8. Le moisi en a aussi, mais elles ne comptent pas. Les fantômes sains continuent les leurs.
@@ -27,24 +44,13 @@ Le serveur accepte toutes les machines du réseau local, sans mot de passe. Autr
 - Les éliminés deviennent des fantômes : ils voient tout et traversent les murs.
 - On n'entre pas en cours de partie. Après une coupure de réseau, on a 20 secondes pour revenir avec son rôle.
 
-## Régler
+## Faire évoluer le jeu
 
-| Quoi | Où |
+| Pour | Lire |
 |---|---|
-| Vitesse (6 cases par seconde) | `SPEED` dans `shared/movement.js` |
-| Vision, portées, délais, durées, nombre de moisis, réunions | `shared/rules.js` |
-| Nombre de missions, température en direct ou non | `TASKS_EACH` et `LIVE_TEMPERATURE` dans `shared/rules.js` |
-| Missions et leurs lieux | `shared/tasks.js` |
-| Mini-jeux | `public/games.js` |
-| Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
-| Pièces, couloirs, objets | `shared/map.js` |
-| Dessins des personnages et des objets | `tools/characters.py` et `tools/sprites.py`, puis `npm run sprites` |
+| Comprendre le code, régler une valeur, ajouter une mission | [docs/architecture.md](docs/architecture.md) |
+| Regarder une partie et comprendre les bots | [docs/tableau-de-bord.md](docs/tableau-de-bord.md) |
+| Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
+| Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
 
-## Fonctionnement
-
-- `game.js` contient les règles et fait autorité. `server.js` le relie au réseau, 20 fois par seconde.
-- Le serveur n'envoie à chacun que ce que son personnage voit : fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées.
-- `public/main.js` applique tout de suite le même calcul (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale sur le serveur.
-- Le serveur vérifie qu'on est au bon endroit et qu'on n'a pas fini trop vite, mais il croit le navigateur sur la réussite du mini-jeu : quelqu'un qui bricole son navigateur peut tricher là-dessus.
-- Le serveur garde en mémoire les fichiers de son démarrage : après une modification, il faut le relancer. Les pages ouvertes se rechargent alors toutes seules.
-- `npm test` vérifie la carte, les murs, la vision, les règles et le serveur, et joue 40 parties entières à pied.
+`npm test` lance les tests, en moins d'une seconde.

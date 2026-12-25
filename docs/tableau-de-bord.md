@@ -1,0 +1,50 @@
+# Tableau de bord
+
+    npm run dashboard
+    npm run bots -- 7 --auto
+
+Le jeu est sur http://localhost:3000, le tableau de bord sur http://localhost:3001. Avec `PORT=4000 npm run dashboard`, ce sont 4000 et 4001, et les bots se lancent avec `npm run bots -- 7 ws://localhost:4000 --auto`.
+
+`--auto` : les bots lancent eux-mêmes une partie dès qu'ils sont tous au salon. Sans cette option, ils attendent qu'un joueur la lance.
+
+## Lire l'écran
+
+- **En haut** : la phase, la température réelle et celle que les joueurs croient, qui est encore en vie, et le bilan des parties enregistrées.
+- **À gauche**, une carte par joueur : son rôle, ce qu'il fait, ses missions. Une pastille verte marque une mission finie, un fond bleu celle en cours.
+- **Au centre**, le frigo avec tout ce que les joueurs ne voient pas. La bulle au-dessus d'un bot montre ce qu'il a en tête : l'objet d'une mission, sa proie, un corps. L'anneau aux pieds d'un moisi se remplit, puis devient rouge quand il peut attaquer. Une croix rouge marque chaque élimination. En réunion, les flèches montrent les votes.
+- **À droite**, le journal, du plus récent au plus ancien : les événements du jeu, les décisions des bots avec leur raison et les choix qu'ils avaient, les messages du serveur, et les demandes que les règles ont ignorées sans rien dire au joueur.
+- **En bas**, la frise : une ligne par joueur, avec ses missions, ses chasses et ses déplacements.
+
+Quand plusieurs personnages sont exactement au même endroit, la carte les dessine côte à côte pour qu'on les voie tous.
+
+## S'en servir
+
+| Geste | Effet |
+|---|---|
+| Cliquer sur un joueur | Montre ce qu'il voit et son trajet prévu, et ne garde que ses lignes dans le journal |
+| Cliquer sur la frise ou sur une ligne du journal | Revient à ce moment |
+| Espace | Pause ou lecture |
+| ← et → | Moment fort précédent ou suivant |
+| Échap | Retour au direct |
+| Cliquer sur une partie passée | La rejoue |
+| Passages | Montre où l'on marche le plus : utile pour revoir la carte |
+
+## Les fichiers de `logs/`
+
+Chaque partie est écrite au fur et à mesure dans `logs/<date>_<heure>.jsonl`, une ligne JSON par information. Ce dossier n'est pas dans git et peut être effacé sans risque.
+
+| Ligne | Contenu |
+|---|---|
+| `begin` | nom de la partie et heure de début |
+| `players` | noms, personnages, rôles et missions |
+| `entry` | un événement (`source: "game"`), une décision (`"bot"`) ou un message du serveur (`"server"`) |
+| `frame` | la position et l'état de tous, 10 fois par seconde |
+
+`at` compte les millisecondes depuis le début de la partie. Par exemple, pour lister les éliminations avec leurs témoins :
+
+    grep '"kind":"kill"' logs/*.jsonl
+
+Deux pièges à connaître :
+
+- Une décision et un événement peuvent porter le même nom : `report` et `vote` existent des deux côtés. Toujours regarder `source`.
+- Si l'ordinateur se met en veille pendant une partie, la durée est faussée. Le journal le signale par « Le serveur a pris du retard ».
