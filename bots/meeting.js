@@ -1,10 +1,8 @@
 // At a meeting: saying what one remembers, with the same sentences as everybody, answering the others,
-// then voting against whoever one suspects. A mould that has just attacked lies about where it was, and
-// accuses whoever looks guilty.
+// then voting against whoever one suspects. A mould lies as little as it can, and accuses whoever looks guilty.
 import { ROOMS, atRoom } from '../shared/map.js';
 import { ANSWER_GAP_MS, BLANK, SAY_GAP_MS } from '../shared/rules.js';
 
-const FRESH_MS = 12_000; // an attack this recent is worth an alibi
 const SOMEWHERE = 'etagere'; // everyone starts from there
 const HEAR_MS = 8000; // the time to get an answer
 const LAST_CHANCE = 0.3; // how sure to be when one more loss is the end
@@ -25,11 +23,13 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
   const suspects = () => self.everyone.filter((id) => id !== self.id && !self.dead.has(id) && !isMate(id));
   const lastRoom = () => memory.rooms[0] ?? SOMEWHERE;
 
-  /** Where to say we were: the truth, unless we have just attacked. */
+  /** Where to say we were: the truth, unless that is where we attacked. Then a room where nobody we saw can say otherwise. */
   function alibi() {
     const { struck } = self;
-    if (!struck || now() - struck.at > FRESH_MS) return lastRoom();
-    return struck.before.find((room) => room !== struck.room) ?? dice.pick(Object.keys(ROOMS).filter((room) => room !== struck.room));
+    if (lastRoom() !== struck?.room) return lastRoom();
+    const elsewhere = [...struck.before, ...Object.keys(ROOMS)].filter((room) => room !== struck.room);
+    const crowded = memory.met.map(memory.roomOf);
+    return elsewhere.find((room) => !crowded.includes(room)) ?? elsewhere[0];
   }
 
   function open() {
@@ -73,10 +73,9 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
     if (kind === 'ask') {
       lines = [{ kind: 'here', room: claim }, ...lines.filter((line) => line.kind !== 'here')];
       nextAt = Math.max(saidAt + SAY_GAP_MS + 200, now() + dice.between(1500, 4000));
-    } else if (kind !== 'trust') {
-      const lying = claim !== lastRoom();
-      reply(kind === 'saw' && (lying ? room !== self.struck.room : memory.rooms.includes(room)));
-    }
+    } else if (kind === 'saw' && room === self.struck?.room) {
+      // Seen where we attacked: denying it would only draw attention to it.
+    } else if (kind !== 'trust') reply(kind === 'saw' && memory.rooms.includes(room));
   }
 
   /** What is said of the others, when we know better. The moulds do not get in each other's way. */

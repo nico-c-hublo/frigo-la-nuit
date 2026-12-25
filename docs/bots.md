@@ -28,7 +28,7 @@ La mémoire est celle de l'aide-mémoire des joueurs, `shared/memory.js`.
 
 Le banc d'essai fait jouer ces mêmes bots avec le vrai `game.js` et une horloge accélérée, puis affiche qui gagne et les manies qu'un joueur remarquerait. Une même graine redonne exactement les mêmes parties.
 
-### Ce que l'écoute a changé
+### Ce que chaque étape a changé
 
 Part des parties gagnées par les moisis, à chaque étape :
 
@@ -37,14 +37,15 @@ Part des parties gagnées par les moisis, à chaque étape :
 | Anciens bots | 87 % | 77 % | 100 % | 98 % |
 | Avec le socle, vote au hasard | 82 % | 50 % | 97 % | 92 % |
 | Ils raisonnent, mais n'écoutent pas | 59 % | 40 % | 83 % | 73 % |
-| **Ils écoutent** | **55 %** | **17 %** | **56 %** | **29 %** |
+| Ils écoutent | 55 % | 17 % | 56 % | 29 % |
+| **Le moisi est plus malin** | **63 %** | **31 %** | **77 %** | **57 %** |
 
 200 à 600 parties par case, soit une marge de 1 à 7 points.
 
 - **À partir de 7 joueurs, c'est surtout l'écoute qui compte.** À 5, raisonner sur ce qu'on a vu suffit presque.
-- **Les sains sont maintenant trop forts à 7 et à 10** : voir l'équilibre dans [ameliorations.md](ameliorations.md).
-- **Les soupçons sont justes, sauf entre 60 et 80 % à 5 et 7 joueurs.** Un soupçon annoncé à 25 % vise un moisi 24 à 27 % du temps selon la table, et 98 % du temps ou plus quand il est annoncé à 97 %. Mais à 5 et 7 joueurs, ceux annoncés à 64 ou 75 % n'en visent un que 45 à 66 % du temps : les bots y sont trop sûrs d'eux.
-- **Leurs votes** : de 33 à 58 % visent un moisi, 10 à 22 % un sain, le reste est blanc.
+- **Le moisi plus malin regagne du terrain partout.** À 10 joueurs, la partie est à peu près équilibrée. Les sains restent favoris à 7, et les moisis à 8 : voir l'équilibre dans [ameliorations.md](ameliorations.md).
+- **Les soupçons sont justes, sauf entre 60 et 80 %.** Un soupçon annoncé à 25 % vise un moisi 22 à 30 % du temps selon la table, et 96 % du temps ou plus quand il est annoncé à 97 %. Mais ceux annoncés à 65 ou 75 % n'en visent un que 45 à 67 % du temps : les bots y sont trop sûrs d'eux.
+- **Les votes des sains** : de 19 à 42 % visent un moisi, 12 à 25 % un sain, le reste est blanc. Avant le moisi plus malin, 33 à 58 % visaient un moisi.
 
 ### Comment un bot soupçonne
 
@@ -55,6 +56,17 @@ Il passe en revue toutes les équipes de moisis possibles et se demande si chacu
 - les votes passés : un moisi vote rarement contre son complice.
 
 Il s'en sert pour voter, mais aussi pour répondre « C'est vrai » ou « C'est faux » quand il sait, demander « Où étais-tu ? » à qui ne l'a pas dit, et annoncer « Je soupçonne… ». Il vote blanc s'il n'est pas assez sûr ; le seuil dépend de son caractère, et baisse quand une perte de plus ferait perdre la partie. Le moisi accuse celui qui paraît le plus suspect aux yeux des autres, jamais son complice.
+
+### Comment joue le moisi
+
+Mesuré sur l'ancien moisi, quand son attaque n'était pas dénoncée : il était exclu 40 à 67 % des fois où il signalait lui-même le corps, 43 à 55 % quand il démentait quelqu'un, 33 à 40 % quand il mentait, et 20 à 27 % quand il disait vrai. Le nouveau en tire quatre règles :
+
+- **Mentir le moins possible.** Il dit où il est vraiment, sauf s'il est encore dans la pièce où il a attaqué. Il choisit alors une autre pièce, si possible une où il n'a croisé personne.
+- **Se taire plutôt que démentir** quand on l'a vu dans cette pièce.
+- **Rarement signaler sa victime.** Rarement et non jamais : sinon, avec un seul moisi, celui qui signale serait toujours innocent.
+- **Ne pas attaquer devant témoin**, sauf si une perte de plus fait gagner la partie. Les attaques vues par un sain passent de 5 à 11 % à 1 à 3 %.
+
+Essayé et abandonné, faute d'effet mesurable : calculer l'alibi le moins suspect, aller se montrer ailleurs, chercher les joueurs isolés, confirmer l'alibi du complice, voter plus vite. Attendre que personne ne soit passé récemment lui fait même perdre du temps : à 7 joueurs, les sains gagnent alors par les missions dans plus de 40 % des parties, contre environ 20 %.
 
 ### Ce que le socle a changé
 
