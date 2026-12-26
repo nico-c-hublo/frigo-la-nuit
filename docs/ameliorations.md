@@ -62,9 +62,29 @@ Douze parties terminées à quatre, trois humains et un bot, sur la vraie télé
 
 Deux des quatre victoires des sains viennent de ce téléphone muet : le moisi n'attaquait pas. **Les 8 victoires sur 12 ne disent donc rien de l'équilibre.**
 
+## Le nouveau vote, en cours d'analyse
+
+Depuis le 26 décembre 2026, toucher un visage demande tout de suite s'il faut voter contre lui (voir [historique.md](historique.md)). **On ne sait pas encore si cela suffit** : on l'essaiera sur plusieurs parties avant de changer quoi que ce soit.
+
+Pour l'instant, deux parties, avec un seul humain et huit bots, une en Contamination et une en Classique :
+
+- L'humain a voté à cinq réunions sur six, et **toujours « personne »**. Ce n'est pas une erreur d'appui, puisque ce choix se confirme aussi.
+- Après la partie en Classique, il a dit pourquoi : **il ne savait pas qui soupçonner**. Pourtant, quatre fois sur cinq, quelqu'un avait déjà été accusé avant son vote, dont une fois par un témoin de l'attaque.
+
+Voter se fait donc, mais choisir reste difficile. Deux parties d'une seule personne ne disent pas si c'est le jeu ou le hasard.
+
+À regarder dans les prochaines parties, entre humains surtout :
+
+- combien votent, et combien votent « personne » : lignes « ne vote pas » et « votes des sains » de `npm run stats` ;
+- remarque-t-on les accusations, et comprend-on qui accuse qui ?
+- se sert-on de la question posée après avoir accusé quelqu'un ? Personne ne l'a encore fait ;
+- les 25 dernières secondes, où il ne reste que les visages, aident-elles ? Elles n'ont servi qu'une fois, et le vote a encore été « personne », 5 s après leur début.
+
+Pistes, à ne pas coder avant : montrer sur chaque visage qui l'accuse, ou pouvoir changer son vote jusqu'à la fin de la réunion.
+
 ## Prochaines étapes du jeu
 
-- **D'abord : rejouer une soirée, et regarder si la réunion se comprend.** Les corrections sont faites (voir [historique.md](historique.md)), mais aucun humain ne les a essayées. À lire ensuite avec `npm run stats` et le tableau de bord :
+- **D'abord : rejouer une soirée, et regarder si la réunion se comprend.** Les corrections sont faites (voir [historique.md](historique.md)), mais un seul humain les a essayées, avec des bots : voir « Le nouveau vote, en cours d'analyse » plus haut. À lire ensuite avec `npm run stats` et le tableau de bord :
   - moins de deux humains sur dix qui ne votent pas ;
   - aucune alerte dans la seconde qui suit une attaque ;
   - des humains sains qui signalent un corps, et moins de sept parties sur douze sans réunion ;
