@@ -193,7 +193,7 @@ test('la règle « sans témoin » se choisit au salon, à la vue de tous, et re
   assert.deepEqual(known(), [false, false, false, false]);
   for (const value of [undefined, 1, 'oui', {}]) s.game.setUnseen(s.players[0], value);
   assert.equal(s.game.unseen, false);
-  s.game.setUnseen(s.players[2], true);
+  s.game.setUnseen(s.players[0], true);
   assert.deepEqual(known(), [true, true, true, true]);
   assert.equal(s.game.overview().unseen, true, 'la télé aussi');
   s.game.start();
@@ -203,6 +203,81 @@ test('la règle « sans témoin » se choisit au salon, à la vue de tous, et re
   s.wait(RESULT_MS);
   assert.equal(s.game.phase, 'lobby');
   assert.equal(s.game.unseen, true);
+});
+
+/** A lobby: `come(character, more)` brings someone in, and keeps what they were told last. */
+function lobby() {
+  let changes = 0;
+  const game = new Game({ now: () => 0, onRoster: () => (changes += 1) });
+  const come = (character, more) => {
+    let last;
+    const player = game.join({ name: character, character, ...more }, (m) => (last = m));
+    return player ?? last.t;
+  };
+  return { game, come, bot: (character) => come(character, { bot: true }), changes: () => changes };
+}
+
+test('le premier humain arrivé prépare la partie, et personne d’autre', () => {
+  const { game, come, bot } = lobby();
+  const robot = bot('maki');
+  assert.equal(game.chief, null, 'un bot ne prépare rien');
+  const [ana, bo] = [come('carotte'), come('lait')];
+  assert.equal(game.chief, ana);
+  for (const other of [robot, bo]) {
+    game.setMode(other, 'contamination');
+    game.setUnseen(other, true);
+  }
+  assert.deepEqual([game.mode.id, game.unseen], ['classic', false]);
+  game.setUnseen(ana, true);
+  game.setMode(null, 'contamination'); // the TV
+  assert.deepEqual([game.mode.id, game.unseen], ['contamination', true]);
+
+  game.disconnect(ana, true); // the phone went to sleep
+  assert.equal(game.chief, bo, 'le suivant prend le relais');
+  const back = come('carotte', { token: ana.token });
+  assert.equal(game.chief, back, 'le premier retrouve sa place en revenant');
+  game.disconnect(back, false);
+  assert.equal(come('carotte').rank > bo.rank, true, 'sans son jeton, c’est un nouveau venu');
+  assert.equal(game.chief, bo);
+});
+
+test('au salon, on change de personnage tant qu’un humain ne l’a pas', () => {
+  const { game, come, changes } = lobby();
+  const [ana] = [come('carotte'), come('lait'), come('tomate'), come('maki')];
+  const before = changes();
+  for (const wrong of ['lait', 'carotte', 'navet', '__proto__', null, undefined, 3]) game.setCharacter(ana, wrong);
+  assert.equal(ana.character, 'carotte');
+  assert.equal(changes(), before, 'rien n’a changé, personne n’est prévenu');
+  game.setCharacter(ana, 'oeuf');
+  assert.equal(game.roster()[0].character, 'oeuf');
+  assert.equal(changes(), before + 1);
+  assert.equal(typeof come('carotte'), 'object', 'le personnage laissé est libre');
+  game.start();
+  game.setCharacter(ana, 'chocolat');
+  assert.equal(ana.character, 'oeuf', 'plus une fois la partie lancée');
+});
+
+test('un bot laisse son personnage à un humain et en prend un autre', () => {
+  const { game, come, bot } = lobby();
+  const [zoe, tom] = [bot('maki'), bot('lait')];
+  assert.equal(bot('maki'), 'refused', 'mais pas à un autre bot');
+  assert.deepEqual(game.taken, []);
+  const ana = come('maki');
+  assert.equal(ana.character, 'maki', 'en arrivant');
+  game.setCharacter(ana, 'lait');
+  assert.equal(ana.character, 'lait', 'ou plus tard');
+  game.setCharacter(zoe, 'lait');
+  assert.deepEqual(game.taken, ['lait']);
+  const all = () => [...game.players.values()].map((p) => p.character);
+  assert.equal(new Set(all()).size, 3, `chacun le sien : ${all()}`);
+
+  for (const { id } of CHARACTERS) if (!all().includes(id)) bot(id);
+  assert.equal(game.players.size, 10);
+  assert.equal(come(tom.character), 'refused', 'à dix, il ne reste rien à donner au bot');
+  const wanted = tom.character;
+  game.setCharacter(ana, wanted);
+  assert.deepEqual([ana.character, tom.character], [wanted, 'lait'], 'à dix, on échange');
+  assert.equal(new Set(all()).size, 10);
 });
 
 test('faire coucou : de près, une main à la fois, et seulement sous les yeux de qui est là', () => {

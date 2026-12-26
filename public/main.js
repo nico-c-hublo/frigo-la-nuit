@@ -14,6 +14,7 @@ import { createInput } from './input.js';
 import { createMeeting } from './meeting.js';
 import { connect } from './net.js';
 import { deathNotice, resultNotice, roleNotice, turnNotice, verdictNotice } from './notices.js';
+import { createPicker } from './picker.js';
 import { object, spoken } from './pictograms.js';
 import { createRenderer } from './render.js';
 import { keepStill } from './still.js';
@@ -43,6 +44,8 @@ const hud = createHud({
   onStart: () => send({ t: 'start' }),
   onMode: (id) => send({ t: 'mode', id }),
   onRule: () => send({ t: 'unseen', id: !game.status.unseen }),
+  onBots: (count) => send({ t: 'bots', id: count }),
+  onSwap: () => openWardrobe(true),
   onSabotage(kind) {
     send({ t: 'sabotage', id: kind });
     toggleMap(false);
@@ -66,6 +69,8 @@ export const game = {
   sequence: 0,
   roster: new Map(),
   tv: false, // is there a screen for the whole room?
+  chief: null, // id of who prepares the round
+  crew: { bots: 0, most: 0 }, // the bots they have invited, and how many there may be
   bodies: [],
   waves: [], // [who, to whom] says hello
   person: null, // what the button for people does here, see shared/nearby.js
@@ -80,22 +85,11 @@ let roomPhase = 'lobby';
 
 // --- Join screen
 
-const buttons = new Map(
-  CHARACTERS.map(({ id, name }) => {
-    const button = document.createElement('button');
-    const image = document.createElement('img');
-    button.type = 'button';
-    image.src = `/sprites/${id}-idle.svg`;
-    image.alt = '';
-    button.append(image, name);
-    button.addEventListener('click', () => choose(id));
-    $('characters').append(button);
-    return [id, button];
-  }),
-);
+const picker = createPicker($('characters'), choose);
+let taken = new Set(); // the characters one cannot have: a bot gives its own up
 function choose(id) {
   choice = id;
-  for (const [key, button] of buttons) button.setAttribute('aria-pressed', key === id);
+  picker.show(choice, taken);
   updateJoin();
 }
 function updateJoin(message) {
@@ -133,8 +127,23 @@ function showJoin(message) {
   hideNotice();
   meeting.hide();
   work.close();
+  openWardrobe(false);
   updateJoin(message);
 }
+
+// --- Someone else, once in the lobby
+
+const wardrobe = createPicker($('wardrobe-foods'), (id) => {
+  send({ t: 'character', id });
+  openWardrobe(false);
+});
+function openWardrobe(value) {
+  if (value) input.release();
+  $('wardrobe').hidden = !value;
+}
+$('wardrobe').addEventListener('click', ({ target }) => {
+  if (target === $('wardrobe') || target.closest('#wardrobe-close')) openWardrobe(false);
+});
 
 // --- Full-screen notices
 
@@ -181,18 +190,24 @@ const send = connect({
     $('address').textContent = urls[0] ?? '';
     if (wanted) send({ t: 'join', ...wanted });
   },
-  roster({ phase, players, tv }) {
+  roster({ phase, players, tv, chief, taken: held }) {
     roomPhase = phase;
-    game.tv = tv;
-    game.roster = new Map(players.map((p) => [p.id, p]));
+    Object.assign(game, { tv, chief, roster: new Map(players.map((p) => [p.id, p])) });
     if (game.me && game.status.meeting) showMeeting();
-    const taken = new Set(players.map((p) => p.character));
-    for (const [id, button] of buttons) button.disabled = taken.has(id);
-    if (game.me) return;
-    if (!choice || taken.has(choice)) {
-      const free = CHARACTERS.filter((c) => !taken.has(c.id));
-      choose(free.length ? free[Math.floor(Math.random() * free.length)].id : null);
-    } else updateJoin();
+    const worn = new Set(players.map((p) => p.character));
+    // With ten players, there is nothing left for a bot to change into: only those who are in can swap.
+    taken = held && (game.me || worn.size < CHARACTERS.length) ? new Set(held) : worn;
+    if (game.me) {
+      if (!game.roster.has(game.me.id)) return;
+      wanted.character = myCharacter(); // the one to ask for again after a lost connection
+      return wardrobe.show(wanted.character, taken);
+    }
+    if (choice && !taken.has(choice)) return choose(choice);
+    const free = CHARACTERS.filter((c) => !worn.has(c.id));
+    choose(free.length ? free[Math.floor(Math.random() * free.length)].id : null);
+  },
+  lead(message) {
+    game.crew = message;
   },
   refused({ reason }) {
     showJoin(reason);
@@ -237,6 +252,7 @@ const send = connect({
     if (!message.sabotage || ghost) game.pushing = null;
     if (changed) {
       toggleMap(false);
+      openWardrobe(false);
       hideNotice();
       clearTimeout(deathTimer);
       input.enable(!seated);
@@ -286,6 +302,7 @@ const send = connect({
     game.me = null;
     input.enable(false);
     work.close();
+    openWardrobe(false);
   },
 });
 
@@ -388,6 +405,7 @@ addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     toggleMap(false);
     work.close();
+    openWardrobe(false);
   }
 });
 

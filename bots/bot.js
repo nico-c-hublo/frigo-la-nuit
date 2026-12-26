@@ -88,7 +88,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   function join() {
     joinAt = Infinity;
     const free = CHARACTERS.filter((c) => !self.faces.has(c.id));
-    if (free.length) send({ t: 'join', name: dice.pick(freeNames(self.names)), character: dice.pick(free).id });
+    if (free.length) send({ t: 'join', name: dice.pick(freeNames(self.names)), character: dice.pick(free).id, bot: true });
     else leave();
   }
 

@@ -17,7 +17,7 @@ export const SNAPSHOT_RATE = 20;
 const MAX_SOCKETS = 40;
 const HEARTBEAT_MS = 5000;
 const ABRUPT_CLOSE = 1006; // the connection dropped without a goodbye
-const FULL_WITH_BOTS = CHARACTERS.length - 1; // the bots of the TV always leave a character for whoever comes next
+const FULL_WITH_BOTS = CHARACTERS.length - 1; // the invited bots always leave a character for whoever comes next
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -31,6 +31,7 @@ const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];
 
 // What a player can ask for, besides moving. Each receives the player and the `id` of the message.
 export const ACTIONS = new Map([
+  ['character', (game, player, id) => game.setCharacter(player, id)],
   ['mode', (game, player, id) => game.setMode(player, id)],
   ['unseen', (game, player, on) => game.setUnseen(player, on)],
   ['start', (game) => game.start()],
@@ -136,7 +137,14 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     for (const socket of sockets.clients) send(socket, message);
     tellLeaders();
   };
-  const rosterMessage = () => ({ t: 'roster', phase: game.phase, players: game.roster(), tv: screens.size > 0 });
+  const rosterMessage = () => ({
+    t: 'roster',
+    phase: game.phase,
+    players: game.roster(),
+    tv: screens.size > 0,
+    chief: game.chief?.id ?? null,
+    ...(game.phase === 'lobby' && { taken: game.taken }),
+  });
   const overviewMessage = () => ({ t: 'overview', ...game.overview() });
   const filmMessage = () => ({ t: 'film', ...film.last });
   const game = new Game({
@@ -154,7 +162,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   const film = new Film({ game, tickMs: 1000 / SNAPSHOT_RATE });
   recorder?.watch(game);
 
-  // --- What the TV of this computer can ask for
+  // --- What the TV of this computer can ask for, and the first player for some of it
 
   const crew = createCrew({ url: () => `ws://127.0.0.1:${server.address().port}`, onChange: tellLeaders });
   const isWaiting = () => game.phase === 'lobby' || game.phase === 'over';
@@ -164,12 +172,16 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     if (isWaiting() && crew.wanted > roomForBots()) crew.invite(roomForBots());
   }
   function tellLeaders() {
-    for (const socket of leaders) send(socket, { t: 'lead', bots: crew.wanted, most: roomForBots(), canQuit: Boolean(onQuit) });
+    const { chief } = game;
+    const message = { t: 'lead', bots: crew.wanted, most: roomForBots() };
+    for (const socket of leaders) send(socket, { ...message, canQuit: Boolean(onQuit) });
+    for (const [socket, player] of seats) if (player === chief) send(socket, message);
+  }
+  function inviteBots(count) {
+    if (isWaiting() && Number.isInteger(count)) crew.invite(Math.max(0, Math.min(roomForBots(), count)));
   }
   const LEAD = new Map([
-    ['bots', (count) => {
-      if (isWaiting() && Number.isInteger(count)) crew.invite(Math.max(0, Math.min(roomForBots(), count)));
-    }],
+    ['bots', inviteBots],
     ['mode', (id) => game.setMode(null, id)],
     ['unseen', (on) => game.setUnseen(null, on)],
     ['start', () => game.start()],
@@ -188,6 +200,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     // The same player on a new connection: the old one no longer speaks for them.
     for (const [other, seated] of seats) if (seated === player) seats.delete(other);
     seats.set(socket, player);
+    if (player === game.chief) tellLeaders();
   }
 
   /** A page that shows the round to the whole room, without playing. */
@@ -240,6 +253,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       else if (leaders.has(socket)) LEAD.get(message?.t)?.(message.id);
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
+      else if (message?.t === 'bots') player === game.chief && inviteBots(message.id);
       else if (message?.t === 'think') recorder?.think(player, message);
       else if (message?.t === 'zoom') noteZoom(player, message.scale);
       else if (ACTIONS.has(message?.t)) {

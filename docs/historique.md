@@ -2,6 +2,26 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : le premier joueur prépare la partie
+
+**But** : tout le monde pouvait changer le mode et la règle, et les bots ne s'invitaient que depuis la télé ou un terminal. Une fois entré, on ne pouvait plus changer de personnage.
+
+**Fait**
+
+- Le premier humain arrivé porte une toque de cuisinier. Lui seul, avec la télé de l'ordinateur du jeu, choisit le mode, la règle et le nombre de bots. Les autres voient ses choix ; s'ils y touchent, on leur montre qui décide.
+- Au salon, le portrait en haut à gauche devient un bouton pour changer de personnage.
+- Un humain peut prendre le personnage d'un bot, en arrivant ou plus tard. Le bot en reçoit un autre, au hasard.
+- Quatre tests de plus.
+
+**Choix**
+
+- La télé garde ses pouvoirs : on peut toujours tout préparer à la manette.
+- Lancer la partie reste possible pour tous.
+- Un téléphone qui se met en veille au salon perd sa connexion : la toque passe au suivant, puis revient au premier avec lui.
+- Rien n'est marqué sur les personnages des bots, mais on peut les deviner puisqu'ils ne sont pas grisés. En partie, le serveur n'en dit plus rien.
+
+**Pas vérifié** : sur de vrais téléphones, et avec un enfant. Essayé avec trois pages de téléphone et une télé, dans un navigateur sans écran.
+
 ## 26 décembre 2026 : des bots au rythme des joueurs
 
 **But** : l'équilibre se mesure entre bots, et leurs gestes n'étaient que des estimations. Les 14 premières parties enregistrées permettent de les régler sur de vrais joueurs.

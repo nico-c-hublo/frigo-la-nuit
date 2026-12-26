@@ -223,12 +223,12 @@ label, legend { padding: 0; font-weight: 700; }
   user-select: text;
 }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-#characters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
-#characters button { padding: 4px 2px 6px; font: 700 13px/1.2 Nunito, system-ui, sans-serif; color: var(--ink); background: #fff; border-color: transparent; }
-#characters img { display: block; width: 100%; height: 76px; object-fit: contain; pointer-events: none; }
-#characters button[aria-pressed="true"] { border-color: var(--ink); background: var(--yolk); }
-#characters button:disabled { cursor: default; background: transparent; }
-#characters button:disabled img { opacity: 0.35; }
+.foods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.foods button { padding: 4px 2px 6px; font: 700 13px/1.2 Nunito, system-ui, sans-serif; color: var(--ink); background: #fff; border-color: transparent; }
+.foods img { display: block; width: 100%; height: 76px; object-fit: contain; pointer-events: none; }
+.foods button[aria-pressed="true"] { border-color: var(--ink); background: var(--yolk); }
+.foods button:disabled { cursor: default; background: transparent; }
+.foods button:disabled img { opacity: 0.35; }
 #message { min-height: 22px; margin: 8px 0; font-weight: 700; color: #9b1c12; }
 #enter { width: 100%; min-height: 52px; color: #fff; background: var(--ink); }
 #enter:disabled { opacity: 0.5; cursor: default; }
@@ -261,16 +261,16 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 @media (max-width: 480px) {
   #join-form { padding: 16px; }
-  #characters { gap: 4px; }
-  #characters img { height: 56px; }
-  #characters button { padding: 4px 0 6px; font-size: 10.5px; border-width: 2px; }
+  .foods { gap: 4px; }
+  .foods img { height: 56px; }
+  .foods button { padding: 4px 0 6px; font-size: min(10.5px, 2.75vw); letter-spacing: -0.02em; border-width: 2px; }
 }
 @media (max-height: 480px) and (min-width: 600px) {
   #join-form { width: min(820px, 100% - 24px); padding: 12px 18px; }
   h1 { font-size: 24px; }
-  #characters { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-  #characters img { height: 56px; }
-  #characters button { font-size: 11px; }
+  .foods { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  .foods img { height: 56px; }
+  .foods button { font-size: 11px; }
 }
 
 #lost {

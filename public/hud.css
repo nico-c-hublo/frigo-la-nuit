@@ -23,12 +23,16 @@
   gap: var(--gap);
 }
 #top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#me { position: relative; flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); border: 3px solid var(--ink); border-radius: 50%; background: var(--light); }
+#me { position: relative; flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; cursor: default; border: 3px solid var(--ink); border-radius: 50%; background: var(--light); }
 #me[data-pose="mould"] { background: #2f9e6b; }
 #me[data-pose="ghost"] { background: #9fd3e8; }
 #me[data-pose="frozen"] { background: #a9d8ea; }
 #me .sign { position: absolute; right: -10px; bottom: -8px; width: 34px; height: 34px; }
 #me img { width: 78%; height: 82%; object-fit: contain; }
+/* In the lobby, it is a button: to change character. */
+#me:enabled { display: flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 12px 0 8px; border-radius: 30px; pointer-events: auto; cursor: pointer; background: #fff; }
+#me:enabled img { width: calc(var(--round) * 0.7); }
+#me:enabled .sign { position: static; }
 #map-button { position: relative; flex: none; width: var(--round); height: var(--round); padding: 4px; pointer-events: auto; color: var(--ink); background: #fff; }
 #map-button[aria-pressed="true"] { background: var(--yolk); }
 #map-button .icon { display: block; width: 100%; height: 100%; }
@@ -39,7 +43,10 @@
 .cold::after { content: ''; position: absolute; right: -20px; top: 50%; width: 40px; height: 40px; translate: 0 -50%; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke-linecap='round'%3E%3Cpath d='M24 5V43M7.5 14.5L40.5 33.5M40.5 14.5L7.5 33.5' stroke='%2310242E' stroke-width='10'/%3E%3Cpath d='M24 5V43M7.5 14.5L40.5 33.5M40.5 14.5L7.5 33.5' stroke='%23BFE8FA' stroke-width='4.5'/%3E%3C/svg%3E"); }
 
 #crew { display: flex; gap: 4px; padding: 5px 8px; border-radius: 16px; background: rgb(12 28 37 / 0.85); }
-#crew > * { flex: 0 1 44px; width: 44px; min-width: 0; height: 46px; object-fit: contain; }
+#crew > * { position: relative; flex: 0 1 44px; width: 44px; min-width: 0; height: 46px; }
+#crew img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#crew .hat { position: absolute; left: 50%; top: -13px; width: 24px; height: 24px; translate: -50% 0; rotate: -8deg; }
+#crew > [data-me]::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: -4px; height: 4px; border-radius: 2px; background: var(--yolk); }
 
 /* The nights go by, up to the morning. */
 #night { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 3px solid var(--ink); border-radius: 14px; background: #29424e; }
@@ -100,6 +107,13 @@
 #start .icon { width: 44px; height: 44px; }
 #start:disabled { cursor: default; background: rgb(41 66 78 / 0.9); }
 #mode, #rule { gap: 2px 4px; padding: 6px; font-size: 14px; background: #fff; }
+/* For those who do not choose, it is only something to look at. */
+#lobby [aria-disabled="true"] { border-color: transparent; color: #fff; background: rgb(12 28 37 / 0.85); cursor: default; }
+#bots { display: grid; grid-template-columns: 56px 1fr 56px; gap: 6px; padding: 5px; border: 3px solid var(--ink); border-radius: 14px; background: var(--light); }
+#bots button { height: 48px; padding: 0; font-size: 30px; background: #fff; }
+#bots button:disabled { opacity: 0.35; cursor: default; }
+#bots output { display: flex; align-items: center; justify-content: center; gap: 4px; font: 600 24px/1 var(--title); color: var(--ink); }
+#bots .icon { width: 34px; height: 34px; }
 #rule[aria-pressed="true"] { background: var(--light); }
 #mode .icon, #rule .icon { position: relative; width: 38px; height: 38px; }
 #rule .over { position: absolute; inset: -5px; width: 48px; height: 48px; }
@@ -138,6 +152,9 @@
 .strip { padding: 8px 14px; }
 
 /* --- The panels */
+#wardrobe { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; background: rgb(12 28 37 / 0.6); }
+#wardrobe-panel { position: relative; width: min(640px, 100%); padding: 16px; border: 4px solid var(--ink); border-radius: 24px; color: var(--ink); background: var(--light); }
+#wardrobe-close { position: absolute; right: -4px; top: -56px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: var(--ink); background: #fff; }
 #task h2 { display: flex; margin: 0; }
 #task h2 img { width: 52px; height: 52px; object-fit: contain; }
 #task-text { display: flex; align-items: center; gap: 12px; }
@@ -191,6 +208,7 @@
 #blank-votes .icon { width: 28px; height: 28px; }
 .candidate .marks .exit { width: 26px; height: 27px; }
 @media (max-width: 480px) {
+  #wardrobe-panel { padding: 10px; }
   .candidate .marks { flex-direction: column; align-items: flex-end; }
   #meeting:not([data-hurry]) .candidate .marks .exit { width: 17px; height: 18px; }
 }
@@ -228,7 +246,8 @@
   #crew > * { width: 34px; height: 36px; }
   #start { min-height: 56px; }
   #lobby { grid-template-columns: auto auto; width: auto; }
-  #lobby button { padding-inline: 14px; }
+  #lobby > button { padding-inline: 14px; }
+  #wardrobe-panel { width: min(820px, 100%); }
   #toast { top: 40%; }
   #notice-strips .strip { padding: 3px 10px; }
   #notice-strips .strip > * { width: 34px; height: 36px; }

@@ -16,7 +16,7 @@
 <div id="hud" hidden>
   <div id="board">
     <div id="top">
-      <span id="me" role="img"></span>
+      <button id="me" type="button" disabled></button>
       <span id="cold" class="cold" role="img" hidden></span>
       <button id="map-button" type="button" aria-label="Carte" aria-pressed="false"></button>
     </div>
@@ -29,6 +29,11 @@
   <div id="bubbles" aria-hidden="true"></div>
   <div id="threats" role="group" aria-label="Sabotages" hidden></div>
   <div id="lobby" hidden>
+    <div id="bots" role="group" aria-label="Bots" hidden>
+      <button type="button" aria-label="Un bot de moins">−</button>
+      <output></output>
+      <button type="button" aria-label="Un bot de plus">+</button>
+    </div>
     <button id="mode" type="button"></button>
     <button id="rule" type="button" aria-pressed="false"></button>
     <button id="start" type="button"></button>
@@ -40,6 +45,15 @@
 </div>
 
 <p id="toast" role="status" hidden></p>
+
+<section id="wardrobe" role="dialog" aria-modal="true" aria-label="Changer de personnage" hidden>
+  <div id="wardrobe-panel">
+    <button id="wardrobe-close" type="button" aria-label="Fermer">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M5 5 L19 19 M19 5 L5 19"/></svg>
+    </button>
+    <div id="wardrobe-foods"></div>
+  </div>
+</section>
 
 <section id="task" aria-labelledby="task-title" hidden>
   <div id="task-panel">
