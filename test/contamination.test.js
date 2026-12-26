@@ -4,7 +4,7 @@ import { Film } from '../film.js';
 import { Game } from '../game.js';
 import { BELL, FROST, roomCentre, TILE } from '../shared/map.js';
 import { findPerson, findThing, tasksLeft } from '../shared/nearby.js';
-import { COLD_SHARE, CONTACT_MS, KILL_RANGE, LEARN_MS, LOOK, MEETING_MS, NIGHTS, NIGHT_MS, SPREAD_COOLDOWN_MS, TASKS_EACH, VERDICT_MS } from '../shared/rules.js';
+import { COLD_SHARE, CONTACT_MS, KILL_RANGE, LEARN_MS, LOOK, MEETING_MS, NIGHTS, NIGHT_MS, SPREAD_COOLDOWN_MS, TASKS_EACH, TURNED_COOLDOWN_MS, VERDICT_MS } from '../shared/rules.js';
 import { TASKS } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
 import { createReel } from '../public/tv/reel.js';
@@ -149,13 +149,65 @@ test('la victime l’apprend plus tard, sans savoir par qui, et change de camp a
   assert.equal(status.sick, undefined);
   assert.equal(status.source, n.source.id, 'un moisi sait qui est la souche');
   assert.deepEqual(status.mates, [n.source.id]);
-  assert.equal(status.cooldown, null, 'seule la souche contamine');
+  assert.equal(status.cooldown, TURNED_COOLDOWN_MS);
   assert.deepEqual(n.statusOf(n.source).mates, [victim.id]);
   assert.equal(n.statusOf(other).mould, false);
-  n.wait(30 * SECOND);
-  n.next(victim, other);
-  n.game.kill(victim, other.id);
-  assert.equal(n.kinds('contact').length, 1);
+});
+
+test('qui a changé de camp contamine à son tour, moins souvent que la souche', () => {
+  const n = night();
+  const [turned, victim, passer] = n.others;
+  n.wait(11 * SECOND);
+  n.contaminate(turned);
+  n.decide(null);
+  n.next(turned, victim);
+  n.game.kill(turned, victim.id);
+  assert.equal(n.kinds('contact').length, 1, 'pas dès le début de la nuit');
+  n.wait(TURNED_COOLDOWN_MS + 50);
+  const heard = [victim, passer].map((p) => p.inbox.filter((m) => m.t === 'status').length);
+  n.next(turned, victim);
+  n.game.kill(turned, victim.id);
+  assert.deepEqual(n.statusOf(turned).contact, { id: victim.id, left: CONTACT_MS });
+  assert.equal(n.statusOf(n.source).contact, null, 'c’est l’affaire de celui qui reste près');
+  n.wait(CONTACT_MS + 50);
+  assert.deepEqual(n.kinds('infect').map((e) => [e.who, e.target]), [[n.source.id, turned.id], [turned.id, victim.id]]);
+  for (const mould of [n.source, turned]) assert.deepEqual(n.statusOf(mould).marked, [victim.id], 'les moisis savent qui est contaminé');
+  assert.deepEqual([victim, passer].map((p) => p.inbox.filter((m) => m.t === 'status').length), heard, 'les autres, non');
+  assert.ok(Math.abs(n.statusOf(turned).cooldown - TURNED_COOLDOWN_MS) <= 50);
+  assert.ok(n.statusOf(n.source).cooldown < TURNED_COOLDOWN_MS - SPREAD_COOLDOWN_MS, 'la souche n’attend pas pour autant');
+
+  n.decide(turned);
+  assert.equal(n.game.phase, 'play', 'ce n’était pas la souche');
+  n.wait(TURNED_COOLDOWN_MS + 50);
+  n.next(turned, passer);
+  n.game.kill(turned, passer.id);
+  assert.equal(n.kinds('contact').length, 2, 'dans la glace, on ne contamine personne');
+});
+
+test('deux moisis à la fois : chacun le sien, et le plus rapide l’emporte sur le même', () => {
+  const n = night();
+  const [turned, ana, bob] = n.others;
+  n.wait(11 * SECOND);
+  n.contaminate(turned);
+  n.decide(null);
+  n.wait(TURNED_COOLDOWN_MS + 50);
+  n.next(n.source, ana);
+  n.next(turned, ana);
+  n.game.kill(n.source, ana.id);
+  n.wait(SECOND);
+  n.game.kill(turned, ana.id);
+  n.wait(CONTACT_MS - SECOND + 50);
+  assert.deepEqual(n.kinds('infect').slice(1).map((e) => [e.who, e.target]), [[n.source.id, ana.id]]);
+  assert.deepEqual(n.kinds('missed').map((e) => e.who), [turned.id]);
+  assert.equal(n.statusOf(turned).contact, null);
+  assert.equal(n.statusOf(turned).cooldown, 0, 'il peut aller voir quelqu’un d’autre');
+
+  n.next(turned, bob);
+  n.game.kill(turned, bob.id);
+  n.game.disconnect(turned, true);
+  n.wait(25 * SECOND);
+  assert.equal(n.game.players.has(turned.id), false);
+  assert.equal(n.game.phase === 'over', false, 'la partie continue sans lui');
 });
 
 test('qui ne le sait pas encore au moment de la réunion ne change pas de camp', () => {
@@ -356,15 +408,31 @@ test('des parties entières entre bots, sans fin bloquée, et la télé n’en d
     reel.advance(16);
     if (reel.isHalted && !wasHalted) halts += 1;
     wasHalted = reel.isHalted;
-    const spread = reel.spread();
-    if (spread) assert.ok(spread.u >= 0 && spread.u <= 1 && spread.after >= 0);
-    spreads += spread ? 1 : 0;
+    for (const { u, after } of reel.spreads()) {
+      assert.ok(u >= 0 && u <= 1 && after >= 0);
+      spreads += 1;
+    }
   }
   assert.ok(reel.isOver);
   assert.equal(halts, last.events.filter((e) => e.kind === 'ring').length);
   assert.ok(spreads > 0 && last.events.some((e) => e.kind === 'infect'));
   const { turned } = reel.germs();
   assert.equal(turned.size, last.events.filter((e) => e.kind === 'turn').length);
+});
+
+test('le film montre deux contaminations en même temps', () => {
+  const events = [{ n: 100, kind: 'infect', who: 1, target: 2, x: 0, y: 0 }, { n: 110, kind: 'infect', who: 3, target: 4, x: 0, y: 0 }];
+  const reel = createReel({ step: 100, frames: Array.from({ length: 200 }, () => [null, []]), events });
+  let most = 0;
+  const seen = new Set();
+  while (!reel.isOver) {
+    reel.advance(16);
+    const now = reel.spreads();
+    most = Math.max(most, now.length);
+    for (const { who, u } of now) if (u < 0.2) seen.add(who);
+  }
+  assert.equal(most, 2);
+  assert.deepEqual([...seen], [1, 3], 'chacune depuis son début');
 });
 
 test('la souche doit voir sa proie : pas à travers un mur', () => {

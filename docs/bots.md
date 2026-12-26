@@ -77,7 +77,8 @@ Essayé et abandonné, faute d'effet mesurable : calculer l'alibi le moins suspe
 - **Celui qui apprend sa contamination** cherche qui est resté près de lui 20 à 50 s plus tôt, et en oublie un sur trois environ. Six fois sur dix, il le dit à la réunion, même si un autre a déjà désigné le même joueur : c'est un témoignage de plus, pas une répétition.
 - **Chacun recoupe** ces témoignages avec ce qui lui est arrivé, et se méfie un peu plus de qui témoigne. Celui qui est allé au congélateur sans que la partie s'arrête est innocenté.
 - **On vote plus facilement** : à partir de 40 % de soupçon, puisqu'une nuit au congélateur coûte peu.
-- **La souche vise quelqu'un qui n'est pas seul**, pour que la victime hésite. Après 15 s sans trouver de groupe, elle se contente d'un joueur isolé.
+- **Un moisi vise quelqu'un qui n'est pas seul**, pour que la victime hésite, qu'il soit la souche ou un converti. Après 15 s sans trouver de groupe, il se contente d'un joueur isolé.
+- **Ils raisonnent comme si seule la souche contaminait.** Un témoignage tardif peut donc désigner un converti sans que les bots s'en méfient : à corriger si les parties entre humains montrent que cela compte.
 - **Un moisi accuse** le plus souvent quelqu'un qu'il vient de croiser.
 
     npm run bench -- 5,7,10 --rounds=200 --mode=contamination

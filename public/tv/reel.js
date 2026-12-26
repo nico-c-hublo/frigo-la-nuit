@@ -38,12 +38,11 @@ export function createReel({ step, frames, events }) {
     return { marked, turned };
   }
 
-  /** The contamination under way: {who, target, u, after}, see characters/moments.js, or null. */
-  function spread() {
-    const kill = killNear();
-    if (kill?.kind !== 'infect') return null;
-    const late = at - timeOf(kill);
-    return late < LANDS_MS ? { ...kill, u: Math.min(1, 1 + late / CONTACT_MS), after: Math.max(0, late / 1000) } : null;
+  /** The contaminations under way, one for each mould at most: [{who, target, u, after}], see characters/moments.js. */
+  function spreads() {
+    return kills
+      .filter((kill) => kill.kind === 'infect' && at >= timeOf(kill) - CONTACT_MS && at < timeOf(kill) + LANDS_MS)
+      .map((kill) => ({ ...kill, u: Math.min(1, 1 + (at - timeOf(kill)) / CONTACT_MS), after: Math.max(0, (at - timeOf(kill)) / 1000) }));
   }
 
   /** The bodies lying there: a meeting clears them. */
@@ -90,7 +89,7 @@ export function createReel({ step, frames, events }) {
     killNear,
     bodies,
     germs,
-    spread,
+    spreads,
     /** {sabotage, players}: between two pictures, everyone walks straight. */
     state() {
       const i = Math.min(frames.length - 1, Math.floor(at / step));

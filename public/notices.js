@@ -6,6 +6,7 @@ import { object, strip } from './pictograms.js';
 import { picture, tellResult, tellTurned, tellVerdict } from './tell.js';
 
 const DURATION_MS = 4500;
+const LONGER_MS = 7000; // more to look at, and in the middle of the round
 const chores = () => ['thermostat', 'bocaux', 'grille'].map(object);
 
 const other = (character) => picture(`${character === 'oeuf' ? 'carotte' : 'oeuf'}-idle`);
@@ -55,18 +56,20 @@ const sourceNotice = (character) => ({
   duration: DURATION_MS,
 });
 
-/** After a meeting, those who were contaminated change side. `source` and `mates` are {name, character}. */
+/** After a meeting, those who were contaminated change side: what they can do now, then with whom. `source` and `mates` are {name, character}. */
 export const turnNotice = ({ character, source, mates }) => ({
   art: [turningOf(character)],
   title: 'Moisi !',
   strips: [
+    strip(other(character), icon('go'), icon('sick')),
+    strip(icon('map'), icon('go'), icon('dark'), object('haute')),
     strip(icon('sick'), icon('go'), picture(`${source.character}-mould`), icon('heart')),
     ...(mates.length ? [strip(...mates.map((mate) => picture(`${mate.character}-mould`)), icon('heart'))] : []),
   ],
   text: `La souche, c’est ${source.name}.`,
-  spoken: 'Tu as changé de camp, jusqu’à la fin de la partie. Protège la souche du congélateur, et sabote le frigo. Tu ne peux contaminer personne.',
+  spoken: 'Tu as changé de camp, jusqu’à la fin de la partie. Reste trois secondes près de quelqu’un pour le contaminer à ton tour, et sabote le frigo depuis la carte. Protège la souche du congélateur.',
   tone: 'mould',
-  duration: DURATION_MS,
+  duration: LONGER_MS,
 });
 
 /** `counts`: do the tasks of this ghost still bring the fridge back to 4 °C? */

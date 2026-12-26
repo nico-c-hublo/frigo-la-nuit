@@ -17,7 +17,7 @@ const TRAIL_MS = 25_000; // how long a mould remembers where it saw someone
 const AVOID_MS = 6000; // how long a mould keeps away from the body it left…
 const AVOID = 13 * TILE; // … and how far
 const GROUP = 3.2 * TILE; // two people that close: the one who is contaminated will not know which of us it was
-const PATIENCE_MS = 15_000; // after which the source settles for someone on their own
+const PATIENCE_MS = 15_000; // after which they settle for someone on their own
 const CLOSE_REACH = 35; // units: objects cannot be approached much closer
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -118,11 +118,11 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     return { kind: 'hunt', target: prey.id, why, goal: prey };
   }
 
-  /** The source, in the contamination mode: someone in company, because a crowd hides it. */
+  /** The moulds, in the contamination mode: someone in company, because a crowd hides them. */
   function closeness() {
-    const { source, marked } = self.status;
+    const { marked } = self.status;
     const t = now();
-    if (source !== self.id || plan?.kind === 'hunt' || t < self.readyAt || t < weighAt) return null;
+    if (plan?.kind === 'hunt' || t < self.readyAt || t < weighAt) return null;
     const seen = strangers().filter((p) => !marked.includes(p.id)).sort((a, b) => gap(a, self.me) - gap(b, self.me));
     if (!seen.length) return null;
     weighAt = t + 350;

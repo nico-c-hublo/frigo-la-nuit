@@ -2,6 +2,26 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : les convertis contaminent aussi
+
+**But** : dans la première partie de Contamination avec un humain, celui-ci a changé de camp puis cherché à contaminer les autres. Son bouton ne faisait que coucou, et il n'a pas saboté une seule fois.
+
+**Fait**
+
+- Qui a changé de camp contamine comme la souche, avec le même bouton, mais toutes les 25 s au lieu de 12, et pas avant 25 s dans une nuit. Envoyer la souche au congélateur fait toujours gagner les sains.
+- Tous les moisis voient qui est déjà contaminé, pour ne pas s'y remettre à deux. Si deux moisis visent la même personne, le plus rapide l'emporte et l'autre peut repartir aussitôt.
+- L'annonce « Moisi ! » montre en dessins les deux pouvoirs, contaminer et saboter depuis la carte, et reste 7 s au lieu de 4,5. Un toucher la ferme toujours.
+- Le film de la télé montre plusieurs contaminations à la fois. `npm run bench` et `npm run stats` comptent celles des convertis.
+- Trois tests de plus.
+
+**Choix**
+
+- 25 s plutôt que 12 : entre bots, l'équilibre reste le même à la marge près, et la souche garde un rôle à part. Chiffres dans [ameliorations.md](ameliorations.md).
+- La victime ne reçoit toujours aucun message. Seuls les moisis en reçoivent un.
+- Le raisonnement des bots n'a pas changé : ils croient encore que tout vient de la souche.
+
+**Pas vérifié** : la nouvelle règle entre humains, et l'annonce avec un enfant.
+
 ## 26 décembre 2026 : de quoi comparer la prochaine soirée
 
 **But** : savoir si les corrections de la réunion ont servi. `npm run stats` comptait déjà ceux qui ne votent pas, mais pas le reste.

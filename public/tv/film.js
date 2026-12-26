@@ -156,9 +156,10 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
     const lying = bodies.map((body) => ({ y: body.y - 1, paint: () => cast.drawBody(ctx, body, size) }));
     for (const thing of [...lying, ...standing].sort((a, b) => a.y - b.y)) thing.paint();
 
-    const spread = reel.spread();
-    const [source, victim] = [spread?.who, spread?.target].map((id) => players.find((p) => p.id === id));
-    if (source && victim) cast.drawSpread(ctx, source, { ...victim, character: people.get(victim.id).character }, spread, size);
+    for (const spread of reel.spreads()) {
+      const [mould, victim] = [spread.who, spread.target].map((id) => players.find((p) => p.id === id));
+      if (mould && victim) cast.drawSpread(ctx, mould, { ...victim, character: people.get(victim.id).character }, spread, size);
+    }
 
     flashes = flashes.filter(({ since }) => now - since < FLASH_MS);
     for (const { x, y, since } of flashes) {

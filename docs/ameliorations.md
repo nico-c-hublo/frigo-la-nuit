@@ -86,22 +86,24 @@ Deux des quatre victoires des sains viennent de ce téléphone muet : le moisi n
 
 ## Le mode Contamination
 
-Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../README.md#le-mode-contamination). **Personne n'y a encore joué** : tout ce qui suit vient de parties entre bots.
+Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../README.md#le-mode-contamination). **Une seule partie avec un humain**, seul avec 8 bots, le jour même : une fois converti, il a cherché à contaminer, ce que les règles ne permettaient pas. Elles le permettent depuis, toutes les 25 s. Tous les chiffres qui suivent viennent de parties entre bots.
 
 | | 4 joueurs | 5 | 6 | 7 | 8 | 10 |
 |---|---|---|---|---|---|---|
-| Moisis gagnants | 32 % | 27 % | 38 % | 50 % | 47 % | 53 % |
-| Contaminations par partie | 1,9 | 2,5 | 3,3 | 4,2 | 4,8 | 6,1 |
-| dont devenus moisis | 0,4 | 0,8 | 1,4 | 2,0 | 2,5 | 3,2 |
-| Votes qui congèlent la souche | 19 % | 17 % | 11 % | 7 % | 6 % | 5 % |
-| Durée d'une réunion | 33 s | 37 s | 41 s | 46 s | 50 s | 58 s |
-| Durée médiane d'une partie | 6 min 47 | 7 min 04 | 7 min 21 | 7 min 39 | 7 min 55 | 8 min 28 |
+| Moisis gagnants | 24 % | 27 % | 45 % | 51 % | 49 % | 59 % |
+| Contaminations par partie | 1,8 | 2,6 | 3,9 | 5,0 | 6,1 | 7,8 |
+| dont par un converti | 0,1 | 0,4 | 0,9 | 1,5 | 1,9 | 2,9 |
+| dont devenus moisis | 0,4 | 0,8 | 1,6 | 2,3 | 3,0 | 3,7 |
+| Votes qui congèlent la souche | 20 % | 16 % | 11 % | 7 % | 4 % | 5 % |
+| Durée d'une réunion | 33 s | 37 s | 41 s | 45 s | 50 s | 58 s |
+| Durée médiane d'une partie | 6 min 44 | 7 min 04 | 7 min 22 | 7 min 39 | 7 min 56 | 8 min 29 |
 
-300 parties par case (`npm run bench -- 4,5,6,7,8,10 --mode=contamination --rounds=300`), soit une marge de 5 à 6 points sur les victoires.
+300 parties par case (`npm run bench -- 4,5,6,7,8,10 --mode=contamination --rounds=300`), soit une marge de 5 à 6 points sur les victoires. Quand seule la souche contaminait, les moisis gagnaient 32, 27, 38, 50, 47 et 53 % des parties : des écarts de 8 points au plus, à peu près la marge d'une telle comparaison.
 
-- **Équilibré à partir de 7, trop dur pour la souche en dessous**, surtout à 4 et 5. Leviers, tous dans `shared/rules.js` : `CONTACT_MS`, `SPREAD_COOLDOWN_MS`, `LEARN_MS`, `NIGHTS`, `COLD_SHARE`. À décider après des parties entre humains.
+- **Équilibré à partir de 6, trop dur pour la souche à 4 et 5.** Leviers, tous dans `shared/rules.js` : `CONTACT_MS`, `SPREAD_COOLDOWN_MS`, `TURNED_COOLDOWN_MS`, `LEARN_MS`, `NIGHTS`, `COLD_SHARE`. À décider après des parties entre humains.
 - **L'équilibre dépend beaucoup de ce que retiennent les joueurs.** Les bots oublient un contact sur trois environ, se taisent quatre fois sur dix et mentent souvent quand ils sont moisis. Ce sont des suppositions.
 - **Un contaminé sait qu'il va changer de camp.** Un humain pourrait commencer à aider les moisis avant l'heure, en se taisant ou en accusant quelqu'un d'autre. Les bots ne le font pas. À observer en premier.
+- **Les bots raisonnent comme si seule la souche contaminait.** Des humains comprendront peut-être que les contaminations tardives ne la désignent plus, ou au contraire s'y perdront.
 - **La foule protège la souche**, alors que le moisi du mode Classique cherche les joueurs isolés.
 - **Pistes écartées par la maquette** : remplacer simplement « éliminer » par « contaminer » (les moisis gagnent presque toujours), et se faire soigner par un autre joueur sans limite (ils gagnent moins de 20 % des parties).
 - **À regarder pendant une vraie partie** : comprend-on sans lire qu'on est contaminé, puis qu'on a changé de camp ? S'ennuie-t-on pendant une nuit au congélateur ? Quatre nuits, est-ce trop long pour un enfant ? Se penche-t-on sur l'écran du voisin quand le petit moisi apparaît ?

@@ -37,7 +37,7 @@
 - **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons suivent la même règle.
 - **Seule la télé de l'ordinateur du jeu commande.** `isAtHome()`, dans `server.js`, la reconnaît : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
-- **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Contaminer ne se voit que sur l'écran de la souche. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
+- **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Contaminer ne se voit que sur l'écran de celui qui le fait, et le résultat que sur ceux des moisis. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
 - **On doit pouvoir jouer dès 6 ans, sans lire.** Un dessin dit ce qu'un bouton va faire, un ou deux mots l'accompagnent au plus. La phrase entière reste pour les lecteurs d'écran (`spoken()` dans `public/pictograms.js`).
 - **Les deux boutons sont les mêmes pour tous.** Leur place et leur taille ne changent pas avec le rôle.
 - **Le jeu ne juge pas ce qui se dit.** Une phrase fausse passe comme une vraie, et l'aide-mémoire reste dans le navigateur : le serveur ne sait pas ce qu'un joueur a retenu.
@@ -106,7 +106,7 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | `welcome`, `refused` | réponse à `join` |
 | `roster` | la liste publique des joueurs, et `tv` : un écran est-il branché |
 | `state` | ce que le personnage voit, 20 fois par seconde. `waves` : les coucous en cours, quand il y en a |
-| `status` | rôle, phase, mode, règle choisie, missions, sabotage en cours, réunion : envoyé quand quelque chose change. En Contamination, aussi `night` pour tous, `source` pour les moisis, `marked` et `contact` pour la souche, `sick` pour qui se sait contaminé |
+| `status` | rôle, phase, mode, règle choisie, missions, sabotage en cours, réunion : envoyé quand quelque chose change. En Contamination, aussi `night` pour tous, pour les moisis `source`, `marked` (qui est contaminé) et `contact` (de qui on reste près), `sick` pour qui se sait contaminé |
 
 | Vers la télé | |
 |---|---|
