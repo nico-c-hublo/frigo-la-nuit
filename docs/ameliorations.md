@@ -45,7 +45,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
   | Un seul moisi à 8 | | | 12 % | |
 
   Il faudrait un réglage propre à chaque taille de table. À décider après des parties entre humains, qui mentiront et raisonneront autrement.
-- **La règle « sans témoin » ne déplace pas l'équilibre entre bots** : les moisis gagnent 59, 27, 86 et 59 % des parties à 5, 7, 8 et 10 joueurs avec elle, et 62, 28, 80 et 58 % sans (300 parties par case, marge de 4 à 6 points).
+- **La règle « sans témoin » ne déplace pas l'équilibre entre bots** : les moisis gagnent 59, 28, 85 et 62 % des parties à 5, 7, 8 et 10 joueurs avec elle, et 62, 28, 80 et 58 % sans (300 parties par case, marge de 4 à 6 points).
 - **Les victoires par missions restent rares** (24 % à 7, 7 % ou moins ailleurs). Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
