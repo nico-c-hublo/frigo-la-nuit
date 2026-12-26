@@ -3,23 +3,25 @@ import { roomCentre } from '/shared/map.js';
 import { createMemory } from '/shared/memory.js';
 import { TICK_RATE, step } from '/shared/movement.js';
 import { findPerson, findThing, repairsLeft, tasksLeft } from '/shared/nearby.js';
-import { LOOK, MEETING_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
+import { CONTACT_MS, LOOK, MEETING_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
 import { BULB } from '/shared/sabotage.js';
 import { ICE, TASKS } from '/shared/tasks.js';
+import { LEARN } from './characters/contamination/stage.js';
 import { createHud } from './hud.js';
 import { icon } from './icons.js';
 import { createInput } from './input.js';
 import { createMeeting } from './meeting.js';
 import { connect } from './net.js';
-import { deathNotice, resultNotice, roleNotice, verdictNotice } from './notices.js';
+import { deathNotice, resultNotice, roleNotice, turnNotice, verdictNotice } from './notices.js';
 import { object, spoken } from './pictograms.js';
 import { createRenderer } from './render.js';
-import { degrees } from './tell.js';
+import { degrees, picture as tellPicture } from './tell.js';
 import { createTracks } from './tracks.js';
 import { createWork } from './work.js';
 
 const STEP_MS = 1000 / TICK_RATE;
 const SNAP_DISTANCE = 60;
+const SPREAD_ENDS_MS = 700; // the end of its animation, once they are contaminated
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -37,6 +39,7 @@ const hud = createHud({
   onThing: use,
   onMap: () => toggleMap(),
   onStart: () => send({ t: 'start' }),
+  onMode: (id) => send({ t: 'mode', id }),
   onRule: () => send({ t: 'unseen', id: !game.status.unseen }),
   onSabotage(kind) {
     send({ t: 'sabotage', id: kind });
@@ -52,7 +55,7 @@ const work = createWork({
 });
 // To look at the fridge in the dark without a sabotage. It hides nothing more.
 const DARK = new URLSearchParams(location.search).has('nuit-noire');
-const LOBBY = { phase: 'lobby', unseen: false, ghost: false, mould: false, mates: [], tasks: [], sabotage: null, warmsAt: null, endsAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
+const LOBBY = { phase: 'lobby', mode: 'classic', unseen: false, ghost: false, mould: false, mates: [], marked: [], tasks: [], sabotage: null, warmsAt: null, endsAt: 0, nightEndsAt: 0, contactAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
 
 export const game = {
   me: null, // {id, position, previous, drift, facing, moving, look}
@@ -67,6 +70,7 @@ export const game = {
   thing: null, // … and the button for things
   pushing: null, // the handle of the door we lean on, until we move
   overview: false,
+  germs: { marked: new Map(), done: null, learntAt: null }, // for the animations of the contamination mode: see followGerms
 };
 let choice = null;
 let wanted = null; // {name, character, token} once we have asked to join
@@ -156,11 +160,13 @@ $('notice').addEventListener('pointerdown', () => noticeCanClose && hideNotice()
 const myCharacter = () => game.roster.get(game.me.id)?.character ?? wanted.character;
 
 const characterOf = (id) => game.roster.get(id)?.character;
+const personOf = (id) => game.roster.get(id) ?? { name: 'quelqu’un', character: 'carotte' };
 
 // --- Network
 
 let verdictTimer = null;
 let deathTimer = null;
+let isCured = false; // by the cold, at the last vote
 let version = null; // of the server this page came from
 
 const send = connect({
@@ -210,7 +216,9 @@ const send = connect({
       ...LOBBY,
       ...message,
       endsAt: now + message.left,
-      readyAt: now + (message.cooldown ?? 0),
+      nightEndsAt: now + (message.night?.left ?? 0),
+      contactAt: now + (message.contact?.left ?? 0) - CONTACT_MS,
+      readyAt: message.cooldown === null ? Infinity : now + (message.cooldown ?? 0),
       sabotageAt: now + (message.sabotageWait ?? 0),
       warmsAt: message.sabotage?.warms ? now + message.sabotage.warms : null,
       bellAt: now + (message.bell?.wait ?? 0),
@@ -229,6 +237,7 @@ const send = connect({
       input.enable(!seated);
       if (phase === 'play') memory.forget({ everything: before.phase === 'lobby' });
     }
+    followGerms(before, message, now);
     clearTimeout(verdictTimer);
     if (seated) {
       showMeeting();
@@ -236,10 +245,14 @@ const send = connect({
 
     if (phase === 'verdict') {
       const { verdict } = message.meeting;
-      verdictTimer = setTimeout(() => showNotice(verdictNotice(verdict, verdict.ejected === game.me?.id)), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
+      if (changed) isCured = Boolean(before.sick && !message.sick);
+      verdictTimer = setTimeout(() => showNotice(verdictNotice(verdict, verdict.ejected === game.me?.id, isCured)), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
     } else if (phase === 'over') showNotice(resultNotice(message.result, message.mould));
     else if (phase === 'play' && before.phase === 'lobby') {
-      showNotice(roleNotice({ character: myCharacter(), mould: message.mould, mates: game.status.mates.map(characterOf).filter(Boolean) }));
+      showNotice(roleNotice({ mode: message.mode, character: myCharacter(), mould: message.mould, mates: game.status.mates.map(characterOf).filter(Boolean) }));
+    } else if (phase === 'play' && message.mould && !before.mould) {
+      const mates = message.mates.filter((id) => id !== message.source).map(personOf);
+      showNotice(turnNotice({ character: myCharacter(), source: personOf(message.source), mates }));
     } else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(showNotice, REVEAL_MS, deathNotice(myCharacter())); // they see it happen first
     else if (phase === 'play' && !changed && before.iceUntil && !message.ice) {
       const delivered = message.tasks.find(([id]) => id === ICE)[1];
@@ -272,6 +285,30 @@ const send = connect({
 });
 
 const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id, tv: game.tv }, game.roster);
+
+/** In the contamination mode, what the server confided to us: whom we have contaminated, or that we are. */
+function followGerms(before, { phase, contact, marked = [], sick }, now) {
+  const { germs } = game;
+  if (phase !== 'play' || before.phase !== 'play') {
+    Object.assign(germs, { marked: new Map(marked.map((id) => [id, -Infinity])), done: null, learntAt: null });
+    return;
+  }
+  for (const id of marked) if (!germs.marked.has(id)) germs.marked.set(id, now);
+  if (before.contact && !contact) {
+    const { id } = before.contact;
+    const { name, character } = personOf(id);
+    const face = tellPicture(`${character}-idle`);
+    if (marked.includes(id)) {
+      germs.done = { id, at: now };
+      hud.toast(`${name} est contaminé, et n’en sait rien`, face, icon('sick'), icon('check'));
+    } else hud.toast(`Trop loin de ${name}, c’est raté`, face, icon('sick'), icon('no'));
+  }
+  if (sick && !before.sick) {
+    germs.learntAt = now;
+    const mine = myCharacter();
+    hud.toast('Tu es contaminé. Après la prochaine réunion, tu seras moisi.', tellPicture(`${mine}-idle`), icon('sick'), icon('go'), tellPicture(`${mine}-mould`));
+  }
+}
 
 /** What has just been repaired, or undone by the open door. The alarm itself is in hud.js. */
 function tellSabotage(before, { sabotage, tasks }) {
@@ -315,7 +352,7 @@ function toggleMap(value = !game.overview) {
 const REQUESTS = { bite: 'kill', alarm: 'report', wave: 'wave' };
 function meet() {
   const { person } = game;
-  if (person && hud.isSettled(performance.now())) send({ t: REQUESTS[person.does], id: person.id });
+  if (person && REQUESTS[person.does] && hud.isSettled(performance.now())) send({ t: REQUESTS[person.does], id: person.id });
 }
 function use() {
   if (!game.thing) return;
@@ -351,7 +388,7 @@ addEventListener('keydown', (event) => {
 
 function tick() {
   const { me } = game;
-  const { x, y } = input.read();
+  const { x, y } = game.status.frozen ? { x: 0, y: 0 } : input.read();
   me.previous = me.position;
   if (!x && !y) {
     if (me.moving) send({ t: 'input', s: ++game.sequence, x: 0, y: 0 });
@@ -384,6 +421,13 @@ function nextStop(repairs, tasks) {
   return places.toSorted((a, b) => gap(a) - gap(b))[0];
 }
 
+/** What goes from us to whoever we stay close to: {to: their id, u, after}, or null. See characters/moments.js. */
+function spreadAt(now) {
+  const { status: { contact, contactAt }, germs: { done } } = game;
+  if (contact) return { to: contact.id, u: Math.min(1, Math.max(0, (now - contactAt) / CONTACT_MS)), after: 0 };
+  return done && now - done.at < SPREAD_ENDS_MS ? { to: done.id, u: 1, after: (now - done.at) / 1000 } : null;
+}
+
 function frame(now) {
   const elapsed = Math.min(250, Math.max(0, now - last));
   last = now;
@@ -412,6 +456,11 @@ function frame(now) {
   const tasks = tasksLeft(status);
   const view = { ...game, now, players, character: me && myCharacter(), next: me && nextStop(repairs, tasks) };
   if (me) hud.update(view);
+  const { germs } = game;
+  for (const p of players) {
+    if (germs.marked.has(p.id)) p.marked = (now - germs.marked.get(p.id)) / 1000;
+    if (p.self && germs.learntAt && now - germs.learntAt < LEARN * 1000) p.learning = (now - germs.learntAt) / 1000;
+  }
   const limited = me && status.phase === 'play' && !status.ghost;
   const dark = status.sabotage?.kind === 'light';
   const healthySight = dark ? VISION.dark : VISION.healthy;
@@ -422,7 +471,8 @@ function frame(now) {
     markers: markers.map((marker) => ({ ...marker, near: marker.id === game.thing?.id })),
     camera,
     radius: limited ? (status.mould ? VISION.mould : healthySight) : null,
-    targetId: game.person?.does === 'bite' ? game.person.id : null,
+    targetId: ['bite', 'stay'].includes(game.person?.does) ? game.person.id : null,
+    spread: me && spreadAt(now),
     reportId: game.person?.does === 'alarm' ? game.person.id : null,
     stick: input.stick,
     reach: input.fullPush,

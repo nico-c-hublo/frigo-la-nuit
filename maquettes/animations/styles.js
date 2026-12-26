@@ -1,12 +1,14 @@
 // The four ways to animate, behind the same functions: the three styles come from the game itself.
 import { drawLayer, loadBin } from './characters/bin.js';
+import germsDemarche from './characters/contamination/demarche.js';
+import germsGelatine from './characters/contamination/gelatine.js';
+import germsPapier from './characters/contamination/papier.js';
 import { momentsOf } from './characters/moments.js';
 import { FOODS, drawPuppet } from './characters/puppet.js';
 import { clamp } from './characters/shapes.js';
 import * as demarche from './characters/styles/demarche.js';
 import * as gelatine from './characters/styles/gelatine.js';
 import * as papier from './characters/styles/papier.js';
-import * as contamination from './contamination.js';
 
 const images = {};
 const load = (name) => new Promise((resolve, reject) => {
@@ -35,14 +37,11 @@ function sprite(ctx, name, flip = 1) {
   ctx.restore();
 }
 
-/** The functions of the game, plus those of the contamination mode: see contamination.js. */
-const complete = (id, style) => ({
-  id, name: style.name, pose: style.live, ...momentsOf(style),
-  spread: contamination[id].spread,
-  marked: (ctx, actor, k, base) => drawPuppet(ctx, actor.food, contamination[id].marked(actor, k, base)),
-  learn: (ctx, actor, t, base) => drawPuppet(ctx, actor.food, contamination[id].learn(actor, t, base)),
-  turn: (ctx, food, t) => drawPuppet(ctx, food, contamination[id].turn(food, t)),
-  freeze: contamination[id].freeze,
+/** The functions of the game. `marked` and `learn` can also start from the pose of another style. */
+const complete = (id, style, germs) => ({
+  id, name: style.name, pose: style.live, ...momentsOf(style, germs),
+  marked: (ctx, actor, k, base) => drawPuppet(ctx, actor.food, germs.marked(actor, k, base)),
+  learn: (ctx, actor, t, base) => drawPuppet(ctx, actor.food, germs.learn(actor, t, base)),
 });
 
 export const STYLES = {
@@ -74,9 +73,9 @@ export const STYLES = {
       drawLayer(ctx, 'poubelle');
     },
   },
-  gelatine: complete('gelatine', gelatine),
-  demarche: complete('demarche', demarche),
-  papier: complete('papier', papier),
+  gelatine: complete('gelatine', gelatine, germsGelatine),
+  demarche: complete('demarche', demarche, germsDemarche),
+  papier: complete('papier', papier, germsPapier),
 };
-export { CONTACT, FREEZE, LEARN, TURN, night } from './contamination.js';
+export { CONTACT_S as CONTACT, FREEZE, LEARN, TURN, night } from './characters/contamination/stage.js';
 export const REVEAL = 0.9; // seconds: REVEAL_MS in shared/rules.js

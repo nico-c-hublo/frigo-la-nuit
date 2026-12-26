@@ -2,15 +2,15 @@
 // What depends on the mode (who attacks how, who wins) is in modes/.
 import { randomUUID } from 'node:crypto';
 import { classic } from './modes/classic.js';
+import { RULES } from './modes/index.js';
 import { isCharacter } from './shared/characters.js';
-import { BELL, ROOMS, SPAWNS, TILE } from './shared/map.js';
+import { BELL, FROST, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
 import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
-import { PHRASES, canAnswer } from './shared/speech.js';
+import { PHRASES, canAnswer, phrasesOf } from './shared/speech.js';
 import { ICE, TASKS, stopOf } from './shared/tasks.js';
 import {
   ANSWER_GAP_MS,
-  BELLS,
   BELL_DELAY_MS,
   BELL_RANGE,
   BLANK,
@@ -67,7 +67,7 @@ export class Game {
   phase = 'lobby'; // lobby -> play -> over -> lobby, with play -> meeting -> verdict -> play in between
   endsAt = 0;
   result = null;
-  meeting = null; // {caller, body, lines, voices: id -> {left, readyAt, answerAt, asked}, votes: voter id -> target id, verdict}
+  meeting = null; // {caller: null when the egg timer rang by itself, body, lines, voices: id -> {left, readyAt, answerAt, asked}, votes: voter id -> target id, verdict}
   unseen = false; // chosen in the lobby: a mould only attacks when no healthy player sees it
   broken = null; // the sabotage under way: {kind, since, warmsAt, heldSince, held}
   #repairs = []; // since the last meeting: {kind, by: [{name, character}]}
@@ -77,7 +77,9 @@ export class Game {
   #nextId = 1;
 
   /**
-   * `mode` is one of modes/. `onRoster` is called whenever the public list of players or the phase changes.
+   * `mode` is one of modes/: classic.js says what each must have. It may also have `isSilent` (nobody can see an
+   * attack), `start`, `tick`, `meet` and `resume`, told what happens, `about`, what one player alone may know, and
+   * `unmask`, what is said of each mould at the end. `onRoster` is called whenever the public list of players or the phase changes.
    * `onEvent` hears everything that happens, secrets included: it is for the dashboard only.
    */
   constructor({ mode = classic, now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
@@ -123,7 +125,8 @@ export class Game {
       credit: INPUT_BURST,
       creditAt: this.now(),
       mould: false,
-      ghost: false,
+      ghost: false, // out of the round
+      frozen: false, // … but only until the next meeting, and there for all to see
       readyAt: 0, // next possible attack
       revealedUntil: 0,
       wave: null, // {to: id, until}: the hand they are holding up
@@ -165,6 +168,10 @@ export class Game {
     this.#sendStatus(player);
   }
 
+  get moulds() {
+    return [...this.players.values()].filter((p) => p.mould);
+  }
+
   roster() {
     return [...this.players.values()].map(({ id, name, character }) => ({ id, name, character }));
   }
@@ -176,10 +183,11 @@ export class Game {
     return {
       phase: this.phase,
       left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - this.now())),
-      moulds: this.#moulds().length,
+      mode: this.mode.id,
       unseen: this.unseen,
       sabotage: this.#alarm(),
       ...(this.phase !== 'lobby' && { temperature: this.#temperature }),
+      ...this.mode.overview(this),
       ...(this.meeting && { meeting: this.#openMeeting() }),
       ...(this.phase === 'over' && { result: this.result }),
     };
@@ -191,15 +199,17 @@ export class Game {
     player.send({
       t: 'status',
       ...shared,
-      ghost: player.ghost,
+      ghost: player.ghost && !player.frozen,
+      ...(player.frozen && { frozen: true }),
       mould: player.mould,
       ...(player.mould && {
-        mates: this.#moulds().filter((p) => p !== player).map((p) => p.id),
-        cooldown: Math.max(0, Math.round(player.readyAt - now)),
+        mates: this.moulds.filter((p) => p !== player).map((p) => p.id),
+        cooldown: this.#cooldownOf(player),
         sabotageWait: Math.max(0, Math.round(this.#sabotageAt - now)),
       }),
+      ...(this.phase !== 'lobby' && this.phase !== 'over' && this.mode.about?.(this, player)),
       ...(this.phase === 'play' && {
-        bell: { left: player.bells, wait: Math.max(0, Math.round(this.#bellAt - now)) },
+        ...(this.mode.bells && { bell: { left: player.bells, wait: Math.max(0, Math.round(this.#bellAt - now)) } }),
         tasks: [...player.tasks],
         ice: Math.max(0, Math.round(player.iceUntil - now)),
       }),
@@ -207,6 +217,11 @@ export class Game {
         meeting: { ...shared.meeting, speak: this.#speechOf(player), mine: this.meeting.votes.get(player.id) ?? null },
       }),
     });
+  }
+
+  /** null for a mould that never attacks. */
+  #cooldownOf({ readyAt }) {
+    return readyAt === Infinity ? null : Math.max(0, Math.round(readyAt - this.now()));
   }
 
   /** Everyone hears about a sabotage, and which handles are held; never who did it. */
@@ -222,7 +237,7 @@ export class Game {
   #openMeeting() {
     const { caller, body, lines, votes, verdict } = this.meeting;
     return {
-      caller: { name: caller.name, character: caller.character },
+      caller: caller && { name: caller.name, character: caller.character },
       body,
       dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
       repairs: this.#repairs,
@@ -247,8 +262,8 @@ export class Game {
   }
 
   #sees(viewer, other) {
-    if (viewer === other || viewer.ghost || this.phase === 'lobby' || this.phase === 'over') return true;
-    if (other.ghost) return false;
+    if (viewer === other || (viewer.ghost && !viewer.frozen) || this.phase === 'lobby' || this.phase === 'over') return true;
+    if (other.ghost && !other.frozen) return false;
     if (this.phase !== 'play') return true;
     const sight = this.broken?.kind === 'light' ? VISION.dark : VISION.healthy;
     return canSeeCharacter(viewer.position, other.position, viewer.mould ? VISION.mould : sight);
@@ -262,7 +277,7 @@ export class Game {
       round(player.position.y),
       player.facing,
       now - player.lastMove < 150 ? 1 : 0,
-      player.ghost ? LOOK.ghost : now < player.revealedUntil ? LOOK.attacking : LOOK.normal,
+      player.frozen ? LOOK.frozen : player.ghost ? LOOK.ghost : now < player.revealedUntil ? LOOK.attacking : LOOK.normal,
       player.iceUntil ? 1 : 0,
     ];
   }
@@ -299,7 +314,7 @@ export class Game {
       players: [...this.players.values()].map((p) => [
         ...this.#appearance(p),
         p.work?.id ?? 0,
-        p.mould ? Math.max(0, Math.round(p.readyAt - now)) : 0,
+        p.mould ? (this.#cooldownOf(p) ?? 0) : 0,
         p.goneAt === null ? 0 : 1,
       ]),
       bodies: this.bodies.map((b) => [b.id, b.character, round(b.x), round(b.y)]),
@@ -316,7 +331,7 @@ export class Game {
     player.creditAt = now;
     if (player.credit < 1) return;
     player.credit -= 1;
-    if (this.phase === 'meeting' || this.phase === 'verdict') return; // everyone is seated
+    if (this.phase === 'meeting' || this.phase === 'verdict' || player.frozen) return; // everyone is seated
     const dx = cleanAxis(x);
     const dy = cleanAxis(y);
     if (!dx && !dy) {
@@ -329,8 +344,15 @@ export class Game {
     if (dx) player.facing = dx > 0 ? 1 : -1;
   }
 
-  /** A rule for the rounds to come, that anyone may change until the next one starts. */
-  /** `player` is null when the TV asks. */
+  /** The mode of the rounds to come, that anyone may change until the next one starts. `player` is null when the TV asks. */
+  setMode(player, id) {
+    if (this.phase !== 'lobby' || typeof id !== 'string' || !Object.hasOwn(RULES, id) || id === this.mode.id) return;
+    this.mode = RULES[id]();
+    this.onEvent('mode', { who: player?.id ?? null, mode: id });
+    this.#announce();
+  }
+
+  /** A rule, chosen in the same way. */
   setUnseen(player, on) {
     if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === this.unseen) return;
     this.unseen = on;
@@ -350,12 +372,13 @@ export class Game {
     this.#repairs = [];
     for (const player of players) {
       this.#reset(player);
-      player.bells = BELLS;
+      player.bells = this.mode.bells;
       player.mould = moulds.has(player);
       player.readyAt = now + FIRST_COOLDOWN_MS;
       player.tasks = new Map(this.#shuffle(Object.keys(TASKS)).slice(0, TASKS_EACH).map((id) => [id, false]));
     }
-    this.onEvent('start', { unseen: this.unseen });
+    this.mode.start?.(this);
+    this.onEvent('start', { mode: this.mode.id, unseen: this.unseen && !this.mode.isSilent });
     this.#announce();
   }
 
@@ -374,10 +397,8 @@ export class Game {
     if (!target || target.mould || target.ghost) return;
     if (!canSee(player.position, target.position, KILL_RANGE + TOLERANCE)) return;
     // Someone may have come in while the page still showed the way as clear: the button does what it does before witnesses.
-    if (this.unseen && this.#onlookers(player, target).some((p) => !p.mould)) return this.wave(player, targetId);
+    if (this.unseen && !this.mode.isSilent && this.#onlookers(player, target).some((p) => !p.mould)) return this.wave(player, targetId);
     this.mode.attack(this, player, target);
-    this.#sendStatus(target);
-    this.#sendStatus(player);
     this.#checkEnd();
   }
 
@@ -414,13 +435,31 @@ export class Game {
       y: round(target.position.y),
       witnesses: witnesses.map((p) => p.id),
     });
+    this.#sendStatus(target);
+    this.#sendStatus(player);
+  }
+
+  /** For the modes: out of the round until the next meeting, in a block of ice. */
+  freeze(player) {
+    Object.assign(player, { ghost: true, frozen: true });
+  }
+
+  /** For the modes: what this player knows has changed. */
+  tell(player) {
+    this.#sendStatus(player);
+  }
+
+  /** For the modes: a meeting that nobody has called. */
+  gather() {
+    this.onEvent('ring', {});
+    this.#meet(null, null);
   }
 
   // --- Tasks
 
   /** The mould may do everything the others do: only its result does not count. */
   #canWork(player, id) {
-    if (this.phase !== 'play' || player.tasks.get(id) !== false) return false;
+    if (this.phase !== 'play' || player.frozen || player.tasks.get(id) !== false) return false;
     return this.#reaches(player, stopOf(id, player.iceUntil > 0), WORK_RANGE);
   }
 
@@ -464,10 +503,9 @@ export class Game {
     this.#checkEnd();
   }
 
-  /** Of those whose tasks count, ghosts included, who are still in the game. */
+  /** From 0 to 1, ghosts included, but only with those who are still in the game. */
   #progress() {
-    const tasks = [...this.players.values()].filter((p) => this.mode.counts(p)).flatMap((p) => [...p.tasks.values()]);
-    return tasks.length ? tasks.filter(Boolean).length / tasks.length : 0;
+    return this.mode.progress([...this.players.values()]);
   }
 
   #realTemperature() {
@@ -573,12 +611,14 @@ export class Game {
   }
 
   #meet(caller, body) {
+    this.mode.meet?.(this);
+    for (const player of this.players.values()) if (player.frozen) Object.assign(player, { frozen: false, ghost: false });
     this.phase = 'meeting';
     this.endsAt = this.now() + MEETING_MS;
     this.#stopSabotage();
     this.#readThermometer();
     this.meeting = {
-      caller: { id: caller.id, name: caller.name, character: caller.character }, // they may leave before the end
+      caller: caller && { id: caller.id, name: caller.name, character: caller.character }, // they may leave before the end
       body: body && { name: body.name, character: body.character },
       lines: [], // {from, kind, player, room, yes: ids, no: ids}, player and room when the sentence has one
       voices: new Map(),
@@ -597,7 +637,7 @@ export class Game {
 
   /** A ready-made sentence, true or not: the game does not check it, and gives no sign of it. */
   say(player, said) {
-    if (this.phase !== 'meeting' || player.ghost || typeof said?.kind !== 'string' || !Object.hasOwn(PHRASES, said.kind)) return;
+    if (this.phase !== 'meeting' || player.ghost || !phrasesOf(this.mode.id).includes(said?.kind)) return;
     const { kind } = said;
     const { needs } = PHRASES[kind];
     const line = { from: player.id, kind };
@@ -663,16 +703,16 @@ export class Game {
     const most = Math.max(...tally.values());
     const leaders = [...tally.keys()].filter((id) => tally.get(id) === most);
     const ejected = leaders.length === 1 ? this.players.get(leaders[0]) : undefined;
-    if (ejected) this.mode.throwOut(ejected);
+    if (ejected) this.mode.throwOut(this, ejected);
+    const learnt = this.mode.reveal(this, ejected);
     this.meeting.verdict = {
       votes: [...votes],
       ejected: ejected?.id ?? null,
       name: ejected?.name, // they may close the page before the verdict is shown
       character: ejected?.character,
-      wasMould: ejected?.mould ?? null,
-      mouldsLeft: this.#moulds().filter((p) => !p.ghost).length,
+      ...learnt,
     };
-    this.onEvent('verdict', { ejected: ejected?.id ?? null, wasMould: ejected?.mould ?? null, votes: [...votes] });
+    this.onEvent('verdict', { ejected: ejected?.id ?? null, ...learnt, wasMould: ejected?.mould ?? null, votes: [...votes] });
     this.phase = 'verdict';
     this.endsAt = this.now() + VERDICT_MS;
     this.#announce();
@@ -685,7 +725,9 @@ export class Game {
     this.#repairs = [];
     this.#bellAt = now + BELL_DELAY_MS;
     this.#sabotageAt = now + FIRST_SABOTAGE_MS;
-    for (const mould of this.#moulds()) mould.readyAt = now + FIRST_COOLDOWN_MS;
+    for (const mould of this.moulds) mould.readyAt = now + FIRST_COOLDOWN_MS;
+    for (const player of this.players.values()) if (player.frozen) player.position = { ...FROST };
+    this.mode.resume?.(this);
     this.#checkEnd();
     if (this.phase !== 'play') return;
     this.onEvent('resume', {});
@@ -701,6 +743,7 @@ export class Game {
     if (this.phase === 'play') {
       this.#meltIce();
       if (this.broken?.kind === 'door') this.#watchDoor();
+      if (this.phase === 'play') this.mode.tick?.(this);
     } else if (this.phase === 'meeting' && (now >= this.endsAt || this.#everyoneVoted())) this.#closeVote();
     else if (this.phase === 'verdict' && now >= this.endsAt) this.#backToPlay();
     else if (this.phase === 'over' && now >= this.endsAt) this.#backToLobby();
@@ -717,14 +760,11 @@ export class Game {
 
   // --- Phases
 
-  #moulds() {
-    return [...this.players.values()].filter((p) => p.mould);
-  }
-
   #reset(player) {
     Object.assign(player, {
       mould: false,
       ghost: false,
+      frozen: false,
       revealedUntil: 0,
       wave: null,
       tasks: new Map(),
@@ -741,6 +781,7 @@ export class Game {
     const alive = [...this.players.values()].filter((p) => !p.ghost);
     const moulds = alive.filter((p) => p.mould).length;
     const outcome = this.mode.outcome({
+      game: this,
       healthy: alive.length - moulds,
       moulds,
       progress: this.#progress(),
@@ -758,7 +799,7 @@ export class Game {
     this.result = {
       winner,
       reason,
-      moulds: this.#moulds().map(({ name, character }) => ({ name, character })),
+      moulds: this.moulds.map((p) => ({ name: p.name, character: p.character, ...this.mode.unmask?.(p) })),
     };
     this.onEvent('end', { winner, reason });
     for (const player of [...this.players.values()]) if (player.goneAt !== null) this.players.delete(player.id);

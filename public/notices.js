@@ -1,15 +1,18 @@
 // The full-screen notices of the phone: a face, one word, and what it means in drawings.
 import { recipeOf } from '/shared/characters.js';
-import { binOf } from './characters/ejection.js';
+import { binOf, freezerOf, turningOf } from './characters/ejection.js';
 import { icon } from './icons.js';
 import { object, strip } from './pictograms.js';
-import { picture, tellResult, tellVerdict } from './tell.js';
+import { picture, tellResult, tellTurned, tellVerdict } from './tell.js';
 
 const DURATION_MS = 4500;
 const chores = () => ['thermostat', 'bocaux', 'grille'].map(object);
 
+const other = (character) => picture(`${character === 'oeuf' ? 'carotte' : 'oeuf'}-idle`);
+
 /** `mates`: the characters of the accomplices. */
-export function roleNotice({ character, mould, mates }) {
+export function roleNotice({ mode, character, mould, mates }) {
+  if (mode === 'contamination') return (mould ? sourceNotice : freshNotice)(character);
   if (!mould) {
     return {
       art: [picture(`${character}-idle`)],
@@ -24,7 +27,7 @@ export function roleNotice({ character, mould, mates }) {
     art: [picture(`${character}-mould`)],
     title: 'Moisi !',
     strips: [
-      strip(picture(`${character === 'oeuf' ? 'carotte' : 'oeuf'}-idle`), icon('go'), icon('bite')),
+      strip(other(character), icon('go'), icon('bite')),
       strip(icon('eye'), icon('never')),
       ...mates.map((mate) => strip(picture(`${mate}-mould`), icon('heart'))),
     ],
@@ -33,6 +36,38 @@ export function roleNotice({ character, mould, mates }) {
     duration: DURATION_MS,
   };
 }
+
+const freshNotice = (character) => ({
+  art: [picture(`${character}-idle`)],
+  title: 'Frais !',
+  strips: [strip(...chores(), icon('go'), icon('cold'), icon('sun')), strip(icon('mould'), icon('go'), icon('freezer'))],
+  spoken: 'Finis tes missions pour que le frigo soit froid au matin. Une souche contamine ceux qui restent près d’elle : trouvez-la, et envoyez-la au congélateur.',
+  tone: 'healthy',
+  duration: DURATION_MS,
+});
+
+const sourceNotice = (character) => ({
+  art: [picture(`${character}-mould`)],
+  title: 'La souche !',
+  strips: [strip(other(character), icon('go'), icon('sick')), strip(icon('freezer'), icon('never'))],
+  spoken: 'Reste trois secondes près de quelqu’un pour le contaminer. Tu es seul à le savoir. Évite le congélateur.',
+  tone: 'mould',
+  duration: DURATION_MS,
+});
+
+/** After a meeting, those who were contaminated change side. `source` and `mates` are {name, character}. */
+export const turnNotice = ({ character, source, mates }) => ({
+  art: [turningOf(character)],
+  title: 'Moisi !',
+  strips: [
+    strip(icon('sick'), icon('go'), picture(`${source.character}-mould`), icon('heart')),
+    ...(mates.length ? [strip(...mates.map((mate) => picture(`${mate.character}-mould`)), icon('heart'))] : []),
+  ],
+  text: `La souche, c’est ${source.name}.`,
+  spoken: 'Tu as changé de camp, jusqu’à la fin de la partie. Protège la souche du congélateur, et sabote le frigo. Tu ne peux contaminer personne.',
+  tone: 'mould',
+  duration: DURATION_MS,
+});
 
 /** `counts`: do the tasks of this ghost still bring the fridge back to 4 °C? */
 const ghostStrips = (character, counts) => [
@@ -49,8 +84,9 @@ export const deathNotice = (character) => ({
   duration: DURATION_MS,
 });
 
-/** `isMe`: we are the one thrown out. */
-export function verdictNotice(verdict, isMe) {
+/** `isMe`: we are the one thrown out. `isCured`: the cold has just rid us of what we had caught. */
+export function verdictNotice(verdict, isMe, isCured) {
+  if (verdict.isFrozen) return freezerNotice(verdict, isCured);
   const { ejected, name, character, wasMould, mouldsLeft } = verdict;
   const { title, text, tone } = tellVerdict(verdict);
   const left = Array.from({ length: mouldsLeft }, () => icon('mould'));
@@ -68,14 +104,33 @@ export function verdictNotice(verdict, isMe) {
   };
 }
 
+function freezerNotice(verdict, isCured) {
+  const { ejected, name, character, wasSource } = verdict;
+  const { title, text, tone } = tellVerdict(verdict);
+  const cured = isCured ? ' Le froid t’a guéri.' : '';
+  const told = { spoken: `${title}. ${text}${cured}`, tone };
+  if (ejected === null) return { ...told, art: [icon('freezer')], title: 'Personne', strips: [strip(icon('sick'), icon('ask'))] };
+  return {
+    ...told,
+    art: [freezerOf(character)],
+    title: name,
+    strips: [
+      strip(picture(`${character}-idle`), icon('freezer'), icon('moon')),
+      strip(icon('sick'), icon(wasSource ? 'check' : 'ask')),
+      ...(isCured ? [strip(icon('sick'), icon('go'), icon('cold'), icon('check'))] : []),
+    ],
+  };
+}
+
 export function resultNotice(result, isMould) {
+  const source = result.moulds.find((m) => m.isSource);
   const { title, text, tone } = tellResult(result);
   const won = (result.winner === 'mould') === isMould;
   return {
     art: result.moulds.map((m) => picture(`${m.character}-mould`)),
     title: won ? 'Gagné !' : 'Perdu !',
     strips: [strip(icon(result.winner === 'mould' ? 'mould' : 'cold'), icon('check'))],
-    text: result.moulds.map((m) => m.name).join(' · '),
+    text: source ? `La souche : ${source.name}\n${tellTurned(result.moulds)}`.trimEnd() : result.moulds.map((m) => m.name).join(' · '),
     spoken: `${title}. ${text}`,
     tone,
   };

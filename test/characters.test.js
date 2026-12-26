@@ -42,7 +42,8 @@ test('chaque style anime les dix personnages, à chaque moment du jeu', async ()
   assert.deepEqual(Object.keys(FOODS), CHARACTERS.map(({ id }) => id));
   // The last two are kept for later: this is what keeps them working.
   for (const style of ['demarche', 'calme', 'gelatine', 'papier']) {
-    const moments = momentsOf(await import(`../public/characters/styles/${style}.js`));
+    const { default: germs } = await import(`../public/characters/contamination/${style}.js`);
+    const moments = momentsOf(await import(`../public/characters/styles/${style}.js`), germs);
     for (const food of Object.values(FOODS)) {
       const draws = (what, draw) => {
         const ctx = paper();
@@ -53,12 +54,22 @@ test('chaque style anime les dix personnages, à chaque moment du jeu', async ()
       for (let i = 0; i < 240; i++) {
         const isMoving = i % 120 < 60;
         actor.update(1 / 60, isMoving, isMoving ? 2 : 0, i < 90 ? 1 : -1);
-        if (i % 7 === 0) draws('courir', (ctx) => moments.live(ctx, actor));
+        if (i % 7) continue;
+        draws('courir', (ctx) => moments.live(ctx, actor));
+        draws('porter le petit moisi', (ctx) => moments.live(ctx, actor, { marked: i / 60 }));
+        draws('se découvrir contaminé', (ctx) => moments.live(ctx, actor, { learning: i / 60 }));
+        draws('passer la nuit au frais', (ctx) => moments.frozen(ctx, actor));
       }
       let blank = 0;
       for (let t = 0; t < 4.5; t += 0.05) {
         if (t < 0.9) draws('attaquer', (ctx) => moments.strike(ctx, food, t, { gap: -150, rise: 60 }));
         draws('hanter', (ctx) => moments.ghost(ctx, food, t));
+        draws('devenir moisi', (ctx) => moments.turn(ctx, food, t));
+        draws('entrer au congélateur', (ctx) => moments.freeze(ctx, food, t));
+        const [u, after] = [Math.min(1, t / 3), Math.max(0, t - 3)];
+        const crossing = paper();
+        moments.spread(crossing, food, FOODS.oeuf, { u, after, a: { x: 100, y: 220 }, b: { x: 320, y: 180 }, t });
+        if (t > 0.5 && t < 2.5) assert.ok(crossing.strokes.length > 10, `${style}, ${food.id} : contaminer`);
         const [body, bin] = [paper(), paper()];
         moments.fall(body, food, t, { side: 1, gap: 150 });
         moments.bin(bin, food, t);
@@ -121,4 +132,18 @@ test('le tueur passe devant sa victime, et rien ne distingue un moisi le reste d
   const attack = scene(LOOK.attacking);
   assert.notEqual(attack.picture, scene(LOOK.normal).picture);
   assert.ok(attack.depth > 0, 'devant sa victime');
+});
+
+test('dans la glace, on ne distingue pas un moisi, et seul l’écran de la source montre qui est contaminé', () => {
+  const picture = (extra, also) => {
+    const cast = createCast();
+    const someone = person(1, extra);
+    cast.update([someone], [], 1);
+    return drawn((ctx) => cast.draw(ctx, someone, { also }));
+  };
+  const free = picture({});
+  const inIce = picture({ look: LOOK.frozen });
+  assert.notEqual(inIce, free);
+  assert.equal(picture({ look: LOOK.frozen, mould: true }), inIce);
+  assert.notEqual(picture({}, { marked: 2 }), free, 'l’appelant dit qui est contaminé, d’après ce que le serveur lui a confié');
 });

@@ -169,7 +169,7 @@ function showHeader(state) {
   $('gauge').setAttribute('aria-label', `${degrees(state.temperature)}, de ${WARM} à ${COLD} °C`);
 
   const camps = [...state.players].sort((a, b) => a.mould - b.mould || a.ghost - b.ghost);
-  const key = camps.map((p) => `${p.id}${p.ghost}`).join();
+  const key = camps.map((p) => `${p.id}${p.ghost}${p.mould}`).join();
   if ($('camps').dataset.key !== key) {
     $('camps').dataset.key = key;
     const firstMould = camps.find((p) => p.mould);
@@ -183,7 +183,7 @@ function showHeader(state) {
     );
   }
   const margin = state.healthy - state.moulds;
-  setText($('margin'), state.moulds && margin > 0 ? `Encore ${plural(margin, 'perte')} chez les sains et les moisis gagnent` : '');
+  setText($('margin'), state.mode === 'contamination' ? '' : state.moulds && margin > 0 ? `Encore ${plural(margin, 'perte')} chez les sains et les moisis gagnent` : '');
 }
 
 function showRounds() {
@@ -213,7 +213,7 @@ function showRounds() {
       button.setAttribute('aria-pressed', round.id === watched.id);
       const [day, time] = round.id.split('_');
       const result = { mould: 'les moisis ont gagné', healthy: 'les sains ont gagné' }[round.winner] ?? 'interrompue';
-      button.title = `Partie du ${day.split('-').reverse().slice(0, 2).join('/')} à ${time.slice(0, 5).replace('-', ':')}, ${result}. ${round.reason} ${plural(round.players, 'joueur')}, ${plural(round.kills, 'élimination')}, ${plural(round.meetings, 'réunion')}.`;
+      button.title = `Partie du ${day.split('-').reverse().slice(0, 2).join('/')} à ${time.slice(0, 5).replace('-', ':')}, ${result}. ${round.reason} ${plural(round.players, 'joueur')}, ${round.mode === 'contamination' ? plural(round.infections, 'contamination') : plural(round.kills, 'élimination')}, ${plural(round.meetings, 'réunion')}.`;
       if (round.winner === 'mould') button.append(picture(`${round.moulds[0]}-mould`));
       else if (round.winner) button.append(picture('decor/thermostat'));
       button.append(round.winner ? clock(round.duration) : 'Interrompue');

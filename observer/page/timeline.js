@@ -19,6 +19,8 @@ const YOLK = '#FFB703';
 const DANGER = '#EB6263';
 const PANEL = '#132A36';
 const BLUE = '#338CED';
+const MOULD = '#1F9D62';
+const ICE = '#A9D8EA';
 const BARS = {
   [ACTIVITY.still]: { colour: '#6F93A3', thick: 1 },
   [ACTIVITY.walk]: { colour: '#6F93A3', thick: 4 },
@@ -132,7 +134,7 @@ export function createTimeline(canvas, tip, stamp, { onSeek, onSelect }) {
       ctx.fillRect(4, top, width - 8, LANE);
     }
     const dead = own.diedAt <= cursor;
-    stamp(ctx, `${player.character}-${player.mould ? 'mould' : dead ? 'ghost' : 'idle'}`, 12, top + 0.5, 19, 20);
+    stamp(ctx, `${player.character}-${recording.isMould(player.id, cursor) ? 'mould' : dead ? 'ghost' : 'idle'}`, 12, top + 0.5, 19, 20);
     ctx.font = `600 13px ${TITLE_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -166,8 +168,19 @@ export function createTimeline(canvas, tip, stamp, { onSeek, onSelect }) {
         ctx.fillStyle = YOLK;
         ctx.fillRect(x - 1, AXIS, 2, height - AXIS - 4);
         dot(x, row(entry.who), 5, YOLK);
+      } else if (entry.kind === 'infect') {
+        const [y1, y2] = [row(entry.who), row(entry.target)];
+        ctx.fillStyle = MOULD;
+        ctx.fillRect(x - 1, Math.min(y1, y2), 2, Math.abs(y2 - y1));
+        dot(x, y1, 4, MOULD);
+        dot(x, y2, 6, MOULD);
+      } else if (entry.kind === 'turn') {
+        face(x, row(entry.who), recording.players.get(entry.who), 'mould');
+      } else if (entry.kind === 'ring') {
+        ctx.fillStyle = YOLK;
+        ctx.fillRect(x - 1, AXIS, 2, height - AXIS - 4);
       } else if (entry.kind === 'verdict' && entry.ejected !== null) {
-        face(x, row(entry.ejected), recording.players.get(entry.ejected), entry.wasMould ? 'mould' : 'dead');
+        face(x, row(entry.ejected), recording.players.get(entry.ejected), entry.wasMould ? 'mould' : entry.isFrozen ? 'idle' : 'dead', entry.isFrozen ? ICE : undefined);
       }
     }
   }
@@ -180,8 +193,8 @@ export function createTimeline(canvas, tip, stamp, { onSeek, onSelect }) {
     ctx.strokeStyle = PANEL;
     ctx.stroke();
   }
-  function face(x, y, player, pose) {
-    dot(x, y, 10, '#fff');
+  function face(x, y, player, pose, colour = '#fff') {
+    dot(x, y, 10, colour);
     stamp(ctx, `${player.character}-${pose}`, x - 8, y - 8.5, 16, 16.7);
   }
 

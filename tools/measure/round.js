@@ -9,9 +9,10 @@ const STILL = 0.5; // units: hardly moved since the last frame; one walks 6 in a
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** `isMould(id)` tells who is who. `round` is up to date at any time. */
+/** `isMould(id)` tells who is who; those who turn on the way are counted here. `round` is up to date at any time. */
 export function createTally(isMould) {
   const round = {
+    mode: 'classic',
     duration: 0,
     winner: null, // 'mould', 'healthy', or null for a round that does not end
     byTasks: false,
@@ -19,18 +20,23 @@ export function createTally(isMould) {
     seen: 0, // kills with a witness, the other mould aside
     frozen: 0, // moulds that stood by the body
     meetings: 0,
-    ejected: { mould: 0, healthy: 0, nobody: 0 },
+    ejected: { mould: 0, healthy: 0, nobody: 0 }, // in the contamination mode, « mould » is the source, here and below
     votes: { mould: 0, healthy: 0, blank: 0 }, // those of the healthy
     talks: [], // how long each meeting lasted, until the votes are shown
     sentences: 0,
     gaps: [], // between a sentence and the one before it, whoever said them
     answers: 0, // « C’est vrai » and « C’est faux »
+    infected: 0,
+    turned: 0,
     sabotages: 0,
     works: 0, // tasks begun
     shared: 0, // while someone else was already at the same one
     refused: 0, // tasks said to be finished, and were not
     stuck: 0,
   };
+  const turned = new Set();
+  /** Those to be found: once turned, one is only an accomplice. */
+  const isSought = (id) => isMould(id) && !turned.has(id);
   let strikes = []; // moulds that have not moved since they attacked: {who, at, x, y}
   let players = []; // as of the last frame
   let metAt = null;
@@ -38,6 +44,12 @@ export function createTally(isMould) {
   const pushes = new Map(); // id -> {x, y, since}: where they are pushing without moving
 
   const EVENTS = {
+    start: (at, { mode = 'classic' }) => (round.mode = mode),
+    infect: () => (round.infected += 1),
+    turn(at, { who }) {
+      round.turned += 1;
+      turned.add(who);
+    },
     kill(at, { who, witnesses }) {
       round.kills += 1;
       if (witnesses.some((id) => !isMould(id))) round.seen += 1;
@@ -45,17 +57,18 @@ export function createTally(isMould) {
     },
     report: (at) => meet(at),
     bell: (at) => meet(at),
+    ring: (at) => meet(at),
     say(at) {
       round.sentences += 1;
       if (saidAt !== null) round.gaps.push(at - saidAt);
       saidAt = at;
     },
     answer: () => (round.answers += 1),
-    verdict(at, { ejected, wasMould, votes }) {
+    verdict(at, { ejected, votes }) {
       if (metAt !== null) round.talks.push(at - metAt);
-      round.ejected[ejected === null ? 'nobody' : wasMould ? 'mould' : 'healthy'] += 1;
+      round.ejected[ejected === null ? 'nobody' : isSought(ejected) ? 'mould' : 'healthy'] += 1;
       for (const [voter, target] of votes) {
-        if (!isMould(voter)) round.votes[target === BLANK ? 'blank' : isMould(target) ? 'mould' : 'healthy'] += 1;
+        if (!isMould(voter) && !turned.has(voter)) round.votes[target === BLANK ? 'blank' : isSought(target) ? 'mould' : 'healthy'] += 1;
       }
     },
     sabotage: () => (round.sabotages += 1),
@@ -116,7 +129,7 @@ const share = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
 export const split = (values) => (total(values) ? `${values.map((n) => share(n, total(values))).join(', ')} %` : '–');
 export const median = (values) => values.toSorted((a, b) => a - b)[values.length >> 1];
 
-/** Several rounds in a few lines, for a table: name of the line -> text or number. */
+/** Several rounds of the same mode in a few lines, for a table: name of the line -> text or number. */
 export function summary(rounds) {
   const over = rounds.filter((r) => r.winner);
   const sum = (value) => total(rounds.map(value));
@@ -132,22 +145,24 @@ export function summary(rounds) {
     return times.length ? `${(median(times) / 1000).toFixed(1)} s` : '–';
   };
   const perMeeting = (value) => (sum((r) => r.meetings) ? (sum(value) / sum((r) => r.meetings)).toFixed(1) : '–');
+  const isSpreading = rounds[0].mode === 'contamination';
   return {
     'moisis gagnants': isFew ? `${wins} sur ${over.length}` : `${Math.round(100 * won)} % ± ${margin}`,
     'par missions': isFew ? `${byTasks} sur ${over.length}` : `${share(byTasks, over.length)} %`,
     'durée médiane': over.length ? `${Math.round(median(over.map((r) => r.duration)) / 1000)} s` : '–',
-    éliminations: each((r) => r.kills),
-    'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %`,
+    ...(isSpreading
+      ? { contaminations: each((r) => r.infected), 'dont devenus moisis': each((r) => r.turned) }
+      : { éliminations: each((r) => r.kills), 'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %` }),
     réunions: each((r) => r.meetings),
     'durée d’une réunion': middle((r) => r.talks),
     'phrases par réunion': perMeeting((r) => r.sentences),
     'entre deux phrases': middle((r) => r.gaps),
     'vrai ou faux par réunion': perMeeting((r) => r.answers),
-    'exclus : moisi, sain, personne': split(['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]))),
-    'votes des sains : moisi, sain, blanc': split(['mould', 'healthy', 'blank'].map((who) => sum((r) => r.votes[who]))),
+    [isSpreading ? 'congelés : souche, autre, personne' : 'exclus : moisi, sain, personne']: split(['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]))),
+    [`votes des sains : ${isSpreading ? 'souche, autre' : 'moisi, sain'}, blanc`]: split(['mould', 'healthy', 'blank'].map((who) => sum((r) => r.votes[who]))),
     sabotages: each((r) => r.sabotages),
     'missions en double': `${share(sum((r) => r.shared), sum((r) => r.works))} %`,
-    'figé après une attaque *': per100((r) => r.frozen),
+    ...(!isSpreading && { 'figé après une attaque *': per100((r) => r.frozen) }),
     'fausse fin de mission *': per100((r) => r.refused),
     'bloqué contre un mur *': per100((r) => r.stuck),
     'sans fin': rounds.length - over.length,

@@ -41,7 +41,7 @@ La télé branchée sur l'ordinateur du jeu se pilote à la manette, au clavier 
 | | Manette | Clavier |
 |---|---|---|
 | Changer de ligne | Haut, bas | ↑ ↓ |
-| Nombre de bots, règle « sans témoin » | Gauche, droite, A | ← → Entrée |
+| Nombre de bots, mode de jeu, règle « sans témoin » | Gauche, droite, A | ← → Entrée |
 | Lancer la partie | Start | S |
 | Passer le film | A, B ou Start | Entrée ou Échap |
 | Tout arrêter, avec `npm run tv` | Select + Start | Échap |
@@ -65,11 +65,13 @@ La première commande remplace `npm start` et ajoute un tableau de bord sur http
 
 Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 
-`npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage. Avec `-- --unseen`, elles se jouent avec la règle « sans témoin ».
+`npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage. Avec `-- --unseen`, elles se jouent avec la règle « sans témoin » ; avec `-- --mode=contamination`, dans ce mode.
 
-`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots. Les parties jouées « sans témoin » y sont comptées à part.
+`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots. Les parties jouées « sans témoin » et celles du mode Contamination y sont comptées à part.
 
 ## Règles
+
+Le mode se choisit au salon, sur la télé ou sur un téléphone, et reste le même jusqu'à ce que quelqu'un le change. Voici les règles du mode Classique ; celles du mode Contamination sont juste après.
 
 - 4 joueurs au minimum, 10 au maximum. Un moisi, deux à partir de 8 joueurs.
 - Chacun voit autour de soi, pas à travers les murs. Le moisi voit un peu plus loin.
@@ -87,6 +89,19 @@ Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [doc
 - Les éliminés deviennent des fantômes : ils voient tout et traversent les murs.
 - On n'entre pas en cours de partie. Après une coupure de réseau, on a 20 secondes pour revenir avec son rôle.
 
+### Le mode Contamination
+
+Personne n'est éliminé. Un seul moisi au départ, **la souche**, contamine les autres un par un. Les missions, les sabotages et les phrases des réunions sont ceux du mode Classique ; le reste change.
+
+- **Contaminer** : la souche choisit un joueur proche et reste 3 secondes près de lui. Rien ne le montre, ni à lui ni aux autres. Elle seule voit qui elle a déjà contaminé, et doit attendre 12 secondes avant le suivant.
+- **L'apprendre** : 20 à 50 secondes plus tard, la victime apprend qu'elle est contaminée, sans savoir par qui. À elle de se rappeler qui était là.
+- **Changer de camp** : si elle le sait déjà, elle devient moisie après la réunion suivante, jusqu'à la fin de la partie. Elle apprend alors qui est la souche, et peut saboter et mentir pour elle, mais pas contaminer.
+- **Quatre nuits de 60 secondes** : le minuteur sonne tout seul à la fin de chacune, et tout le monde se réunit. Personne d'autre ne peut convoquer de réunion.
+- **Le vote envoie au congélateur pour une nuit**, dans un bloc de glace que tout le monde peut voir. Le froid guérit un contaminé qui n'a pas encore changé de camp. Le jeu dit si c'était la souche, jamais si c'était un autre moisi.
+- **Les sains gagnent** en envoyant la souche au congélateur, ou si le frigo est à 4 °C au matin, après la quatrième nuit. Les missions faites avant de changer de camp comptent toujours.
+- **Les moisis gagnent** si le frigo est encore trop chaud au matin, ou si tout le monde a moisi.
+- La règle « sans témoin » n'existe pas dans ce mode : contaminer ne se voit jamais.
+
 ## Faire évoluer le jeu
 
 | Pour | Lire |
@@ -100,4 +115,4 @@ Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [doc
 | Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
 | Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
 
-`npm test` lance les tests, en une seconde environ.
+`npm test` lance les tests, en quelques secondes.

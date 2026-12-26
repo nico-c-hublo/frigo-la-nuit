@@ -47,7 +47,7 @@ async function main() {
   const start = words.find((word) => !word.startsWith('--')) ?? '';
   const names = (await readdir(LOGS).catch(() => [])).filter((name) => name.endsWith('.jsonl') && name.startsWith(start)).sort();
   const groups = { people: newHabits(), bots: newHabits() };
-  const sizes = new Map(); // number of players, and the rule -> rounds
+  const sizes = new Map(); // number of players, the mode and the rule -> rounds
   let skipped = 0;
   for (const name of names) {
     const text = await readFile(path.join(LOGS, name), 'utf8');
@@ -57,7 +57,7 @@ async function main() {
     }
     const round = readRound(text, groups);
     if (!round) continue;
-    const size = `${round.players.length} joueurs${round.unseen ? ', sans témoin' : ''}`;
+    const size = `${round.players.length} joueurs${round.tally.mode === 'contamination' ? ', contamination' : round.unseen ? ', sans témoin' : ''}`;
     sizes.set(size, [...(sizes.get(size) ?? []), round.tally]);
   }
   const rounds = [...sizes.values()].flat();

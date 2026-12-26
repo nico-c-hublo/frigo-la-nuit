@@ -184,7 +184,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 }
 #notice-art { display: flex; justify-content: center; gap: 16px; }
 #notice-art img { height: min(190px, 38vh); }
-.bin { width: 100vw; height: min(320px, 46vh); }
+#notice-art .icon { width: min(150px, 30vh); height: min(150px, 30vh); }
+.scene { width: 100vw; height: min(320px, 46vh); }
 #notice h2 { margin: 0; font: 600 clamp(28px, 7vmin, 44px)/1.15 var(--title); }
 #notice[data-tone="mould"] h2 { color: #7be3a6; }
 #notice[data-tone="healthy"] h2 { color: var(--yolk); }

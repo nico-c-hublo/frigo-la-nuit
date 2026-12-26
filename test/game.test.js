@@ -79,7 +79,7 @@ test('le mode décide du nombre de moisis, de l’effet d’une attaque et du vo
     ...classic,
     mouldCount: () => 1,
     attack: (game, player, target) => touched.push(target.id),
-    throwOut: (player) => touched.push(-player.id),
+    throwOut: (game, player) => touched.push(-player.id),
     outcome: () => (touched.length === 2 ? { winner: 'mould', reason: 'Deux touchés.' } : null),
   };
   const s = setup(8, { mode });

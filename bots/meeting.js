@@ -8,14 +8,21 @@ import { canAnswer } from '../shared/speech.js';
 const SOMEWHERE = 'etagere'; // everyone starts from there
 const READ_MS = 2500; // nobody speaks sooner after a sentence: the time to read it
 const URGENT = ['body', 'attack']; // said before anything else
+const OWN = ['here', 'near']; // about oneself: that someone else says the same of them changes nothing
 const TALK_MS = 14_000; // how long to talk before voting…
 const TALK_EACH_MS = 4000; // … and for each one still there
 const OPINION_MS = 12_000; // of which, at the end: who one suspects, and the time for them to reply
 const HEAR_MS = 8000; // the time to get an answer
 const PATIENCE_MS = 8000; // others keep talking: vote all the same
 const LAST_CHANCE = 0.3; // how sure to be when one more loss is the end
+// The contamination mode. Guesses, not measures on people: the balance of the mode depends on them.
+const FROST = 0.4; // how sure to be: a night in the freezer is no great loss
+const TELLS = 0.6; // how often the contaminated say who was there…
+const LIES = 0.8; // … and the moulds make it up
+const NOTHING = 0.3;
 
-export function createMeeting({ self, now, dice, temper, doubts, send, think }) {
+/** `mind` gives what it thinks of the others, doubts.js or traces.js according to the mode. */
+export function createMeeting({ self, now, dice, temper, mind, traces, send, think }) {
   const { memory } = self;
   let lines = []; // left to say
   let claim = SOMEWHERE; // where we pretend to have been
@@ -27,6 +34,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
   let askAt = 0; // when to ask the one we suspect where they were
   let accuseAt = 0; // when to say who we suspect
   let voteAt = 0;
+  let told = null; // the last contamination we spoke of
 
   const isMate = (id) => self.status.mates?.includes(id);
   const suspects = () => self.everyone.filter((id) => id !== self.id && !self.dead.has(id) && !isMate(id));
@@ -62,6 +70,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
     voteAt = t + talk + dice.between(-4000, 4000);
     accuseAt = voteAt - OPINION_MS + dice.between(-2000, 4000);
     if (!meeting.speak) return;
+    if (self.isSpreading) return tellTraces();
 
     const bodyRoom = meeting.speak.body && memory.bodyRoom(meeting.body.character);
     if (bodyRoom) lines.push({ kind: 'body', room: bodyRoom });
@@ -73,6 +82,19 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
       for (const player of met.slice(0, 2)) lines.push({ kind: 'saw', player, room: memory.roomOf(player) });
     }
     takeTurn(t + READ_MS); // the time to see who has called, and why
+  }
+
+  /** Who was close when we were contaminated. A mould accuses someone it has just met. */
+  function tellTraces() {
+    if (self.status.mould) {
+      const [scapegoat] = memory.met.filter((id) => suspects().includes(id));
+      if (scapegoat !== undefined && dice.chance(LIES)) lines.push({ kind: 'near', player: scapegoat });
+    } else if (traces.latest && told !== traces.latest && dice.chance(TELLS)) {
+      told = traces.latest;
+      for (const player of [...told].slice(0, 3)) lines.push({ kind: 'near', player });
+    }
+    if (!lines.length && dice.chance(NOTHING)) lines.push({ kind: 'nothing' });
+    takeTurn(now() + READ_MS);
   }
 
   function listen() {
@@ -88,7 +110,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
 
   /** Someone has just said what we were about to: « C’est vrai » is enough. */
   function agree({ from, kind, player, room }) {
-    const same = lines.findIndex((line) => line.kind !== 'here' && line.kind === kind && line.player === player && line.room === room);
+    const same = lines.findIndex((line) => !OWN.includes(line.kind) && line.kind === kind && line.player === player && line.room === room);
     if (same < 0 || !canAnswer(kind)) return false;
     lines.splice(same, 1);
     if (!isMate(from)) reply(true);
@@ -105,7 +127,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
   /** What is said of the others, when we know better. The moulds do not get in each other's way. */
   function confirm(line) {
     if (isMate(line.from) || isMate(line.player)) return;
-    const isTrue = doubts.check(line);
+    const isTrue = mind().check(line);
     // One voice is enough to back someone up, but each one counts against a liar.
     if (isTrue !== null && dice.chance(isTrue ? 0.4 : 0.9)) reply(isTrue, { isNeeded: ({ yes }) => !isTrue || !yes.length });
   }
@@ -118,7 +140,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
 
   /** The most suspicious of all: `chance` is what the clues say, `share` how it feels. Nobody weighs things up exactly. */
   function suspicion() {
-    const chances = doubts.weigh();
+    const chances = mind().weigh();
     const ranked = suspects().map((id) => {
       const chance = chances.get(id) ?? 0;
       return { id, chance, share: chance * Math.exp(0.18 * dice.wobble()) };
@@ -128,8 +150,9 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
 
   /** How sure to be before speaking up. The mould is not that particular. */
   function bar() {
+    if (self.isSpreading) return FROST;
     const alive = self.everyone.filter((id) => !self.dead.has(id)).length;
-    const lost = alive - 2 * doubts.mouldsLeft() <= 1;
+    const lost = alive - 2 * mind().mouldsLeft() <= 1;
     return (lost ? LAST_CHANCE : temper.sure) * (self.status.mould ? 0.8 : 1);
   }
 
@@ -185,7 +208,7 @@ export function createMeeting({ self, now, dice, temper, doubts, send, think }) 
     const percent = `${Math.round(100 * chance)} %`;
     const choice = share >= bar() ? id : BLANK;
     let why = `personne d’assez suspect à ses yeux : ${percent} pour le premier`;
-    if (choice !== BLANK) why = `${mould ? 'moisi, il accuse le plus suspect' : 'soupçon'} à ${percent} : ${doubts.reason(id)}`;
+    if (choice !== BLANK) why = `${mould ? 'moisi, il accuse le plus suspect' : 'soupçon'} à ${percent} : ${mind().reason(id)}`;
     think('vote', { target: choice, why, options: [BLANK, ...suspects()] });
     send({ t: 'vote', id: choice });
   }

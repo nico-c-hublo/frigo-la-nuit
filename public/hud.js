@@ -1,10 +1,11 @@
 // What the phone shows while we walk around, without a sentence: who we are, what is left to do and which way,
 // and two buttons. What the buttons do is decided in shared/nearby.js; here they are only drawn.
-import { BELL_DELAY_MS, COLD, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, SABOTAGE_MS, WARM } from '/shared/rules.js';
+import { MODES } from '/shared/modes.js';
+import { BELL_DELAY_MS, COLD, CONTACT_MS, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, NIGHT_MS, SABOTAGE_MS, SPREAD_COOLDOWN_MS, WARM } from '/shared/rules.js';
 import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { ICE, TASKS } from '/shared/tasks.js';
 import { icon } from './icons.js';
-import { NUDGE, object, spoken } from './pictograms.js';
+import { MODE_SIGNS, NUDGE, object, spoken } from './pictograms.js';
 import { NAME_AT } from './render.js';
 import { degrees, picture } from './tell.js';
 
@@ -18,8 +19,9 @@ const EDGE = 20; // a place closer to the edge of the screen than this needs an 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const nameOf = (roster, id) => roster.get(id)?.name ?? 'quelqu’un';
 
-/** `onPerson` and `onThing` are the two buttons, `onSabotage` receives light or door. */
-export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotage }) {
+/** `onPerson` and `onThing` are the two buttons, `onMode` receives the id of a mode, `onSabotage` light or door. */
+export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, onSabotage }) {
+  let wantedMode = null; // what the button of the modes asks for
   const drawn = new Map(); // element -> what it was last drawn for
   /** Only touches the page when something changes. Returns whether it did. */
   function fill(element, key, build) {
@@ -39,7 +41,7 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     onMap();
     $('map-button').blur();
   });
-  for (const [id, action] of [['start', onStart], ['rule', onRule]]) {
+  for (const [id, action] of [['start', onStart], ['mode', () => onMode(wantedMode)], ['rule', onRule]]) {
     $(id).addEventListener('click', () => {
       action();
       $(id).blur();
@@ -71,9 +73,11 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
   function showSelf({ status, roster, character }) {
     const playing = status.phase === 'play';
     const pose = status.ghost ? 'ghost' : status.mould ? 'mould' : 'idle';
-    fill($('me'), `${character}-${pose}`, () => [picture(`${character}-${pose}`)]);
-    $('me').dataset.pose = pose;
-    label($('me'), { ghost: 'Tu es un fantôme', mould: 'Tu es moisi', idle: playing ? 'Tu es un aliment sain' : 'C’est toi' }[pose]);
+    const sign = status.frozen ? 'freezer' : status.sick ? 'sick' : null;
+    fill($('me'), `${character}-${pose} ${sign}`, () => [picture(`${character}-${pose}`), ...(sign ? [icon(sign, 'sign')] : [])]);
+    $('me').dataset.pose = status.frozen ? 'frozen' : pose;
+    if (sign) label($('me'), status.frozen ? 'Tu es au congélateur jusqu’à la prochaine réunion' : 'Tu es contaminé : après la prochaine réunion, tu seras moisi');
+    else label($('me'), { ghost: 'Tu es un fantôme', mould: 'Tu es moisi', idle: playing ? 'Tu es un aliment sain' : 'C’est toi' }[pose]);
     $('cold').hidden = !playing;
     if (playing) {
       $('cold').style.setProperty('--cold', (WARM - status.temperature) / (WARM - COLD));
@@ -87,6 +91,25 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     ]);
   }
 
+  /** The nights of the contamination mode, up to the morning. */
+  function showNight({ status, now }) {
+    const { night, nightEndsAt } = status;
+    $('night').hidden = status.phase !== 'play' || !night;
+    if ($('night').hidden) return;
+    fill($('night'), `${night.number} ${night.of}`, () => [
+      icon('moon'),
+      ...Array.from({ length: night.of }, (_, i) => {
+        const part = document.createElement('i');
+        part.toggleAttribute('data-past', i + 1 < night.number);
+        part.toggleAttribute('data-now', i + 1 === night.number);
+        return part;
+      }),
+      icon('sun'),
+    ]);
+    $('night').style.setProperty('--gone', 1 - clamp((nightEndsAt - now) / NIGHT_MS, 0, 1));
+    label($('night'), `Nuit ${night.number} sur ${night.of}. Une réunion commence à la fin de chaque nuit.`);
+  }
+
   function showLobby({ status, roster }) {
     $('lobby').hidden = status.phase !== 'lobby';
     if ($('lobby').hidden) return;
@@ -94,7 +117,12 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     $('start').disabled = missing > 0;
     fill($('start'), missing, () => (missing ? Array.from({ length: missing }, () => icon('nobody')) : [icon('play'), 'Jouer']));
     label($('start'), missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : 'Lancer la partie');
-    const { unseen } = status;
+    const { unseen, mode } = status;
+    const modes = Object.keys(MODES);
+    wantedMode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    fill($('mode'), mode, () => [icon(MODE_SIGNS[mode]), MODES[mode].title]);
+    label($('mode'), `Mode ${MODES[mode].title}. ${MODES[mode].told}`);
+    $('rule').hidden = Boolean(MODES[mode].isSilent); // no witness can see anything there
     $('rule').setAttribute('aria-pressed', unseen);
     fill($('rule'), unseen, () => {
       const jaws = icon('bite');
@@ -182,7 +210,7 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
 
   /** On the map, what a mould can break from where it stands. */
   function showThreats({ status, now, overview }, toScreen) {
-    const can = status.phase === 'play' && status.mould && !status.ghost && !status.sabotage;
+    const can = status.phase === 'play' && status.mould && !status.ghost && !status.frozen && !status.sabotage;
     const wait = clamp((status.sabotageAt - now) / SABOTAGE_MS, 0, 1);
     $('map-button').toggleAttribute('data-threat', can && wait === 0);
     $('threats').hidden = !can || !overview;
@@ -205,6 +233,8 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     const seen = does !== 'alarm' && person?.watchers.length > 0;
     const body = does === 'alarm' && bodies.find((b) => b.id === person.id);
     const character = body ? body.character : person && roster.get(person.id)?.character;
+    const isSpreading = Boolean(MODES[status.mode].isSilent);
+    const badge = does === 'stay' || (does === 'bite' && isSpreading) ? 'sick' : does;
     const before = button.dataset.does;
     button.dataset.does = does;
     button.setAttribute('aria-disabled', does === 'none');
@@ -212,18 +242,19 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     fill(button, `${does} ${character} ${seen}`, () =>
       does === 'none'
         ? [icon('nobody', 'alone')]
-        : [picture(`${character}-${body ? 'dead' : status.ghost ? 'ghost' : 'idle'}`), icon(does, 'badge'), ...(seen ? [icon('eye', 'warning')] : [])],
+        : [picture(`${character}-${body ? 'dead' : status.ghost ? 'ghost' : 'idle'}`), icon(badge, 'badge'), ...(seen ? [icon('eye', 'warning')] : [])],
     );
-    const isHunting = status.phase === 'play' && status.mould && !status.ghost;
+    const isHunting = status.phase === 'play' && status.mould && !status.ghost && !status.frozen && status.readyAt !== Infinity;
     button.toggleAttribute('data-hunting', isHunting);
-    if (isHunting) button.style.setProperty('--charge', 1 - clamp((status.readyAt - now) / COOLDOWN_MS, 0, 1));
+    const charge = 1 - clamp((status.readyAt - now) / (isSpreading ? SPREAD_COOLDOWN_MS : COOLDOWN_MS), 0, 1);
+    if (isHunting) button.style.setProperty('--charge', does === 'stay' ? clamp((now - status.contactAt) / CONTACT_MS, 0, 1) : charge);
     const name = person && !body ? nameOf(roster, person.id) : '';
-    label(button, { none: 'Personne à côté', wave: `Faire coucou à ${name}`, bite: `Éliminer ${name}`, alarm: 'Donner l’alerte' }[does]);
+    label(button, { none: 'Personne à côté', wave: `Faire coucou à ${name}`, bite: `${isSpreading ? 'Contaminer' : 'Éliminer'} ${name}`, stay: `Reste près de ${name}`, alarm: 'Donner l’alerte' }[does]);
   }
 
   function showThing({ status, now, thing, pushing }) {
     const button = $('thing');
-    $('actions').hidden = status.phase !== 'play' && status.phase !== 'lobby';
+    $('actions').hidden = (status.phase !== 'play' && status.phase !== 'lobby') || Boolean(status.frozen);
     button.hidden = status.phase !== 'play';
     const isBell = thing?.kind === 'bell';
     const wait = isBell ? clamp((status.bellAt - now) / BELL_DELAY_MS, 0, 1) : 0;
@@ -242,6 +273,7 @@ export function createHud({ onPerson, onThing, onMap, onStart, onRule, onSabotag
     /** Before the picture is drawn. `next` is where to go now, or undefined. */
     update(view) {
       showSelf(view);
+      showNight(view);
       showLobby(view);
       showTasks(view);
       showAlarm(view);

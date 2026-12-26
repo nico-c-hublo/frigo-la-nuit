@@ -31,6 +31,7 @@ const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];
 
 // What a player can ask for, besides moving. Each receives the player and the `id` of the message.
 export const ACTIONS = new Map([
+  ['mode', (game, player, id) => game.setMode(player, id)],
   ['unseen', (game, player, on) => game.setUnseen(player, on)],
   ['start', (game) => game.start()],
   ['kill', (game, player, id) => game.kill(player, id)],
@@ -169,6 +170,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     ['bots', (count) => {
       if (isWaiting() && Number.isInteger(count)) crew.invite(Math.max(0, Math.min(roomForBots(), count)));
     }],
+    ['mode', (id) => game.setMode(null, id)],
     ['unseen', (on) => game.setUnseen(null, on)],
     ['start', () => game.start()],
     ['quit', () => onQuit?.()],

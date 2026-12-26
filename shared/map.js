@@ -73,6 +73,8 @@ export function baseOf(id) {
 
 export const BELL = baseOf('minuteur'); // the egg timer calls meetings
 
+export const FROST = { x: 196, y: 306 }; // in the freezer: where one spends the night in a block of ice
+
 export const WORLD = { x: 64, y: 200, w: 1250, h: 1170 };
 
 const hub = ROOMS.etagere;

@@ -21,6 +21,7 @@ Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs millier
 | `plans.js` | Les intentions. Un seul projet à la fois ; l'abandonner n'en laisse rien, délais compris |
 | `hands.js`, `paths.js` | Les gestes, et les trajets autour des murs et des objets |
 | `doubts.js` | Les soupçons : qui peut être moisi, d'après ce qu'il a vu, entendu, et les votes |
+| `traces.js` | La même chose en mode Contamination : qui peut être la souche, d'après qui était près de chaque contaminé |
 | `meeting.js` | Ce qu'il dit en réunion, ce qu'il répond, et son vote |
 | `greetings.js` | Il rend les coucous, la plupart du temps, et n'en fait jamais le premier |
 
@@ -70,6 +71,18 @@ Mesuré sur l'ancien moisi, quand son attaque n'était pas dénoncée : il étai
 - **Ne pas attaquer devant témoin**, sauf si une perte de plus fait gagner la partie. Les attaques vues par un sain passent de 5 à 11 % à 1 à 3 %.
 
 Essayé et abandonné, faute d'effet mesurable : calculer l'alibi le moins suspect, aller se montrer ailleurs, chercher les joueurs isolés, confirmer l'alibi du complice, voter plus vite. Attendre que personne ne soit passé récemment lui fait même perdre du temps : à 7 joueurs, les sains gagnent alors par les missions dans plus de 40 % des parties, contre environ 20 %.
+
+### En mode Contamination
+
+- **Celui qui apprend sa contamination** cherche qui est resté près de lui 20 à 50 s plus tôt, et en oublie un sur trois environ. Six fois sur dix, il le dit à la réunion, même si un autre a déjà désigné le même joueur : c'est un témoignage de plus, pas une répétition.
+- **Chacun recoupe** ces témoignages avec ce qui lui est arrivé, et se méfie un peu plus de qui témoigne. Celui qui est allé au congélateur sans que la partie s'arrête est innocenté.
+- **On vote plus facilement** : à partir de 40 % de soupçon, puisqu'une nuit au congélateur coûte peu.
+- **La souche vise quelqu'un qui n'est pas seul**, pour que la victime hésite. Après 15 s sans trouver de groupe, elle se contente d'un joueur isolé.
+- **Un moisi accuse** le plus souvent quelqu'un qu'il vient de croiser.
+
+    npm run bench -- 5,7,10 --rounds=200 --mode=contamination
+
+Les proportions sont des suppositions, à régler sur de vraies parties. Résultats dans [ameliorations.md](ameliorations.md).
 
 ### Ce que le socle a changé
 

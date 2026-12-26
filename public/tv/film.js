@@ -5,7 +5,7 @@ import { DECOR, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { names } from '/tell.js';
-import { NEAR_KILL, createReel } from './reel.js';
+import { NEAR_KILL, createReel, isMeeting } from './reel.js';
 
 const INK = '#10242E';
 const DANGER = '#E63B30';
@@ -16,7 +16,6 @@ const UNIT = FACE / 250; // the characters are drawn in units of their own, see 
 const CLOSE = { w: 520, h: 420 }; // what is shown around an attack
 const TRAVEL = 0.07; // share of the way the camera covers at each frame
 const FLASH_MS = 900;
-const MEETING = new Set(['report', 'bell', 'verdict']);
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** In a few words, for the story told beside the map: {text, tone, faces}, or null. */
@@ -26,6 +25,10 @@ function tellEvent(event, people) {
   switch (event.kind) {
     case 'kill':
       return { text: `${who(event.who)} élimine ${who(event.target)}`, tone: 'mould', faces: [face(event.who), face(event.target, 'dead')] };
+    case 'infect':
+      return { text: `${who(event.who)} contamine ${who(event.target)}`, tone: 'mould', faces: [face(event.who), face(event.target)] };
+    case 'turn':
+      return { text: `${who(event.who)} devient moisi`, tone: 'mould', faces: [face(event.who, 'mould')] };
     case 'sabotage':
       return { text: `${who(event.who)} ${event.what === 'door' ? 'ouvre la porte' : 'grille l’ampoule'}`, tone: 'mould', faces: [face(event.who)] };
     case 'repaired':
@@ -38,7 +41,10 @@ function tellEvent(event, people) {
       return { text: `${who(event.who)} trouve ${who(event.body)}`, tone: 'meeting', faces: [face(event.who)] };
     case 'bell':
       return { text: `${who(event.who)} convoque une réunion`, tone: 'meeting', faces: [face(event.who)] };
+    case 'ring':
+      return { text: 'Fin de la nuit : le minuteur sonne', tone: 'meeting', faces: [] };
     case 'verdict':
+      if (event.isFrozen) return tellFreezer(event, who, face);
       if (event.ejected === null) return { text: 'Personne ne sort', tone: '', faces: [] };
       return {
         text: `${who(event.ejected)} part à la poubelle : ${event.wasMould ? 'un moisi !' : 'c’était un aliment sain'}`,
@@ -48,6 +54,15 @@ function tellEvent(event, people) {
     default:
       return null;
   }
+}
+
+function tellFreezer({ ejected, wasSource }, who, face) {
+  if (ejected === null) return { text: 'Personne au congélateur', tone: '', faces: [] };
+  return {
+    text: `${who(ejected)} passe la nuit au congélateur\u00a0: ${wasSource ? 'c’était la souche !' : 'ce n’était pas la souche'}`,
+    tone: wasSource ? 'healthy' : 'mould',
+    faces: [face(ejected)],
+  };
 }
 
 /** `stamp` comes from stamps.js. `onTell` hears each event worth telling, `onHalt` what each meeting
@@ -82,8 +97,10 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
     grown = Math.max(1, (GROWN * Math.min(width / WORLD.w, height / WORLD.h)) / camera.scale);
   }
 
-  function drawPlayer(player) {
-    const { name, mould } = people.get(player.id);
+  function drawPlayer(player, { marked, turned }) {
+    const { name, mould: isSource } = people.get(player.id);
+    const mould = isSource || turned.has(player.id);
+    const since = marked.has(player.id) ? marked.get(player.id) / 1000 : undefined;
     const { x, y, look, ice } = player;
     const isGhost = look === LOOK.ghost;
     if (mould && !isGhost) {
@@ -94,7 +111,7 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
       ctx.stroke();
     }
     const over = ice ? (to) => stamp(to, 'decor/glacons', 28, 95, 144, 132) : undefined;
-    cast.draw(ctx, player, { size: UNIT * grown, alpha: isGhost ? 0.45 : 1, also: { over, mould: mould ? 1 : undefined } });
+    cast.draw(ctx, player, { size: UNIT * grown, alpha: isGhost ? 0.45 : 1, also: { over, mould: mould ? 1 : undefined, marked: since } });
     if (isGhost) return;
     ctx.font = `600 ${19 * grown}px ${TITLE_FONT}`;
     ctx.textAlign = 'center';
@@ -132,11 +149,16 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
     const size = UNIT * grown;
     const known = (list) => list.filter(({ id }) => people.has(id)).map((one) => ({ ...one, character: people.get(one.id).character }));
     const bodies = known(reel.bodies());
+    const germs = reel.germs();
     const standing = cast
       .update(known(players).map((p) => ({ ...p, moving: p.moving && !reel.isHalted })), bodies, clock, size)
-      .map((p) => ({ y: p.look === LOOK.ghost ? -Infinity : cast.depth(p), paint: () => drawPlayer(p) }));
+      .map((p) => ({ y: p.look === LOOK.ghost ? -Infinity : cast.depth(p), paint: () => drawPlayer(p, germs) }));
     const lying = bodies.map((body) => ({ y: body.y - 1, paint: () => cast.drawBody(ctx, body, size) }));
     for (const thing of [...lying, ...standing].sort((a, b) => a.y - b.y)) thing.paint();
+
+    const spread = reel.spread();
+    const [source, victim] = [spread?.who, spread?.target].map((id) => players.find((p) => p.id === id));
+    if (source && victim) cast.drawSpread(ctx, source, { ...victim, character: people.get(victim.id).character }, spread, size);
 
     flashes = flashes.filter(({ since }) => now - since < FLASH_MS);
     for (const { x, y, since } of flashes) {
@@ -181,13 +203,13 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
         clock += (elapsed / 1000) * (reel.killNear() ? NEAR_KILL.speed : 1);
         before = now;
         for (const event of told) {
-          if (event.kind === 'kill') flashes.push({ x: event.x, y: event.y, since: now });
+          if (event.kind === 'kill' || event.kind === 'infect') flashes.push({ x: event.x, y: event.y, since: now });
           const words = tellEvent(event, people);
           if (words) onTell({ ...words, kind: event.kind });
         }
         if (reel.isHalted !== halted) {
           halted = reel.isHalted;
-          onHalt(halted ? told.filter(({ kind }) => MEETING.has(kind)).map((event) => tellEvent(event, people)) : null);
+          onHalt(halted ? told.filter((event) => isMeeting(event) || event.kind === 'verdict').map((event) => tellEvent(event, people)) : null);
         }
         draw(now);
         if (!reel.isOver) return;

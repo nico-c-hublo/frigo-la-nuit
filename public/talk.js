@@ -1,6 +1,6 @@
 import { ROOMS, shortName } from '/shared/map.js';
 import { SAY_EACH } from '/shared/rules.js';
-import { PHRASES, canAnswer, tell } from '/shared/speech.js';
+import { PHRASES, canAnswer, phrasesOf, tell } from '/shared/speech.js';
 import { icon } from './icons.js';
 import { SIGNS, roomTile, sign, spell, spoken } from './pictograms.js';
 
@@ -120,11 +120,11 @@ export function createTalk({ memory, onSay, onAnswer }) {
   }
 
   function phraseChips() {
-    const { speak, lines } = context;
-    return Object.entries(PHRASES)
-      .filter(([kind]) => kind !== 'body' || (speak.body && !lines.some((line) => line.kind === 'body')))
-      .map(([kind, { label }]) => {
-        const button = chip(sign(kind, context.body?.character), SIGNS[kind].word, () => complete({ kind }), label);
+    const { speak, lines, mode } = context;
+    return phrasesOf(mode)
+      .filter((kind) => kind !== 'body' || (speak.body && !lines.some((line) => line.kind === 'body')))
+      .map((kind) => {
+        const button = chip(sign(kind, context.body?.character), SIGNS[kind].word, () => complete({ kind }), PHRASES[kind].label);
         const free = kind === 'here' && speak.asked;
         button.disabled = performance.now() < context.readyAt || (!speak.left && !free);
         button.toggleAttribute('data-known', kind === 'body' || free);
@@ -182,7 +182,7 @@ export function createTalk({ memory, onSay, onAnswer }) {
       following = true;
       $('lines').replaceChildren();
     },
-    /** The conversation so far. `now` is {lines, speak, readyAt, body, dead, myId, people: id -> {name, character}, here: ids still connected}. */
+    /** The conversation so far. `now` is {mode, lines, speak, readyAt, body, dead, myId, people: id -> {name, character}, here: ids still connected}. */
     show(now) {
       context = now;
       showLines();

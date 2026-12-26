@@ -89,12 +89,13 @@
 #lead .line[aria-disabled="true"] { opacity: 0.45; }
 #lead .icon { flex: none; position: relative; width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); }
 #lead .over { position: absolute; inset: 0; }
+#lead-mode .icon { margin-left: auto; }
 #lead #lead-rule { gap: calc(var(--u) * 0.3); font-size: calc(var(--u) * 1.6); }
 #lead-bots output { min-width: 1.4em; text-align: center; font-size: calc(var(--u) * 2.6); }
 #lead-bots [data-step] { display: grid; place-items: center; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); border-radius: 50%; color: #fff; background: var(--ink); }
 #lead-bots [data-step="-1"] { margin-left: auto; }
 #lead-bots [data-off] { opacity: 0.25; }
-.tv[data-lead] #tv-rule { display: none; } /* the door says it */
+.tv[data-lead] #tv-rule[data-rule^="unseen"] { display: none; } /* the door says it */
 .keys { display: none; }
 .tv[data-lead] .keys { display: flex; justify-content: space-between; font-size: calc(var(--u) * 1.15); font-weight: 700; white-space: nowrap; }
 .tv kbd { padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.5); font: 600 0.95em/1.4 var(--title); color: #fff; background: var(--ink); }
@@ -171,7 +172,7 @@
 #tv-notice p { max-width: 40em; font-size: calc(var(--u) * 2.4); line-height: 1.35; white-space: pre-line; color: var(--light); }
 #tv-notice[data-tone="mould"] h2 { color: var(--mould); }
 #tv-notice[data-tone="healthy"] h2 { color: var(--yolk); }
-.tv .bin { height: calc(var(--u) * 32); }
+.tv .scene { height: calc(var(--u) * 32); }
 
 /* --- The film */
 #tv-film { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 29); gap: calc(var(--u) * 2); background: var(--night); }

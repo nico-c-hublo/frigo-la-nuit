@@ -33,11 +33,15 @@ export function roomTile(id) {
   return tile;
 }
 
+/** The icon of each mode of shared/modes.js: what is to be feared there. */
+export const MODE_SIGNS = { classic: 'bite', contamination: 'sick' };
+
 /** For each sentence of shared/speech.js: its drawing, and the one or two words under it. */
 export const SIGNS = {
   body: { icon: null, word: 'Trouvé' }, // the body itself
   here: { icon: 'pin', word: 'J’étais' },
   saw: { icon: 'eye', word: 'J’ai vu' },
+  near: { icon: 'sick', word: 'Contaminé' },
   attack: { icon: 'bite', word: 'Il mord !' },
   suspect: { icon: 'point', word: 'C’est lui ?' },
   trust: { icon: 'heart', word: 'Gentil' },

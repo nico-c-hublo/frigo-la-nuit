@@ -1,6 +1,6 @@
 // What the contamination mode adds to the fridge: a freezer, ice, a small mould on legs, a paper fish.
-import { INK, MOULD } from './characters/puppet.js';
-import { TAU, clamp, mix, noise } from './characters/shapes.js';
+import { INK, MOULD } from '../puppet.js';
+import { TAU, clamp, mix, noise } from '../shapes.js';
 
 export function paint(ctx, fill, stroke, width) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }

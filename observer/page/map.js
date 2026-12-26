@@ -178,6 +178,12 @@ export function createMap(canvas, stamp, onSelect) {
     ctx.scale(facing, 1);
     const big = look === LOOK.attacking ? size * 1.25 : size;
     stamp(ctx, `${player.character}-${pose}`, (-big * RATIO) / 2, -big * FEET, big * RATIO, big);
+    if (player.frozen) {
+      ctx.beginPath();
+      ctx.roundRect(-size * 0.48, -size * 0.98, size * 0.96, size * 1.04, size * 0.12);
+      ctx.fillStyle = 'rgb(169 216 234 / 0.6)';
+      ctx.fill();
+    }
     if (player.ice) stamp(ctx, 'decor/glacons', -size * 0.32, -size * 0.5, size * 0.64, size * 0.6);
     ctx.restore();
   }
@@ -190,7 +196,8 @@ export function createMap(canvas, stamp, onSelect) {
       ctx.strokeStyle = colour;
       ctx.stroke();
     };
-    if (player.mould && !player.ghost && playing) {
+    if (player.sick) ring(MOULD, 1, 0.05);
+    if (player.mould && player.spreads && !player.ghost && !player.frozen && playing) {
       ring('rgb(16 36 46 / 0.25)');
       ring(player.cooldown ? MOULD : DANGER, 1 - Math.min(1, player.cooldown / COOLDOWN_MS));
     }

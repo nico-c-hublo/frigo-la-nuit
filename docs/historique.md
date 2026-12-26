@@ -2,6 +2,30 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : le mode Contamination
+
+**But** : un second mode, où personne n'est éliminé et où l'on peut changer de camp en cours de partie.
+
+**Fait**
+
+- Une souche contamine en restant près des autres, le vote envoie au congélateur pour une nuit, et la partie dure quatre nuits. Règles complètes dans le [README](../README.md#le-mode-contamination).
+- Une ligne « Mode » sur la porte du frigo et un bouton au salon des téléphones.
+- Les animations qui attendaient dans la maquette sont dans le jeu, dans les trois styles.
+- Des bots qui cherchent la souche d'après qui était près de chaque contaminé, et une souche qui se cache dans les groupes.
+- Le film, le tableau de bord, le banc d'essai et le bilan connaissent ce mode.
+- Dix-huit tests de plus. Le mode Classique n'a pas changé : douze parties de bots avec les mêmes graines sont identiques avant et après.
+
+**Choix**
+
+- **Rien ne trahit une contamination.** La victime ne reçoit aucun message sur le moment, pas même un message sans contenu. Seule la souche voit qui elle a contaminé.
+- **Moisi un jour, moisi jusqu'à la fin.** Dans la maquette, une nuit au congélateur guérissait aussi ceux qui avaient changé de camp : redevenus sains, ils connaissaient la souche et n'avaient plus qu'à la dénoncer. Le froid ne guérit donc que les contaminés.
+- **Aucun joueur n'en soigne un autre** : sans limite, cela cassait la tension.
+- **Personne ne convoque de réunion** : ce sont les nuits qui rythment la partie.
+- **Le verdict dit si c'était la souche, et rien d'autre.** Un moisi congelé passe pour un sain : seuls les moisis savent.
+- Une phrase de plus en réunion, « J'ai été contaminé, et … était tout près », à la place des deux qui parlent de corps et d'attaque.
+- Aucun nouveau son : ceux qui avaient été choisis servent aussi ici.
+- Équilibre entre bots : les moisis gagnent 27 à 38 % des parties de 4 à 6 joueurs, 47 à 53 % de 7 à 10. Détails et doutes dans [ameliorations.md](ameliorations.md).
+
 ## 26 décembre 2026 : des réunions qu'on a le temps de lire
 
 **But** : dans la première partie jouée sur la vraie télé, les huit bots ont dit 27 phrases et 35 « vrai ou faux » en 23 s. Personne ne peut suivre.

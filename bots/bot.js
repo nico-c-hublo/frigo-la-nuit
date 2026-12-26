@@ -3,6 +3,7 @@
 //   temper.js   who it is             senses.js   what it notices
 //   plans.js    what it is up to      hands.js    how it walks, along the ways of paths.js
 //   doubts.js   who it suspects       meeting.js  what it says, and its vote
+//   traces.js   the same, in the contamination mode
 //   greetings.js   how it waves back
 // It says what it decides and why: the dashboard shows it, the game ignores it.
 import { CHARACTERS } from '../shared/characters.js';
@@ -17,6 +18,7 @@ import { freeNames } from './names.js';
 import { createPlans } from './plans.js';
 import { createSenses } from './senses.js';
 import { createDice, createTemper } from './temper.js';
+import { createTraces } from './traces.js';
 
 const AUTO_START_MS = 3000;
 const RETRY_MS = 500; // when the character has just been taken, or a round is under way
@@ -48,6 +50,10 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     readyAt: 0,
     sabotageAt: 0,
     bellAt: 0,
+    /** In the contamination mode, where nobody is seen attacking and nobody is out for good. */
+    get isSpreading() {
+      return self.status.mode === 'contamination';
+    },
     /** Someone alive that we saw attacking. */
     culprit: () => memory.attackers.findLast((id) => !self.dead.has(id)),
   };
@@ -59,7 +65,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
 
   /**
    * `kind` is task, wander, hunt, fix, report, bell or vote for what the bot is now up to; hold, suspect,
-   * sabotage and lie are remarks made along the way. Remarks are not repeated.
+   * sabotage, near and lie are remarks made along the way. Remarks are not repeated.
    */
   function think(kind, { target, why, options, way = [] }) {
     const key = `${kind} ${target}`;
@@ -72,8 +78,10 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   const hands = createHands({ self, now, dice, temper, push: (x, y) => send({ t: 'input', s: ++sequence, x, y }) });
   const plans = createPlans({ self, now, dice, temper, hands, send, think });
   const doubts = createDoubts({ self, now });
+  const traces = createTraces({ self, now, dice });
+  const mind = () => (self.isSpreading ? traces : doubts);
   const greetings = createGreetings({ self, now, dice, temper, send });
-  const meeting = createMeeting({ self, now, dice, temper, doubts, send, think });
+  const meeting = createMeeting({ self, now, dice, temper, mind, traces, send, think });
 
   // --- Coming in
 
@@ -103,7 +111,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       self.lastSeen.delete(id);
       self.fallen.add(id);
     }
-    doubts.look();
+    mind().look();
     const known = memory.attackers.length;
     memory.look({ me: self.me, others: around, lying: bodies });
     if (memory.attackers.length === known || status.mould) return;
@@ -115,17 +123,19 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     const before = self.status;
     const wait = Math.max(0, self.readyAt - t);
     self.status = status;
-    if (status.meeting) doubts.listen(status.meeting.lines);
+    if (status.meeting) mind().listen(status.meeting.lines);
     if (status.phase !== before.phase) changePhase(before.phase);
     else if (status.phase === 'play') {
-      if (status.mould && status.cooldown > wait + 1000) strike(); // the attack went through
+      if (self.isSpreading) {
+        if (status.sick && !before.sick) think('near', { why: 'vient d’apprendre qu’il est contaminé', options: [...traces.fallSick()] });
+      } else if (status.mould && status.cooldown > wait + 1000) strike(); // the attack went through
       if (status.ghost && !before.ghost) {
         Object.assign(self, { around: [], bodies: [] });
         plans.drop(dice.about(1800, 0.4));
       }
       if (status.sabotage && !before.sabotage) plans.alert();
     }
-    self.readyAt = t + (status.cooldown ?? 0);
+    self.readyAt = status.cooldown === null ? Infinity : t + (status.cooldown ?? 0);
     self.sabotageAt = t + (status.sabotageWait ?? 0);
     self.bellAt = t + (status.bell?.wait ?? 0);
   }
@@ -149,14 +159,15 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       self.struck = null;
       self.lastSeen.clear();
       self.fallen.clear();
-      doubts.resume(before === 'lobby');
+      mind().resume(before === 'lobby');
       plans.drop(dice.about(before === 'lobby' ? 1700 : 650, 0.4));
     } else if (phase === 'meeting') {
-      doubts.gather(debate.dead.filter((id) => !self.dead.has(id)), self.faces.get(debate.body?.character));
+      if (self.isSpreading) self.dead.clear();
+      mind().gather(debate.dead.filter((id) => !self.dead.has(id)), self.faces.get(debate.body?.character));
       for (const id of debate.dead) self.dead.add(id);
       meeting.open();
     } else if (phase === 'verdict') {
-      doubts.judge(debate.verdict);
+      mind().judge(debate.verdict);
       if (debate.verdict.ejected !== null) self.dead.add(debate.verdict.ejected);
     }
   }
@@ -181,7 +192,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       }
       if (phase === 'lobby' && now() >= startAt) start();
       if (phase === 'meeting') meeting.tick();
-      else if (self.me && phase !== 'verdict') {
+      else if (self.me && phase !== 'verdict' && !self.status.frozen) {
         greetings.tick();
         plans.tick();
       }

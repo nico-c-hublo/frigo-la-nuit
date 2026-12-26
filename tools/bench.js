@@ -1,10 +1,11 @@
 // Plays many rounds of bots in quick time, and says who wins: npm run bench -- 5,7,8,10 --rounds=300
 // Run it before and after a change to see what it does; 200 rounds of each size unless told otherwise.
-// With --unseen, under the rule of the lobby « sans témoin ».
+// With --unseen, under the rule of the lobby « sans témoin ». With --mode=contamination, in that mode.
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { playRounds } from './bench/play.js';
+import { MODES } from '../shared/modes.js';
 import { printTable, summary } from './measure/round.js';
 
 const CHUNK = 25; // rounds per seed
@@ -13,7 +14,8 @@ async function main() {
   const words = process.argv.slice(2);
   const wanted = Number(words.find((word) => word.startsWith('--rounds='))?.split('=')[1] ?? 200);
   const counts = (words.find((word) => !word.startsWith('--')) ?? '5,7,8,10').split(',').map(Number);
-  if (!(wanted > 0) || !counts.every((count) => count >= 4 && count <= 10)) {
+  const mode = words.find((word) => word.startsWith('--mode='))?.split('=')[1] ?? 'classic';
+  if (!(wanted > 0) || !Object.hasOwn(MODES, mode) || !counts.every((count) => count >= 4 && count <= 10)) {
     console.error('Exemple : npm run bench -- 5,7,8,10 --rounds=200 (de 4 à 10 joueurs)');
     process.exit(1);
   }
@@ -22,7 +24,7 @@ async function main() {
   const played = new Map(counts.map((count) => [count, []]));
   // The largest tables take the longest: first, so that nobody waits for them at the end.
   const chunks = Array.from({ length: Math.ceil(wanted / CHUNK) }, (_, i) => i);
-  const jobs = counts.toSorted((a, b) => b - a).flatMap((count) => chunks.map((i) => ({ count, seed: 1000 * count + i, unseen })));
+  const jobs = counts.toSorted((a, b) => b - a).flatMap((count) => chunks.map((i) => ({ count, seed: 1000 * count + i, mode, unseen })));
   const crew = Math.min(jobs.length, Math.max(1, availableParallelism() - 2));
   const keep = ({ count, rounds }) => played.get(count).push(...rounds);
   await Promise.all(Array.from({ length: crew }, () => runWorker(jobs, keep)));

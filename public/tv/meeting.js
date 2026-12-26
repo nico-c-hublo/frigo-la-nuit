@@ -86,14 +86,14 @@ export function createMeeting() {
   }
 
   return {
-    /** `now` is {phase, left, temperature, meeting}, `roster` everyone still connected. `onVote` gets the rank of each
+    /** `now` is {phase, left, temperature, meeting, night}, `roster` everyone still connected. `onVote` gets the rank of each
      * vote shown, `onVerdict` whether the page was opened too late to see them fall. */
     show(now, roster, { onVote, onVerdict }) {
       const { meeting, temperature } = now;
       const { repairs, lines, dead, voted, verdict } = meeting;
       if ($('tv-meeting').hidden) {
         this.hide();
-        const { title, reason } = tellMeeting(meeting);
+        const { title, reason } = tellMeeting(meeting, now.night);
         $('tv-meeting-title').textContent = title;
         $('tv-meeting-reason').textContent = reason;
         $('tv-meeting-more').textContent = [`Le frigo est à ${degrees(temperature)}. Objectif : ${COLD} °C.`, tellRepairs(repairs)].filter(Boolean).join(' ');

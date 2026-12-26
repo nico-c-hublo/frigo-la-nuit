@@ -16,6 +16,7 @@ import { roomCentre } from '../shared/map.js';
 import { DOOR_PUSH_MS, DOOR_WARMS_MS, FIRST_COOLDOWN_MS, FIRST_SABOTAGE_MS, MIN_WORK_MS, RESULT_MS } from '../shared/rules.js';
 import { PLACES } from '../shared/sabotage.js';
 import { stopOf } from '../shared/tasks.js';
+import { createWorld } from '../tools/bench/world.js';
 
 // The page asks for /shared/…, as served to the browser.
 registerHooks({
@@ -258,4 +259,41 @@ test('le tableau de bord suit le jeu en direct, et refuse les autres sites', asy
   } finally {
     await Promise.all([game.close(), dashboard.close()]);
   }
+});
+
+test('une partie du mode Contamination se relit : qui était moisi, et depuis quand', () => {
+  const recorder = new Recorder({ folder: null, now: () => world.now() });
+  let world = { now: () => 0 };
+  let recording = null;
+  world = createWorld({
+    count: 7,
+    seed: 5,
+    mode: 'contamination',
+    onEvent(kind, data) {
+      if (kind === 'lobby') recording ??= Recording.from(recorder.history());
+      recorder.event(kind, data);
+    },
+    onTick: () => recorder.frame(),
+  });
+  recorder.watch(world.game);
+  for (let i = 0; i < 60 * 60 * 30 && !recording; i++) world.step();
+
+  const happened = (kind) => recording.events.filter((e) => e.kind === kind);
+  assert.equal(recording.mode, 'contamination');
+  assert.equal([...recording.players.values()].filter((p) => p.mould).length, 1, 'la souche seulement');
+  const [turn] = happened('turn');
+  const at = (time) => recording.stateAt(time).players.find((p) => p.id === turn.who);
+  assert.ok(turn);
+  assert.deepEqual([at(turn.at - 1000).mould, at(turn.at - 1000).sick], [false, true]);
+  assert.deepEqual([at(turn.at + 1000).mould, at(turn.at + 1000).sick, at(turn.at + 1000).spreads], [true, false, false]);
+  for (const entry of recording.entries) {
+    const { title, detail = '' } = describe(entry, recording);
+    assert.ok(title && !/undefined|null/.test(title + detail), `${entry.kind} : ${title}`);
+    assert.ok(!title.startsWith(`${entry.kind} (`), `« ${entry.kind} » n’est pas raconté`);
+  }
+  const summary = recorder.rounds.at(-1);
+  assert.equal(summary.mode, 'contamination');
+  assert.equal(summary.infections, happened('infect').length);
+  assert.equal(summary.meetings, happened('ring').length);
+  assert.equal(summary.moulds.length, 1);
 });
