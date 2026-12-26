@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animations des aliments</title>
+<meta name="claude:search" content="Maquette animée et jouable : trois façons d’animer les dix personnages en forme d’aliments d’un jeu qui se passe dans un frigo. On compare les animations côte à côte, pour deux modes de jeu : élimination (attaque, fantôme, poubelle) et contamination (spores, symptômes, changement de camp, congélateur). On dirige un personnage dans un frigo dessiné, et on compose son mélange préféré. Bandes de couleurs vives, dessins de style dessin animé.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Caveat+Brush&family=Fredoka:wght@500;600&family=Nunito:wght@500;700&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>Comment bougent les aliments ?</h1>
+  <p>Trois façons d’animer les dix personnages, à partir de leurs dessins actuels.</p>
+  <div class="actions">
+    <a href="#contamination">Le mode contamination</a>
+    <button type="button" id="slow" aria-pressed="false">Au ralenti</button>
+  </div>
+</header>
+
+<main>
+  <section id="parades" aria-label="Les dix personnages dans chaque style"></section>
+
+  <section id="fridge" aria-labelledby="fridge-title">
+    <div class="intro">
+      <h2 id="fridge-title">Essaie-les dans le frigo</h2>
+      <p>À la taille et à la vitesse du jeu. Flèches ou doigt pour courir, Espace pour attaquer ou contaminer.</p>
+    </div>
+    <canvas id="stage" tabindex="0" aria-label="Le frigo : dirige ton personnage avec les flèches ou le doigt"></canvas>
+    <div class="controls">
+      <div id="modes" role="group" aria-label="Mode de jeu">
+        <button type="button" data-value="elimination">Élimination</button>
+        <button type="button" data-value="contamination">Contamination</button>
+      </div>
+      <div class="actions" id="elimination-actions">
+        <button type="button" id="attack">Attaquer</button>
+        <button type="button" id="haunt" aria-pressed="false">Devenir fantôme</button>
+      </div>
+      <div class="actions" id="contamination-actions" hidden>
+        <button type="button" id="infect">Contaminer</button>
+        <button type="button" id="discover">Se découvrir contaminé</button>
+        <button type="button" class="others" aria-pressed="false">Voir comme les autres</button>
+      </div>
+      <div id="styles" role="group" aria-label="Style des animations"></div>
+      <div id="foods" role="group" aria-label="Ton personnage"></div>
+    </div>
+  </section>
+
+  <section id="moments" aria-labelledby="moments-title">
+    <div class="intro">
+      <h2 id="moments-title">Moment par moment</h2>
+      <p>Garde ce que tu préfères à chaque ligne : les styles peuvent se mélanger.</p>
+    </div>
+    <div data-rows="commun"></div>
+  </section>
+
+  <section id="elimination" aria-labelledby="elimination-title">
+    <div class="intro">
+      <h2 id="elimination-title">Le mode élimination</h2>
+    </div>
+    <div data-rows="elimination"></div>
+  </section>
+
+  <section id="contamination" aria-labelledby="contamination-title">
+    <div class="intro">
+      <h2 id="contamination-title">Le mode contamination</h2>
+      <p>Personne n’est éliminé : on change de camp. Presque tout est secret, donc chaque animation n’apparaît que sur l’écran de ceux qui ont le droit de savoir.</p>
+      <div class="actions">
+        <button type="button" class="others" aria-pressed="false">Voir comme les autres</button>
+      </div>
+      <p>Ce mode n’est pas encore dans le jeu. Ces animations suivent les règles à l’essai.</p>
+    </div>
+    <div data-rows="contamination"></div>
+  </section>
+
+  <section id="blend" aria-labelledby="blend-title">
+    <div class="intro">
+      <h2 id="blend-title">Ton mélange</h2>
+      <p id="hint">Préréglé sur ma suggestion.</p>
+    </div>
+    <dl id="summary"></dl>
+    <div class="actions">
+      <button type="button" id="try">Le voir dans le frigo</button>
+      <button type="button" id="copy">Copier mon choix</button>
+    </div>
+    <p class="note">Gélatine et Chacun sa démarche partagent le même dessin et se mélangent sans que ça se voie. Papier découpé change aussi le dessin : il marche mieux pris en entier.</p>
+    <p class="note">Dans tous les cas, le moisi court exactement comme les autres. Un aliment contaminé aussi. Les animations ne trahissent personne.</p>
+  </section>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

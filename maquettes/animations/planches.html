@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#cfe3ea}canvas{display:block}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&display=swap">
+<canvas id="c"></canvas>
+<script type="module">
+import { STYLES, loaded } from './styles.js';
+import { Actor } from './characters/actor.js';
+import { FOODS } from './characters/puppet.js';
+await loaded; await document.fonts.load('60px "Caveat Brush"');
+const c = document.getElementById('c'); const x = c.getContext('2d');
+const ids = Object.keys(FOODS);
+function sheet(cols, rows, cw, ch, k, cell){ c.width=cols*cw; c.height=rows*ch; x.fillStyle='#cfe3ea'; x.fillRect(0,0,c.width,c.height);
+ for(let r=0;r<rows;r++)for(let i=0;i<cols;i++){ x.save(); x.beginPath(); x.rect(i*cw,r*ch,cw,ch); x.clip(); x.translate(i*cw+cw/2-100*k, r*ch+ch-34*k-220*k+10); x.scale(k,k); cell(x,r,i); x.restore(); x.strokeStyle='#8aa'; x.strokeRect(i*cw,r*ch,cw,ch);} }
+window.walk = (style, cols=12, step=1/24, foods=ids) => sheet(cols, foods.length, 130, 130, .42, (x,r,i)=>{ const a=new Actor(foods[r], r); a.dist=0; for(let j=0;j<60+i*step*60;j++) a.update(1/60,true,2); STYLES[style].live(x,a); });
+window.stop = (style, cols=12, step=.08, foods=ids) => sheet(cols, foods.length, 130, 130, .42, (x,r,i)=>{ const a=new Actor(foods[r], r); a.dist=0; for(let j=0;j<60;j++) a.update(1/60,true,2); for(let j=0;j<=i*step*60;j++) a.update(1/60,false,0); STYLES[style].live(x,a); });
+window.hit = (style, foods=['oeuf','carotte'], ts=[0,.06,.12,.2,.24,.3,.36,.42,.5,.57,.64,.7,.78,.86,.95,1.2]) => sheet(8, Math.ceil(ts.length/8), 240, 190, .42, (x,r,i)=>{ const t=ts[r*8+i]; if(t===undefined) return; x.translate(110,0); STYLES[style].fall(x, FOODS[foods[1]], t, {side:-1,gap:210}); x.translate(-210,0); STYLES[style].strike(x, FOODS[foods[0]], Math.min(t,.9), { gap: 210 }); });
+window.falls = (style, ts=[.1,.3,.45,.6,.68,.74,.8,.88,1,1.4]) => sheet(ts.length, 10, 150, 130, .42, (x,r,i)=> STYLES[style].fall(x, FOODS[ids[r]], ts[i], {side:-1,gap:170}));
+window.ghosts = (style, foods=['oeuf','brocoli','yaourt'], step=.25) => sheet(14, foods.length, 130, 190, .42, (x,r,i)=> STYLES[style].ghost(x, FOODS[foods[r]], i*step));
+window.bins = (style, food='tomate', step=.12) => sheet(12, 3, 160, 260, .38, (x,r,i)=> STYLES[style].bin(x, FOODS[food], (r*12+i)*step));
+const still = (id, seed=2) => { const a=new Actor(id, seed); for(let j=0;j<30;j++) a.update(1/60,false,0); return a; };
+window.spreads = (style, foods=['oeuf','carotte'], ts=[.1,.4,.8,1.2,1.6,2,2.5,2.8,3.05,3.15,3.3,3.8]) => sheet(4, 3, 380, 230, .5, (x,r,i)=>{ const t=ts[r*4+i]; const [a,b]=[still(foods[0]),still(foods[1],3)]; for (const [p,dx] of [[a,-125],[b,125]]) { x.save(); x.translate(dx,0); if(p===b&&t>3) STYLES[style].marked(x,p,(t-3)/.5); else STYLES[style].live(x,p); x.restore(); } if(t<3.6) STYLES[style].spread(x, a.food, b.food, {u:Math.min(1,t/3), after:Math.max(0,t-3), a:{x:-25,y:220}, b:{x:225,y:220}, t}); });
+window.marks = (style) => sheet(10, 2, 150, 150, .42, (x,r,i)=>{ const a=new Actor(ids[i], i); for(let j=0;j<60+r*7;j++) a.update(1/60,!!r,r*2); STYLES[style].marked(x,a,1); });
+window.learns = (style, foods=['oeuf','lait','brocoli','maki'], ts=[.1,.32,.6,.92,1.1,1.3,1.52,1.8,2.1,2.4,2.7]) => sheet(ts.length, foods.length, 145, 170, .42, (x,r,i)=> STYLES[style].learn(x, still(foods[r]), ts[i]));
+window.turns = (style, foods=['oeuf','lait','brocoli','maki'], ts=[.2,.45,.8,1.1,1.35,1.52,1.62,1.75,2,2.4,2.8]) => sheet(ts.length, foods.length, 145, 170, .42, (x,r,i)=> STYLES[style].turn(x, FOODS[foods[r]], ts[i]));
+window.freezes = (style, food='oeuf', from=0, step=.37) => sheet(5, 4, 310, 190, .34, (x,r,i)=> STYLES[style].freeze(x, FOODS[food], from+(r*5+i)*step));
+window.ready = true;
+</script>

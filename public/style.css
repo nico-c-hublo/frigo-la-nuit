@@ -308,18 +308,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 }
 #notice-art { display: flex; justify-content: center; gap: 16px; }
 #notice-art img { height: min(190px, 38vh); }
-.bin { position: relative; width: 148px; height: min(250px, 50vh); }
-#notice-art .bin img { position: absolute; left: 0; bottom: 0; width: 148px; height: 164px; }
-#notice-art .bin .thrown {
-  left: 8px;
-  bottom: 74px;
-  width: 132px;
-  height: 138px;
-  transform: rotate(160deg);
-  animation: thrown 1.1s cubic-bezier(0.5, 0, 0.9, 0.6) 0.3s backwards;
-}
-@keyframes thrown { from { transform: translateY(-90px) rotate(0deg); } }
-@media (prefers-reduced-motion: reduce) { #notice-art .bin .thrown { animation: none; } }
+.bin { width: 100vw; height: min(320px, 46vh); }
 #notice h2 { margin: 0; font: 600 clamp(28px, 7vmin, 44px)/1.15 var(--title); }
 #notice[data-tone="mould"] h2 { color: #7be3a6; }
 #notice[data-tone="healthy"] h2 { color: var(--yolk); }

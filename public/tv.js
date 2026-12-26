@@ -3,10 +3,11 @@
 import { shortName } from '/shared/map.js';
 import { COLD, MIN_PLAYERS } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
+import { binOf } from './characters/ejection.js';
 import { createInvitation } from './invitation.js';
 import { connect } from './net.js';
 import { createStamps, loadImages } from './stamps.js';
-import { binOf, degrees, names, picture, tellResult, tellVerdict } from './tell.js';
+import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
 import { createFilm } from './tv/film.js';
 import { createMeeting } from './tv/meeting.js';
 

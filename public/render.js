@@ -1,6 +1,8 @@
 import { CHARACTERS } from '/shared/characters.js';
 import { DECOR, TILE, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
+import { SCALE, createCast } from './characters/cast.js';
+import { out } from './characters/shapes.js';
 import { TITLE_FONT, box, drawFloor } from './floor.js';
 import { MAX_SCALE, NUIT_NOIRE, VEILLEUSE, createScenery, litPath } from './scenery.js';
 
@@ -11,14 +13,10 @@ const INK = '#10242E';
 const NIGHT = '#0C1C25';
 const YOLK = '#FFB703';
 const TARGET = '#E63B30';
-const POSES = ['idle', 'walk', 'walk2', 'mould', 'ghost', 'dead'];
-const WALK_FRAME_MS = 130;
-
-// Sprites are 240 x 250 with the feet at (120, 230).
-const SPRITE_SCALE = 34 / 228;
-const SPRITE = { w: 240 * SPRITE_SCALE, h: 250 * SPRITE_SCALE, footX: 120 * SPRITE_SCALE, footY: 230 * SPRITE_SCALE };
-
+const POSES = ['idle', 'ghost']; // on the map: there, characters do not move
 const REFLECTION = 0.2; // of the characters, on a wet floor
+const NAME_AT = 43; // above the feet: most leaps end under it
+const LEAP = 60; // how far outside of the screen someone may stand, and still be seen in part
 const LABEL_FONTS = ['600 20px Fredoka', '400 20px "Caveat Brush"', '400 20px Shrikhand', '400 20px "Alfa Slab One"'];
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -34,6 +32,7 @@ function loadImage(src) {
 export async function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const scenery = createScenery();
+  const cast = createCast();
   const images = {};
   await Promise.all([
     ...CHARACTERS.flatMap(({ id }) =>
@@ -47,7 +46,6 @@ export async function createRenderer(canvas) {
   let ratio = 1;
   let zoom = 1;
   let scale = 1; // pixels per unit of the scenery
-  let cache = new Map();
 
   function resize() {
     width = canvas.clientWidth;
@@ -58,39 +56,9 @@ export async function createRenderer(canvas) {
     zoom = Math.sqrt((width * height) / VIEW_AREA);
     // By steps, so that dragging the edge of the window does not redraw every room each time.
     scale = Math.min(MAX_SCALE, Math.max(0.5, Math.ceil(zoom * ratio * 2) / 2));
-    cache = new Map();
   }
   addEventListener('resize', resize);
   resize();
-
-  /** SVG drawn once at the right size: redrawing the vector every frame is slow on phones. */
-  function bitmap(name, w, h) {
-    if (!cache.has(name)) {
-      const copy = document.createElement('canvas');
-      copy.width = Math.ceil(w * zoom * ratio);
-      copy.height = Math.ceil(h * zoom * ratio);
-      copy.getContext('2d').drawImage(images[name], 0, 0, copy.width, copy.height);
-      cache.set(name, copy);
-    }
-    return cache.get(name);
-  }
-
-  function drawSprite(character, pose, x, y, facing = 1, alpha = 1, reflected = false) {
-    const picture = bitmap(`${character}-${pose}`, SPRITE.w, SPRITE.h);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(facing, 1);
-    if (reflected) {
-      ctx.save();
-      ctx.scale(1, -0.8);
-      ctx.globalAlpha = REFLECTION * alpha;
-      ctx.drawImage(picture, -SPRITE.footX, -SPRITE.footY + 2, SPRITE.w, SPRITE.h);
-      ctx.restore();
-    }
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(picture, -SPRITE.footX, -SPRITE.footY, SPRITE.w, SPRITE.h);
-    ctx.restore();
-  }
 
   function drawRing(x, y, size, colour) {
     ctx.beginPath();
@@ -100,25 +68,21 @@ export async function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  function drawCharacter(player, now, targeted, set) {
+  function drawCharacter(player, targeted, set) {
     if (targeted) drawRing(player.x, player.y, 15, TARGET);
-    if (player.look === LOOK.ghost) {
-      const float = 2 * Math.sin(now / 350 + player.id);
-      drawSprite(player.character, 'ghost', player.x, player.y - 3 + float, player.facing, 0.75 * player.alpha);
-      return drawIce(player, set);
-    }
-    let pose = 'idle';
-    if (player.look === LOOK.attacking) pose = 'mould';
-    else if (player.moving) pose = Math.floor(now / WALK_FRAME_MS + player.id) % 2 ? 'walk' : 'walk2';
-    drawSprite(player.character, pose, player.x, player.y, player.facing, player.alpha, set.mirror);
-    drawIce(player, set);
+    const over = player.ice ? (to, warp) => drawIce(to, warp, set) : undefined;
+    const isGhost = player.look === LOOK.ghost;
+    cast.draw(ctx, player, { alpha: isGhost ? 0.75 * player.alpha : player.alpha, reflection: set.mirror ? REFLECTION : 0, also: { over } });
   }
 
-  function drawIce({ ice, x, y, alpha }, set) {
-    if (!ice) return;
-    ctx.globalAlpha = alpha;
-    scenery.drawIce(ctx, set, x, y - 3, scale);
-    ctx.globalAlpha = 1;
+  /** Held against the belly: it leaps with whoever carries it. */
+  function drawIce(to, warp, set) {
+    warp(100, 200);
+    to.save();
+    to.translate(out[0], out[1]);
+    to.scale(1 / SCALE, 1 / SCALE);
+    scenery.drawIce(to, set, 0, 0, scale);
+    to.restore();
   }
 
   /** Where one of our tasks waits, or a repair. Drawn over the darkness: we know the fridge by heart. */
@@ -151,7 +115,7 @@ export async function createRenderer(canvas) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(player.name).width + 14 * px;
-    const y = player.y - 36 - 11 * px;
+    const y = player.y - NAME_AT - 11 * px;
     box(ctx, player.x - w / 2, y - 11 * px, w, 22 * px, 11 * px, player.self ? YOLK : targeted ? TARGET : 'rgb(12 28 37 / 0.8)');
     ctx.fillStyle = player.self ? INK : '#FFFFFF';
     ctx.fillText(player.name, player.x, y + px);
@@ -179,7 +143,8 @@ export async function createRenderer(canvas) {
    * `radius` is how far the camera sees, or null when nothing is hidden.
    * `dark` turns the light of the fridge off, `temperature` is what its display says.
    */
-  function draw({ players, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, dark, temperature, now }) {
+  function draw({ players: everyone, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, dark, temperature, now }) {
+    const players = cast.update(everyone, bodies, now / 1000);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = NIGHT;
     ctx.fillRect(0, 0, width, height);
@@ -201,7 +166,7 @@ export async function createRenderer(canvas) {
         const side = (urgent ? 20 : 14) / scale;
         box(ctx, x - side / 2, y - side / 2, side, side, 4 / scale, urgent ? TARGET : YOLK, INK);
       }
-      const me = players.find((p) => p.self);
+      const me = everyone.find((p) => p.self);
       if (me) {
         const pose = me.look === LOOK.ghost ? 'ghost' : 'idle';
         const [w, h] = [38 / scale, 40 / scale];
@@ -239,11 +204,11 @@ export async function createRenderer(canvas) {
         y: b.y,
         paint() {
           if (b.id === reportId) drawRing(b.x, b.y, 21, YOLK);
-          drawSprite(b.character, 'dead', b.x, b.y);
+          cast.drawBody(ctx, b);
         },
       })),
-      ...players.map((p) => ({ x: p.x, y: p.y, paint: () => drawCharacter(p, now, p.id === targetId, set) })),
-    ];
+      ...players.map((p) => ({ x: p.x, y: cast.depth(p), paint: () => drawCharacter(p, p.id === targetId, set) })),
+    ].filter(({ x, y }) => x > view.x - LEAP && x < view.x + view.w + LEAP && y > view.y - LEAP && y < view.y + view.h + LEAP);
     // An object with someone behind it is painted again, over them.
     const inFront = near.filter((d) =>
       !d.flat && standing.some((s) => s.y < d.y + d.h && s.y > d.y && s.x > d.x - TILE && s.x < d.x + d.w + TILE),

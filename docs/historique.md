@@ -2,6 +2,25 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : à chacun sa démarche
+
+**But** : des animations plus travaillées que deux dessins qui alternent, et surtout amusantes.
+
+**Fait**
+
+- Les dix personnages courent, s'arrêtent, se retournent, attaquent, tombent, hantent et finissent à la poubelle chacun à leur façon. Dans le jeu, sur l'écran du verdict et dans le film de la télé.
+- La victime voit enfin ce qui lui arrive : le message « Le moisi t'a eu » attend 0,9 s, le temps de l'attaque. Comme elle est déjà un fantôme, elle voit aussi qui l'a eue.
+- Un corps ne tombe que devant ceux qui voyaient la victime.
+- Une version calme pour les appareils qui demandent moins d'animations.
+- Les glaçons suivent les bonds de celui qui les porte, et les noms sont un peu plus hauts.
+- Trois tests de plus. Les règles et les bots n'ont pas changé.
+
+**Choix**
+
+- Trois styles ont été comparés sur une maquette jouable, `maquettes/animations/`. Gélatine et Papier découpé ne sont pas dans le jeu mais restent prêts, et testés, pour des variantes.
+- Les personnages sont redessinés à chaque image au lieu d'être des images toutes faites : c'est ce qui permet de les plier, de les couper et de les faire rebondir sans dessiner des centaines de poses. Le coût est mesuré dans [direction-artistique.md](direction-artistique.md).
+- Les animations du mode contamination attendent dans la maquette, puisque ce mode n'existe pas encore.
+
 ## 26 décembre 2026 : un écran pour la télé
 
 **But** : jouer en famille dans le salon, avec un ordinateur branché à la télé et un téléphone chacun.
