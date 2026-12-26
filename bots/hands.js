@@ -1,7 +1,7 @@
 // Walking: a thumb on the screen or four keys, corrected a few times per second, never quite straight.
 import { TILE } from '../shared/map.js';
 import { INPUT_MAX, SPEED, TICK_RATE, step } from '../shared/movement.js';
-import { findPath, isClear } from './paths.js';
+import { findByway, findPath, isClear } from './paths.js';
 
 const LOOK_AHEAD = 9; // points of the path: how far one heads for at once
 const MOVED = 1.5 * TILE; // a goal that has moved this far is worth another path
@@ -23,11 +23,15 @@ export function createHands({ self, now, dice, temper, push }) {
   let useless = null; // the key that led nowhere: positions are rounded, a corner may seem clear and not be
   let check = { x: 0, y: 0, at: 0 };
 
-  /** Settles on a way to go there, and returns it. */
-  function aim(to, whim) {
+  /** Settles on a way to go there, and returns it. `stretch`: how many times longer than it has to be. */
+  function aim(to, { whim, stretch = 1 } = {}) {
     goal = { x: to.x, y: to.y };
     if (self.status.ghost) path = null;
-    else path = isClear(self.me, goal) ? [goal] : findPath(self.me, goal, dice, whim);
+    else {
+      const byway = stretch > 1 ? findByway(self.me, goal, dice, stretch) : null;
+      if (byway) path = [...findPath(self.me, byway, dice, whim), ...findPath(byway, goal, dice, whim)];
+      else path = isClear(self.me, goal) ? [goal] : findPath(self.me, goal, dice, whim);
+    }
     reached = 0;
     heldUntil = 0;
     check = { x: self.me.x, y: self.me.y, at: now() };
@@ -72,7 +76,7 @@ export function createHands({ self, now, dice, temper, push }) {
       else if (t - check.at > CHECK_MS) {
         const stuck = moving && path && gap(check, self.me) < TILE / 3;
         useless = stuck ? held : null;
-        if (stuck) aim(to, DETOUR);
+        if (stuck) aim(to, { whim: DETOUR });
         check = { x: self.me.x, y: self.me.y, at: t };
       }
       if (t >= heldUntil) steer();

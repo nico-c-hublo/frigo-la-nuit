@@ -1,6 +1,8 @@
 // Chance, and who each bot is. Chance is given: with the same one, a round can be played again exactly.
 import { TASKS } from '../shared/tasks.js';
 
+const STRAYS = 0.55; // chosen so that the walks come out as long as those of people, see docs/bots.md
+
 export function createDice(random) {
   const between = (low, high) => low + random() * (high - low);
   /** Around 0, most often between -1 and 1. */
@@ -28,6 +30,7 @@ export const createTemper = (dice) => ({
   thumb: dice.chance(0.4), // plays with a thumb, in any direction; the others have a keyboard, and eight
   pace: dice.about(1, 0.18), // multiplies every reaction time
   bold: dice.between(0.6, 1.4), // as a mould
+  strays: dice.about(STRAYS, 0.4), // how much longer than needed it walks, most often
   sure: dice.between(0.42, 0.62), // how likely a mould someone must be to get its vote
   tastes: Object.fromEntries(Object.keys(TASKS).map((id) => [id, dice.between(0, 4)])), // seconds they would walk to do another task first
 });

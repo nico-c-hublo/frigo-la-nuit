@@ -42,14 +42,42 @@ Part des parties gagnées par les moisis, à chaque étape :
 | Ils raisonnent, mais n'écoutent pas | 59 % | 40 % | 83 % | 73 % |
 | Ils écoutent | 55 % | 17 % | 56 % | 29 % |
 | Le moisi est plus malin | 63 % | 31 % | 77 % | 57 % |
-| **Une phrase à la fois en réunion** | **60 %** | **26 %** | **79 %** | **54 %** |
+| Une phrase à la fois en réunion | 60 % | 26 % | 79 % | 54 % |
+| **Au rythme des joueurs** | **68 %** | **33 %** | **83 %** | **53 %** |
 
-200 à 1000 parties par case, soit une marge de 1 à 7 points. La dernière ligne ne change rien de mesurable : elle sert aux humains, qui n'avaient pas le temps de lire. Voir [parole.md](parole.md).
+200 à 1000 parties par case, soit une marge de 1 à 7 points. L'avant-dernière ligne ne change rien de mesurable : elle sert aux humains, qui n'avaient pas le temps de lire. Voir [parole.md](parole.md). La dernière est expliquée juste après.
 
 - **À partir de 7 joueurs, c'est surtout l'écoute qui compte.** À 5, raisonner sur ce qu'on a vu suffit presque.
 - **Le moisi plus malin regagne du terrain partout.** À 10 joueurs, la partie est à peu près équilibrée. Les sains restent favoris à 7, et les moisis à 8 : voir l'équilibre dans [ameliorations.md](ameliorations.md).
 - **Les soupçons sont justes, sauf entre 60 et 80 %.** Un soupçon annoncé à 25 % vise un moisi 22 à 30 % du temps selon la table, et 96 % du temps ou plus quand il est annoncé à 97 %. Mais ceux annoncés à 65 ou 75 % n'en visent un que 45 à 67 % du temps : les bots y sont trop sûrs d'eux.
 - **Les votes des sains** : de 19 à 42 % visent un moisi, 12 à 25 % un sain, le reste est blanc. Avant le moisi plus malin, 33 à 58 % visaient un moisi.
+
+### Au rythme des joueurs
+
+Réglé le 26 décembre 2026 sur les 14 parties enregistrées ce jour-là, dont 12 à trois humains et un bot. Médianes ; entre parenthèses, le nombre de mesures. Les bots sont mesurés dans des parties simulées à 4 joueurs.
+
+| | Humains | Bots, avant | Bots, après |
+|---|---|---|---|
+| Thermostat | 2,0 s (17) | 3,5 s | 2,0 s |
+| Grille à dégivrer | 4,1 s (11) | 6,8 s | 3,7 s |
+| Bocaux | 4,5 s (15) | 7,5 s | 4,4 s |
+| Ventilateur | 3,5 s (12) | 4,9 s | 3,5 s |
+| Périmés | 8,3 s (15) | 8,7 s | 7,9 s |
+| Joint | 3,5 s (9) | 8,0 s | 3,4 s |
+| Écoulement | 4,9 s (13) | 8,2 s | 4,9 s |
+| Mission finie, puis premier pas | 1,5 s (41) | 0,6 s | 1,5 s |
+| Chemin parcouru, 1 = le plus court | 1,35 (41) | 0,98 | 1,27 |
+| Temps du trajet, pause comprise, 1 = tout droit sans s'arrêter | 2,0 (41) | 1,2 | 1,8 |
+| Ampoule grillée : la main dessus | 7,4 s (7) | 5,6 s | 6,9 s |
+| Porte ouverte : la main dessus | 17,5 s (6) | 7,4 s | 9,8 s |
+| Missions commencées là où quelqu'un est déjà | 13 % | 19 % | 9 % |
+
+- **Les humains sont plus rapides sur une mission, et plus lents entre deux.** D'une mission finie à la suivante, ils mettent 18 s et les anciens bots 14 : ne régler que la durée des missions aurait éloigné les bots des joueurs.
+- **Les détours se font dans les pièces.** Les joueurs prennent le bon couloir, puis tournent, dépassent et reviennent. Un bot passe donc par un endroit choisi au hasard dans une pièce, pour allonger son trajet d'autant (`findByway`, dans `paths.js`). Pas pour attaquer, donner l'alerte ou sonner : il va alors droit au but.
+- **On finit sa mission avant d'aller réparer** : cinq joueurs sur les six surpris en pleine mission l'ont fait. Les bots la lâchaient.
+- **Un bot qui voit quelqu'un devant une mission en choisit une autre**, une fois sur deux s'il était déjà en route.
+
+Ce qui reste différent : les bots marchent toujours à pleine vitesse (les joueurs à 91 %), vont plus vite à la porte ouverte et enchaînent encore les missions en 13 s. La porte n'a que six mesures : pas assez pour aller plus loin. Les votes et les mensonges n'ont pas été touchés, faute de mesures.
 
 ### Comment un bot soupçonne
 
@@ -196,7 +224,7 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 ## Étapes proposées
 
 1. **Le socle, sans modèle** : les couches, le banc d'essai, les soupçons et des noms crédibles. C'est fait.
-2. **De vrais joueurs** : `npm run stats` mesure leurs habitudes à côté de celles des bots, voir [tableau-de-bord.md](tableau-de-bord.md). Restent à jouer, à régler les bots dessus, et à ajouter « qui était un bot ? ».
+2. **De vrais joueurs** : `npm run stats` mesure leurs habitudes à côté de celles des bots, voir [tableau-de-bord.md](tableau-de-bord.md). Les gestes sont réglés dessus. Restent les votes et la parole, après d'autres soirées, et « qui était un bot ? ».
 3. **Phrases toutes prêtes et emotes**, pour tout le monde. Les phrases sont faites, avant les étapes 1 et 2. Restent les emotes, puis revoir l'équilibre.
 4. **Chat écrit** : comparer Jev et Haiku sur les mêmes messages en français, garder le meilleur.
 5. **Voix.**
@@ -204,5 +232,5 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 ## Limites de ces mesures
 
 - Ce sont des bots contre des bots. Ils parlent et raisonnent selon les mêmes hypothèses, ce qui est favorable : avec des humains, la déduction sera moins juste.
-- Les délais, les erreurs de geste et la durée des missions, repris du prototype, sont des estimations, pas des mesures sur des humains.
-- Personne n'a encore joué contre ces bots : rien ne prouve qu'ils passent pour des humains.
+- La durée des missions, les pauses et les trajets viennent de peu de joueurs, presque toujours les trois mêmes. Le temps de remarquer quelqu'un, la parole et le vote restent des estimations.
+- Des humains ont joué avec ces bots, mais on ne leur a pas demandé qui en était un : rien ne prouve qu'ils passent pour des humains.
