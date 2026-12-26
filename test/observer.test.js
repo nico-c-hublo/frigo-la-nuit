@@ -267,7 +267,7 @@ test('une partie du mode Contamination se relit : qui était moisi, et depuis qu
   let recording = null;
   world = createWorld({
     count: 7,
-    seed: 5,
+    seed: 1,
     mode: 'contamination',
     onEvent(kind, data) {
       if (kind === 'lobby') recording ??= Recording.from(recorder.history());

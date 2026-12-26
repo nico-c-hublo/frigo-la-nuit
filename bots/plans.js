@@ -8,8 +8,13 @@ import { ICE, TASKS, stopOf } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
 import { walkingDistance } from './paths.js';
 
-// Guesses, until real players have been recorded: how long each mini-game takes, in seconds.
-export const WORK_S = { thermostat: 3.6, givre: 7.5, bocaux: 8, ventilateur: 5, perimes: 9.5, joint: 8.5, ecoulement: 8.5 };
+// Measured on people, see docs/bots.md: how long each mini-game takes, in seconds. `npm run stats` tells it again.
+export const WORK_S = { thermostat: 2, givre: 4.1, bocaux: 4.5, ventilateur: 3.5, perimes: 8.3, joint: 3.5, ecoulement: 4.9 };
+const PRAISE_MS = 800; // a task that is done stays on the screen for that long…
+const NEXT_MS = 700; // … then one looks for the next
+const MOST_STRETCH = 2.2; // times the shortest way: beyond that, one is lost
+const TAKEN = 8; // seconds one would walk rather than do a task where someone is already
+const INSIST = 0.5; // how often one goes there all the same
 const BULB_MS = 6500;
 const LEAST_WORK_MS = 1700;
 const GIVE_UP_MS = 30_000; // no walk takes that long: something is wrong with this plan
@@ -51,6 +56,11 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
   const isHot = (place) => hasJustStruck() && walkingDistance(place, self.struck) < AVOID;
   /** Seconds to get there. */
   const walk = (to) => (self.status.ghost ? gap(self.me, to) : walkingDistance(self.me, to)) / SPEED;
+  /** Someone is already at this task, or will be there before us. */
+  const isTaken = (id) => {
+    const stop = stopOf(id, false);
+    return self.around.some((p) => gap(p, stop) < Math.min(WORK_RANGE, gap(self.me, stop)));
+  };
   const isNear = ({ goal, reach }) => gap(goal, self.me) <= reach && (self.status.ghost || canSee(self.me, goal));
 
   function drop(rest = 0) {
@@ -63,7 +73,8 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     const { kind, target, why, options } = next;
     drop();
     plan = { ...next, since: now() };
-    const way = hands.aim(plan.goal);
+    const isCalm = kind === 'task' || kind === 'fix';
+    const way = hands.aim(plan.goal, { stretch: isCalm ? Math.min(MOST_STRETCH, 1 + dice.about(temper.strays, 0.7)) : 1 });
     think(kind, { target, why, options, way: way.filter((_, i) => i % 5 === 0 || i === way.length - 1) });
   }
 
@@ -137,7 +148,7 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     const { sabotage, mould } = self.status;
     const t = now();
     if (!sabotage || t < reactAt || ['fix', 'report', 'bell', 'hunt'].includes(plan?.kind)) return null;
-    if (plan?.workUntil < t + 3000) return null; // about to finish
+    if (plan?.workUntil) return null; // people finish what they are doing first
     const { kind, held } = sabotage;
     const effort = (place) => walk(PLACES[place]) + (held.includes(place) ? 6 : 0) + 1.5 * dice.wobble();
     const place = dice.cheapest(SABOTAGES[kind].places, effort, 0.1);
@@ -179,9 +190,10 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     const stalks = isMould() && self.readyAt - now() < 5000 && dice.chance(0.45);
     if (!carrying && (!left.length || stalks)) return isMould() ? prowl() : stroll();
     // The closest first, but not the same for everyone.
-    const cost = (id) => walk(stopOf(id, carrying)) + temper.tastes[id] + (id === ICE ? 4 : 0);
+    const cost = (id) => walk(stopOf(id, carrying)) + temper.tastes[id] + (id === ICE ? 4 : 0) + (isTaken(id) ? TAKEN : 0);
     const id = carrying ? ICE : dice.cheapest(left, cost, 2.2);
     let why = left.length > 1 ? `selon le trajet et ses goûts, parmi les ${left.length} qui restent` : 'c’est la dernière qui reste';
+    if (left.some(isTaken)) why += ', plutôt là où il ne voit personne';
     if (carrying) why = 'a les glaçons en main : droit au moteur avant qu’ils fondent';
     else if (status.mould) why += ', pour faire semblant';
     return { kind: 'task', target: id, why, options: left, carrying, goal: stopOf(id, carrying), reach: dice.between(CLOSE_REACH, WORK_RANGE - 8) };
@@ -326,7 +338,11 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
       if (plan.workUntil) {
         if (t < plan.workUntil) return;
         send({ t: 'done', id: plan.target });
-        return drop(dice.about(500, 0.45));
+        return drop(PRAISE_MS + dice.about(NEXT_MS * temper.pace));
+      }
+      if (plan.kind === 'task' && !plan.carrying && !plan.insists && isTaken(plan.target)) {
+        plan.insists = plan.options.length === 1 || dice.chance(INSIST);
+        if (!plan.insists) return drop(dice.about(300 * temper.pace));
       }
       if (!isNear(plan)) return t - plan.since > GIVE_UP_MS ? drop() : hands.walkTo(plan.goal);
       hands.stop();

@@ -2,6 +2,25 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : des bots au rythme des joueurs
+
+**But** : l'équilibre se mesure entre bots, et leurs gestes n'étaient que des estimations. Les 14 premières parties enregistrées permettent de les régler sur de vrais joueurs.
+
+**Fait**
+
+- La durée des missions, la pause après chacune et les détours dans les pièces suivent ceux des joueurs. Mesures dans [bots.md](bots.md).
+- Un bot finit sa mission avant d'aller réparer.
+- Un bot laisse le plus souvent une mission à qui est déjà devant. Les missions en double passent de 21 à 11 % à 4 joueurs, et de 36 à 20 % à 10.
+- Quatre tests de plus. Trois autres ont été adaptés : une mission plus courte ne laissait plus le temps d'attaquer pendant, et deux graines ne donnaient plus de changement de camp.
+
+**Ce que cela change**
+
+- En Classique, les victoires par missions passent de 20 à 7 % à 7 joueurs. Les victoires des moisis montent de 23 à 33 % à 7 ; ailleurs, l'écart est proche de la marge d'erreur.
+- En Contamination, les moisis gagnent plus souvent, surtout à 8 (de 49 à 59 %) et à 10 (de 59 à 71 %). C'est le rythme qui joue, pas les missions en double : essayé séparément, avant que les convertis contaminent.
+- Les règles n'ont pas changé. Nouveaux tableaux dans [ameliorations.md](ameliorations.md).
+
+**Une idée fausse, corrigée en mesurant** : les joueurs finissent leurs missions plus vite que les bots, on pouvait donc croire que les sains étaient sous-estimés. C'est l'inverse, parce qu'ils perdent plus de temps entre deux missions qu'ils n'en gagnent dessus.
+
 ## 26 décembre 2026 : les convertis contaminent aussi
 
 **But** : dans la première partie de Contamination avec un humain, celui-ci a changé de camp puis cherché à contaminer les autres. Son bouton ne faisait que coucou, et il n'a pas saboté une seule fois.

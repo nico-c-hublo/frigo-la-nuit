@@ -25,15 +25,14 @@ Une simulation accélérée, faite le même jour sur 300 parties par taille de t
 
 Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [historique.md](historique.md).
 
-1. **Les bots font souvent la même mission en même temps.** De 23 % des missions à 5 joueurs jusqu'à 38 % à 10, contre 16 à 31 % quand ils les tiraient au hasard. Ils tiennent compte du trajet, or tout le monde part du même endroit. Leurs goûts, propres à chacun, ne suffisent pas à les séparer.
-   Piste : renoncer à une mission quand on voit quelqu'un devant. À 10 joueurs pour huit missions, il en restera toujours.
-2. **Les bots sont trop sûrs d'eux entre 60 et 80 % de soupçon** : ils n'ont alors raison que 45 à 67 % du temps. Mesure dans [bots.md](bots.md).
+- **Les bots sont trop sûrs d'eux entre 60 et 80 % de soupçon** : ils n'ont alors raison que 45 à 67 % du temps. Mesure dans [bots.md](bots.md).
+- **Ils enchaînent encore les missions plus vite que les joueurs** : 13 s de l'une à l'autre, contre 18. Et ils sont plus prompts à fermer la porte. À revoir avec plus de parties enregistrées.
 
 ## Équilibre du jeu
 
 - **À 7 et à 10 joueurs, les moisis ont tout gagné, et à 7 très vite.** À 7, avec deux moisis et cinq sains, trois pertes suffisent. C'était avec les premiers bots. Leviers, tous dans `shared/rules.js` : `mouldCount`, `FIRST_COOLDOWN_MS`, `COOLDOWN_MS`, `VISION`.
-- **Aujourd'hui, l'équilibre dépend surtout du nombre de joueurs.** Entre bots, les moisis gagnent 63 % des parties à 5, 31 % à 7, 77 % à 8 et 57 % à 10. À 7, l'unique moisi doit obtenir cinq pertes ; à 8, avec un complice, quatre suffisent.
-- **Aucun réglage simple ne corrige à la fois 7 et 8 joueurs.** Part des parties gagnées par les moisis, entre bots, sur 150 parties par case (300 pour les règles actuelles), soit une marge de 5 à 8 points :
+- **Aujourd'hui, l'équilibre dépend surtout du nombre de joueurs.** Entre bots, les moisis gagnent 72 % des parties à 4, 68 % à 5, 33 % à 7, 83 % à 8 et 53 % à 10 (300 parties par case, marge de 4 à 6 points). À 7, l'unique moisi doit obtenir cinq pertes ; à 8, avec un complice, quatre suffisent.
+- **Aucun réglage simple ne corrige à la fois 7 et 8 joueurs.** Part des parties gagnées par les moisis, entre bots, sur 150 parties par case (300 pour les règles actuelles), soit une marge de 5 à 8 points. Mesuré avant que les bots prennent le rythme des joueurs :
 
   | Réglage | 5 joueurs | 7 joueurs | 8 joueurs | 10 joueurs |
   |---|---|---|---|---|
@@ -46,7 +45,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
   Il faudrait un réglage propre à chaque taille de table. À décider après des parties entre humains, qui mentiront et raisonneront autrement.
 - **La règle « sans témoin » ne déplace pas l'équilibre entre bots** : les moisis gagnent 59, 28, 85 et 62 % des parties à 5, 7, 8 et 10 joueurs avec elle, et 62, 28, 80 et 58 % sans (300 parties par case, marge de 4 à 6 points).
-- **Les victoires par missions restent rares** (24 % à 7, 7 % ou moins ailleurs). Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
+- **Les victoires par missions sont devenues très rares** depuis que les bots ont le rythme des joueurs : 7 % à 7, contre 20 % avant, et 2 % ou moins ailleurs. Les humains étant encore un peu plus lents, le jeu réel penche sans doute aussi vers les moisis. Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
 ## Première soirée entre humains, le 26 décembre 2026
@@ -90,17 +89,17 @@ Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../
 
 | | 4 joueurs | 5 | 6 | 7 | 8 | 10 |
 |---|---|---|---|---|---|---|
-| Moisis gagnants | 24 % | 27 % | 45 % | 51 % | 49 % | 59 % |
-| Contaminations par partie | 1,8 | 2,6 | 3,9 | 5,0 | 6,1 | 7,8 |
-| dont par un converti | 0,1 | 0,4 | 0,9 | 1,5 | 1,9 | 2,9 |
-| dont devenus moisis | 0,4 | 0,8 | 1,6 | 2,3 | 3,0 | 3,7 |
-| Votes qui congèlent la souche | 20 % | 16 % | 11 % | 7 % | 4 % | 5 % |
-| Durée d'une réunion | 33 s | 37 s | 41 s | 45 s | 50 s | 58 s |
-| Durée médiane d'une partie | 6 min 44 | 7 min 04 | 7 min 22 | 7 min 39 | 7 min 56 | 8 min 29 |
+| Moisis gagnants | 31 % | 35 % | 46 % | 55 % | 59 % | 71 % |
+| Contaminations par partie | 1,5 | 2,4 | 3,4 | 4,3 | 5,5 | 7,4 |
+| dont par un converti | 0,1 | 0,4 | 0,7 | 1,2 | 1,7 | 2,7 |
+| dont devenus moisis | 0,3 | 0,7 | 1,2 | 1,7 | 2,3 | 3,2 |
+| Votes qui congèlent la souche | 20 % | 16 % | 10 % | 8 % | 7 % | 6 % |
+| Durée d'une réunion | 33 s | 37 s | 41 s | 46 s | 50 s | 58 s |
+| Durée médiane d'une partie | 6 min 44 | 7 min 04 | 7 min 22 | 7 min 39 | 7 min 55 | 8 min 28 |
 
-300 parties par case (`npm run bench -- 4,5,6,7,8,10 --mode=contamination --rounds=300`), soit une marge de 5 à 6 points sur les victoires. Quand seule la souche contaminait, les moisis gagnaient 32, 27, 38, 50, 47 et 53 % des parties : des écarts de 8 points au plus, à peu près la marge d'une telle comparaison.
+300 parties par case (`npm run bench -- 4,5,6,7,8,10 --mode=contamination --rounds=300`), soit une marge de 5 à 6 points sur les victoires. Laisser les convertis contaminer n'avait presque rien changé, à la marge près : c'est le rythme des bots qui a déplacé ces chiffres.
 
-- **Équilibré à partir de 6, trop dur pour la souche à 4 et 5.** Leviers, tous dans `shared/rules.js` : `CONTACT_MS`, `SPREAD_COOLDOWN_MS`, `TURNED_COOLDOWN_MS`, `LEARN_MS`, `NIGHTS`, `COLD_SHARE`. À décider après des parties entre humains.
+- **Trop dur pour la souche à 4 et 5, à peu près équilibré de 6 à 8, trop facile à 10.** Avant que les bots prennent le rythme des joueurs, les moisis gagnaient 24, 27, 45, 51, 49 et 59 % des parties : le frigo est maintenant moins souvent froid au matin. Leviers, tous dans `shared/rules.js` : `CONTACT_MS`, `SPREAD_COOLDOWN_MS`, `TURNED_COOLDOWN_MS`, `LEARN_MS`, `NIGHTS`, `COLD_SHARE`. À décider après des parties entre humains.
 - **L'équilibre dépend beaucoup de ce que retiennent les joueurs.** Les bots oublient un contact sur trois environ, se taisent quatre fois sur dix et mentent souvent quand ils sont moisis. Ce sont des suppositions.
 - **Un contaminé sait qu'il va changer de camp.** Un humain pourrait commencer à aider les moisis avant l'heure, en se taisant ou en accusant quelqu'un d'autre. Les bots ne le font pas. À observer en premier.
 - **Les bots raisonnent comme si seule la souche contaminait.** Des humains comprendront peut-être que les contaminations tardives ne la désignent plus, ou au contraire s'y perdront.

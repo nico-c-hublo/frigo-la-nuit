@@ -143,7 +143,7 @@ test('un corps ignoré se compte, comme l’alerte que le moisi donne d’un sec
 
 test('en mode Contamination, la sonnerie de la nuit ouvre une réunion, et ceux qui ont tourné ne votent plus en sains', () => {
   const groups = newGroups();
-  const text = record({ count: 7, seed: 4, people: 0, mode: 'contamination' });
+  const text = record({ count: 7, seed: 1, people: 0, mode: 'contamination' });
   const { tally } = readRound(text, groups);
   assert.equal(tally.mode, 'contamination');
   assert.ok(tally.meetings > 0 && tally.turned > 0);

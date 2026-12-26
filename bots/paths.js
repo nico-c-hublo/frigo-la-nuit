@@ -1,5 +1,5 @@
 // Ways through the fridge, around walls and furniture. The floor is a grid of small squares.
-import { WORLD } from '../shared/map.js';
+import { ROOMS, WORLD } from '../shared/map.js';
 import { isWalkable } from '../shared/movement.js';
 
 const CELL = 10;
@@ -10,6 +10,7 @@ const NEAREST = 6; // cells: how far to look for floor around a point that is no
 const WALL_COST = 1.5; // people do not brush against the walls
 const PATCH = 6; // cells: size of the patches of floor that someone likes more or less
 const MAX_FIELDS = 300; // 60 kB each
+const CLOSE_ENOUGH = 0.05; // how far a walk may be from the length it was meant to have
 
 const centre = (cell) => ({ x: WORLD.x + (cell % COLUMNS) * CELL, y: WORLD.y + Math.floor(cell / COLUMNS) * CELL });
 const isFree = Array.from({ length: COUNT }, (_, cell) => {
@@ -30,6 +31,10 @@ const exits = isFree.map((free, cell) => {
   ]);
 });
 const besideWall = exits.map((list) => list.length < 2 * AROUND.length);
+const inRooms = isFree.flatMap((free, cell) => {
+  const { x, y } = centre(cell);
+  return free && Object.values(ROOMS).some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) ? [cell] : [];
+});
 
 /** The closest cell one can stand on: objects are not, and one can still want to go there. */
 function cellOf({ x, y }) {
@@ -88,6 +93,18 @@ export function walkingDistance(a, b) {
     fields.set(cell, spread(cell).distance);
   }
   return fields.get(cell)[cellOf(a)];
+}
+
+/**
+ * Somewhere to pass by on the way, so that the walk is `stretch` times as long as it has to be; or null. People know
+ * which corridor to take: it is in the rooms that they go round and about.
+ */
+export function findByway(from, to, dice, stretch) {
+  const { distance: before } = spread(cellOf(from));
+  const wanted = stretch * walkingDistance(from, to);
+  const after = fields.get(cellOf(to));
+  const places = inRooms.filter((cell) => Math.abs(before[cell] + after[cell] - wanted) < CLOSE_ENOUGH * wanted);
+  return places.length ? centre(dice.pick(places)) : null;
 }
 
 /** Can one walk straight from a to b? */

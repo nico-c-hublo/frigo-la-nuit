@@ -3,7 +3,8 @@ import test from 'node:test';
 import { createBot } from '../bots/bot.js';
 import { createDoubts } from '../bots/doubts.js';
 import { NAMES } from '../bots/names.js';
-import { findPath, isClear, walkingDistance } from '../bots/paths.js';
+import { findByway, findPath, isClear, walkingDistance } from '../bots/paths.js';
+import { WORK_S } from '../bots/plans.js';
 import { createSenses } from '../bots/senses.js';
 import { createDice, createTemper } from '../bots/temper.js';
 import { cleanName } from '../game.js';
@@ -15,6 +16,8 @@ import { TASKS, stopOf } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
 import { playRounds } from '../tools/bench/play.js';
 import { createWorld, seeded } from '../tools/bench/world.js';
+import { followHabits, newHabits } from '../tools/measure/habits.js';
+import { median } from '../tools/measure/round.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -71,8 +74,8 @@ test('la même graine redonne exactement les mêmes parties', () => {
 
 test('un moisi qui attaque pendant une mission s’en va aussitôt', () => {
   for (let seed = 1; seed <= 20; seed++) {
-    const at = inFrontOf('givre');
-    const world = lonely({ at, seed, mould: true, mates: [], cooldown: 60_000, sabotageWait: 600_000, tasks: [['givre', false]] });
+    const at = inFrontOf('perimes'); // the longest: time enough to attack before it is done
+    const world = lonely({ at, seed, mould: true, mates: [], cooldown: 60_000, sabotageWait: 600_000, tasks: [['perimes', false]] });
     world.run(10, () => world.asked('work').length);
     assert.equal(world.asked('work').length, 1);
     world.others = [[2, at.x + 30, at.y, 1, 0, LOOK.normal, 0]];
@@ -95,6 +98,76 @@ test('un bot éliminé en pleine mission la recommence au lieu de prétendre l�
   world.tell({ ghost: true });
   world.run(30, () => world.asked('done').length);
   assert.deepEqual(world.sent.filter((m) => m.t !== 'think').map((m) => m.t), ['work', 'work', 'done']);
+});
+
+test('un bot finit sa mission avant d’aller réparer', () => {
+  let repairs = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const world = lonely({ at: inFrontOf('perimes'), seed, tasks: [['perimes', false], ['givre', false]] });
+    world.run(10, () => world.asked('work').length);
+    world.tell({ sabotage: { kind: 'door', held: [] } });
+    world.run(40, () => world.asked('fix').length);
+    const [work, next] = world.sent.filter((m) => m.t !== 'think');
+    assert.deepEqual([work.t, next.t, next.id], ['work', 'done', work.id], `graine ${seed}`);
+    repairs += world.asked('fix').length;
+  }
+  assert.ok(repairs > 5, 'il y va ensuite, le plus souvent');
+});
+
+test('un bot laisse le plus souvent une mission à qui est déjà devant, mais pas sa dernière', () => {
+  const begun = (seed, tasks) => {
+    const stop = inFrontOf('perimes');
+    const world = lonely({ at: roomCentre(stopOf('perimes').room), seed, tasks: tasks.map((id) => [id, false]) });
+    world.others = [[2, stop.x, stop.y, 1, 0, LOOK.normal, 0]];
+    world.run(40, () => world.asked('work').length);
+    return world.asked('work')[0]?.id;
+  };
+  const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+  const elsewhere = seeds.filter((seed) => begun(seed, ['perimes', 'givre']) === 'givre').length;
+  assert.ok(elsewhere > 10, `ailleurs ${elsewhere} fois sur 20`);
+  for (const seed of seeds.slice(0, 5)) assert.equal(begun(seed, ['perimes']), 'perimes');
+});
+
+test('un crochet allonge le trajet comme demandé, sans sortir des pièces', () => {
+  const dice = createDice(seeded(3));
+  const [from, to] = ['thermostat', 'bocaux'].map((id) => roomCentre(stopOf(id).room));
+  for (const stretch of [1.2, 1.5, 2]) {
+    const aside = findByway(from, to, dice, stretch);
+    const { x, y, w, h } = ROOMS[nearestRoom(aside)];
+    assert.ok(aside.x >= x && aside.x <= x + w && aside.y >= y && aside.y <= y + h);
+    const length = (walkingDistance(from, aside) + walkingDistance(aside, to)) / walkingDistance(from, to);
+    assert.ok(Math.abs(length - stretch) < 0.15, `${length} au lieu de ${stretch}`);
+  }
+});
+
+/** Those of the people recorded on 26 December 2026 are in docs/bots.md. */
+test('les bots marchent et travaillent au rythme mesuré chez des joueurs', () => {
+  const habits = newHabits();
+  for (const seed of [1, 2, 3]) {
+    let follower = null;
+    let began = 0;
+    let ends = 0;
+    const world = createWorld({
+      count: 7,
+      seed,
+      onEvent(kind, data) {
+        if (kind === 'start') {
+          follower = followHabits({ isMould: (id) => world.game.players.get(id).mould, habitsOf: () => habits });
+          began = world.now();
+        }
+        follower?.event(world.now() - began, kind, data);
+        if (kind === 'end') ends += 1;
+      },
+      onTick: () => follower?.frame(world.now() - began, world.game.inspect()),
+    });
+    while (ends < 5) world.step();
+  }
+  const detour = median(habits.detours);
+  assert.ok(detour > 1.15 && detour < 1.6, `trajets : ${detour}`);
+  for (const [id, aim] of Object.entries(WORK_S)) {
+    const seconds = median(habits.tasks[id]) / 1000;
+    assert.ok(Math.abs(seconds / aim - 1) < 0.35, `${id} : ${seconds} s au lieu de ${aim}`);
+  }
 });
 
 test('un bot contourne les objets pour aller signaler un corps', () => {
