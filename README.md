@@ -32,6 +32,7 @@ La page `/tv` est un écran pour toute la pièce. Elle ne joue pas : chacun gard
 - **Pendant** : le frigo vu de l'extérieur, la dernière température relevée, et les alarmes. Jamais qui est où.
 - **En réunion** : ce qui se dit, qui a voté, le temps qui reste, puis les votes un par un. Tant qu'une télé est branchée, les téléphones laissent ce moment à la télé.
 - **À la fin** : le film de la partie sur le plan du frigo, avec les moisis démasqués. Bouger la souris montre les boutons pour le passer ou le revoir.
+- **Le son** : cliquer une fois sur « Activer le son », car le navigateur le bloque avant. La touche M le coupe et le remet. La télé ne joue que ce que tout le monde sait déjà.
 
 À trois ou quatre, des bots peuvent compléter la table : `npm run bots -- 3`.
 

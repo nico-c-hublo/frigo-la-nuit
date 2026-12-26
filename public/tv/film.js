@@ -183,7 +183,7 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
         for (const event of told) {
           if (event.kind === 'kill') flashes.push({ x: event.x, y: event.y, since: now });
           const words = tellEvent(event, people);
-          if (words) onTell(words);
+          if (words) onTell({ ...words, kind: event.kind });
         }
         if (reel.isHalted !== halted) {
           halted = reel.isHalted;

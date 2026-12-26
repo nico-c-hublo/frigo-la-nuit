@@ -21,6 +21,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg',
 };
 const GAME_FOLDERS = [['public', '/'], ['shared', '/shared/']]; // folder, address
 const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];

@@ -142,6 +142,7 @@
 #tv-progress span { display: block; height: 100%; background: var(--yolk); }
 
 /* --- For whoever has the mouse */
-#tv-buttons { position: fixed; right: var(--edge); top: var(--edge); display: flex; gap: calc(var(--u) * 0.8); transition: opacity 0.3s; }
-.tv:not([data-mouse]) #tv-buttons:not(:focus-within) { opacity: 0; }
-#tv-buttons button { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.4); color: var(--ink); background: #fff; }
+#tv-buttons { position: fixed; right: var(--edge); top: var(--edge); display: flex; gap: calc(var(--u) * 0.8); }
+.tv:not([data-mouse]) #tv-buttons:not(:focus-within) button { opacity: 0; }
+.tv[data-sound="locked"] #tv-buttons #tv-sound { opacity: 1; background: var(--yolk); }
+#tv-buttons button { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.4); color: var(--ink); background: #fff; transition: opacity 0.3s; }

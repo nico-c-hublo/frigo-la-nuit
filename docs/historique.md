@@ -2,6 +2,25 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : la télé fait du bruit
+
+**But** : faire lever les yeux vers la télé, alors que chacun regarde son téléphone.
+
+**Fait**
+
+- Dix-huit moments ont un son : alarmes, réunions, votes, poubelle, victoire, film, et le ronron du frigo, qui s'arrête quand la lumière est coupée. Les téléphones restent muets.
+- Un bouton « Activer le son », puis « Couper le son », aussi sur la touche M.
+- Une page d'écoute, `maquettes/sons/`, pour comparer et changer d'avis après quelques parties.
+- Neuf tests de plus. Les règles et les bots n'ont pas changé.
+
+**Choix**
+
+- Les sons ont été choisis à l'oreille : cinq viennent de la banque Kenney, treize sont calculés par le navigateur. Les vrais enregistrements de cuisine ont été écartés pour l'instant.
+- Un son ne peut venir que de ce que toute la pièce sait déjà. Une élimination ne s'entend donc que dans le film.
+- Seules des banques CC0 ont été retenues, puisque le dépôt est public.
+
+Détails : [sons.md](sons.md).
+
 ## 26 décembre 2026 : jouer sans lire
 
 **But** : que tout le monde comprenne l'écran du premier coup, et qu'un enfant de 6 ans qui ne lit pas encore couramment puisse jouer.

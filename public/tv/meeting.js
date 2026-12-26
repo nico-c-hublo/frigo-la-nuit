@@ -65,20 +65,30 @@ export function createMeeting() {
     pile?.append(face(voter));
   }
 
-  /** `left` ms remain before the end of the verdict: someone who opens the page late sees all the votes at once. */
-  function reveal({ votes, ejected }, left, onVerdict) {
+  /** `left` ms remain before the end of the verdict: someone who opens the page late sees all the votes at once,
+   * without a sound. */
+  function reveal({ votes, ejected }, left, { onVote, onVerdict }) {
     if (isRevealed) return;
     isRevealed = true;
     const time = Math.max(0, left - (VERDICT_MS - VOTES_SHOWN_MS));
     const every = Math.min(VOTE_MS, Math.max(0, time - LAST_VOTE_MS) / Math.max(1, votes.length));
-    votes.forEach((vote, i) => timers.push(setTimeout(showVote, every * (i + 0.5), vote)));
+    const isLate = time === 0;
+    votes.forEach((vote, i) =>
+      timers.push(
+        setTimeout(() => {
+          showVote(vote);
+          if (!isLate) onVote(i);
+        }, every * (i + 0.5)),
+      ),
+    );
     timers.push(setTimeout(() => seats.get(ejected)?.card.toggleAttribute('data-out', true), every * votes.length));
-    timers.push(setTimeout(onVerdict, time));
+    timers.push(setTimeout(onVerdict, time, isLate));
   }
 
   return {
-    /** `now` is {phase, left, temperature, meeting}, `roster` everyone still connected. */
-    show(now, roster, onVerdict) {
+    /** `now` is {phase, left, temperature, meeting}, `roster` everyone still connected. `onVote` gets the rank of each
+     * vote shown, `onVerdict` whether the page was opened too late to see them fall. */
+    show(now, roster, { onVote, onVerdict }) {
       const { meeting, temperature } = now;
       const { repairs, lines, dead, voted, verdict } = meeting;
       if ($('tv-meeting').hidden) {
@@ -107,7 +117,7 @@ export function createMeeting() {
       let note = `Parlez, puis votez sur vos téléphones. On attend encore ${waiting} vote${waiting > 1 ? 's' : ''}.`;
       if (verdict) note = 'Les votes…';
       $('tv-note').textContent = note;
-      if (verdict) reveal(verdict, now.left, onVerdict);
+      if (verdict) reveal(verdict, now.left, { onVote, onVerdict });
     },
     hide() {
       timers.forEach(clearTimeout);

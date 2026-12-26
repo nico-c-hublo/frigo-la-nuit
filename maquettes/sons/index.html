@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les sons du frigo</title>
+<meta name="claude:search" content="Page d'essai des sons du jeu Frigo la nuit. On y écoute, pour chaque moment du jeu, un son calculé et un son de Kenney, avec des liens vers des enregistrements, puis on garde celui qu'on préfère. Un frigo dans une cuisine la nuit réagit aux sons. Planche d'écoute, soundboard, banques de sons libres CC0.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <!-- KITCHEN -->
+  <div id="top">
+    <h1>Les sons du frigo</h1>
+    <p>La même partie, sans regarder l’écran : <span style="white-space:nowrap">devine-t-on</span> ce qui se passe ?</p>
+    <button id="round" type="button">Écouter une partie</button>
+    <p id="caption" role="status"></p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Choisir à l’oreille</h2>
+    <p class="intro"><b>Calculé</b> : fabriqué par le navigateur, sans fichier. <b>Kenney</b> : banque de sons pour jeux. <b>Enregistré</b> : de vrais bruits de cuisine, à écouter sur LaSonothèque. « Écouter une partie » joue ce que vous gardez ; un son enregistré y est remplacé par le son calculé.</p>
+    <p class="intro">« En jeu » marque les sons du jeu, choisis le 26 décembre 2026. Après une partie, changez ce qui ne va pas, puis copiez vos choix dans notre conversation.</p>
+    <ul id="cues"></ul>
+    <div id="send"><button id="copy" type="button">Copier mes choix</button><p id="copied" role="status"></p><pre id="plain" hidden></pre></div>
+  </section>
+
+  <section>
+    <h2>Trois banques conviennent, trois autres non</h2>
+    <p class="intro">Le code du jeu est public. Y ranger un son, c’est le redistribuer : il faut une licence qui le permette, comme CC0.</p>
+    <div class="banks">
+      <div>
+        <h3>On peut s’en servir</h3>
+        <dl>
+          <dt><a href="https://lasonotheque.org/licences.html">LaSonothèque</a></dt>
+          <dd>De vrais bruits, en français, faits par une seule personne. CC0 sur toutes les fiches citées ici. Un robot n’a pas le droit de prendre les fichiers : il faut les télécharger à la main, en un seul zip.</dd>
+          <dt><a href="https://kenney.nl/support">Kenney</a></dt>
+          <dd>Des sons pensés pour les jeux, et 85 airs très courts. CC0. Son pack de voix est en anglais.</dd>
+          <dt><a href="https://freesound.org/help/faq/">Freesound</a></dt>
+          <dd>La plus grande, en dépannage. Filtrer sur « Creative Commons 0 » : chaque son a sa propre licence. Il faut un compte.</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>À éviter dans un dépôt public</h3>
+        <dl>
+          <dt>Pixabay</dt>
+          <dd>Interdit de distribuer un fichier tel quel, d’après le résumé de sa licence.</dd>
+          <dt>Mixkit</dt>
+          <dd>Même limite, d’après un article : la licence elle-même n’a pas été lue.</dd>
+          <dt>Sonniss, GDC Bundle</dt>
+          <dd>Énorme et de qualité, mais pas de fichiers isolés redistribués, d’après plusieurs guides.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>À écouter pendant une partie</h2>
+    <dl class="ask">
+      <dt>Les deux alarmes</dt><dd>Sait-on, sans lever les yeux, si c’est la porte ou la lumière ?</dd>
+      <dt>Corps ou minuteur</dt><dd>Entend-on la différence entre la mauvaise nouvelle et la convocation ?</dd>
+      <dt>Le ronron</dt><dd>Lasse-t-il au bout de trois parties ? Remarque-t-on quand il s’arrête ?</dd>
+      <dt>Le volume</dt><dd>Peut-on encore se parler pendant une réunion ?</dd>
+      <dt>Une voix</dt><dd>Manque-t-il quelqu’un pour dire « Réunion ! » à ceux qui ne lisent pas encore ?</dd>
+    </dl>
+  </section>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
