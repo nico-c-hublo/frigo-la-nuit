@@ -2,6 +2,26 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : une réunion qu'on réussit du premier coup
+
+**But** : à la première soirée entre humains, sept fois sur dix, celui qui pouvait voter ne l'a pas fait. Voir [ameliorations.md](ameliorations.md).
+
+**Fait**
+
+- Toucher un visage demande tout de suite « à la poubelle ? » (ou « au congélateur ? », en Contamination), en grand, oui ou non. Accuser quelqu'un le propose aussi, une fois par personne.
+- Dans les 25 dernières secondes, celui qui n'a pas voté ne voit plus que les visages et « personne ».
+- En Classique, après une attaque, le bouton se repose une seconde : un double appui ne donne plus l'alerte sur sa propre victime.
+- Près d'un corps, le bouton d'alerte grossit et bat.
+- On ne peut plus agrandir la page avec les doigts. Si cela arrive quand même, le journal du tableau de bord le dit.
+- Deux tests de plus. Les règles et les bots n'ont pas changé.
+
+**Choix**
+
+- La rotation n'est pas bloquée : Safari sur iPhone ne le permet ni à une page, ni à une application ajoutée à l'écran d'accueil, d'après les [données de compatibilité de MDN](https://github.com/mdn/browser-compat-data). Le jeu et la réunion tiennent dans les deux sens.
+- Pas d'application à installer (PWA) : elle ne bloquerait pas la rotation sur iPhone, rien ne dit qu'elle bloquerait le zoom, et chaque invité devrait l'ajouter à la main au lieu de scanner le QR code.
+
+**Pas vérifié** : le blocage du zoom sur un vrai iPhone.
+
 ## 26 décembre 2026 : le mode Contamination
 
 **But** : un second mode, où personne n'est éliminé et où l'on peut changer de camp en cours de partie.

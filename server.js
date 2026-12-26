@@ -200,6 +200,12 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     tellRoster();
   }
 
+  /** An enlarged page may hide the two buttons, and nobody would tell us. */
+  function noteZoom(player, scale) {
+    if (!Number.isFinite(scale) || scale < 0.1 || scale > 20) return;
+    recorder?.log(`L’écran de ${player.name} ${scale > 1 ? `est agrandi : × ${scale}` : 'n’est plus agrandi'}.`, scale > 1 ? 'warn' : 'info');
+  }
+
   sockets.on('connection', (socket, request) => {
     if (sockets.clients.size > MAX_SOCKETS) {
       recorder?.log(`Connexion refusée : déjà ${MAX_SOCKETS} connexions.`, 'warn');
@@ -235,6 +241,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
       else if (message?.t === 'think') recorder?.think(player, message);
+      else if (message?.t === 'zoom') noteZoom(player, message.scale);
       else if (ACTIONS.has(message?.t)) {
         const act = () => ACTIONS.get(message.t)(game, player, message.id);
         if (recorder) recorder.attempt(player, message.t, message.id, act);

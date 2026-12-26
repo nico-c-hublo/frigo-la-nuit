@@ -85,7 +85,7 @@ Le mode se choisit au salon, sur la télé ou sur un téléphone, et reste le m�
 - Près d'un corps, on peut le signaler : tout le monde se retrouve en réunion.
 - Près du minuteur, chacun peut convoquer une réunion une fois par partie, au plus tôt 15 secondes après le début ou après la réunion précédente. Pas pendant un sabotage.
 - En réunion, on parle avec des phrases toutes prêtes, en dessins : où était le corps, où l'on était, qui l'on a vu, qui l'on soupçonne. Cinq phrases chacun, et l'on peut répondre vrai ou faux à celles des autres. Rien n'empêche de mentir.
-- La réunion dure 75 secondes, ou moins si tout le monde a voté. Le vote est secret et définitif. En cas d'égalité, ou si les blancs l'emportent, personne ne sort.
+- Pour voter, on touche un visage, puis on confirme. La réunion dure 75 secondes, ou moins si tout le monde a voté. Le vote est secret et définitif. En cas d'égalité, ou si les blancs l'emportent, personne ne sort.
 - Les éliminés deviennent des fantômes : ils voient tout et traversent les murs.
 - On n'entre pas en cours de partie. Après une coupure de réseau, on a 20 secondes pour revenir avec son rôle.
 

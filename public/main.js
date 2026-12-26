@@ -1,9 +1,10 @@
 import { CHARACTERS } from '/shared/characters.js';
 import { roomCentre } from '/shared/map.js';
 import { createMemory } from '/shared/memory.js';
+import { MODES } from '/shared/modes.js';
 import { TICK_RATE, step } from '/shared/movement.js';
 import { findPerson, findThing, repairsLeft, tasksLeft } from '/shared/nearby.js';
-import { CONTACT_MS, LOOK, MEETING_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
+import { CONTACT_MS, LOOK, REST_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
 import { BULB } from '/shared/sabotage.js';
 import { ICE, TASKS } from '/shared/tasks.js';
 import { LEARN } from './characters/contamination/stage.js';
@@ -15,6 +16,7 @@ import { connect } from './net.js';
 import { deathNotice, resultNotice, roleNotice, turnNotice, verdictNotice } from './notices.js';
 import { object, spoken } from './pictograms.js';
 import { createRenderer } from './render.js';
+import { keepStill } from './still.js';
 import { degrees, picture as tellPicture } from './tell.js';
 import { createTracks } from './tracks.js';
 import { createWork } from './work.js';
@@ -55,7 +57,7 @@ const work = createWork({
 });
 // To look at the fridge in the dark without a sabotage. It hides nothing more.
 const DARK = new URLSearchParams(location.search).has('nuit-noire');
-const LOBBY = { phase: 'lobby', mode: 'classic', unseen: false, ghost: false, mould: false, mates: [], marked: [], tasks: [], sabotage: null, warmsAt: null, endsAt: 0, nightEndsAt: 0, contactAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
+const LOBBY = { phase: 'lobby', mode: 'classic', unseen: false, ghost: false, mould: false, mates: [], marked: [], tasks: [], sabotage: null, warmsAt: null, endsAt: 0, nightEndsAt: 0, contactAt: 0, readyAt: 0, restUntil: 0, sabotageAt: 0, iceUntil: 0 };
 
 export const game = {
   me: null, // {id, position, previous, drift, facing, moving, look}
@@ -224,9 +226,12 @@ const send = connect({
       bellAt: now + (message.bell?.wait ?? 0),
       iceUntil: message.ice ? now + message.ice : 0,
       speakAt: now + (message.meeting?.speak?.wait ?? 0),
+      restUntil: before.restUntil,
     };
     const { phase, ghost } = message;
     const changed = phase !== before.phase;
+    // Our attack went through: it has just started to charge again. Where nobody falls, there is no alarm to avoid.
+    if (phase === 'play' && !changed && !MODES[game.status.mode].isSilent && game.status.readyAt > Math.max(now, before.readyAt) + REST_MS) game.status.restUntil = now + REST_MS;
     const seated = phase === 'meeting' || phase === 'verdict';
     if (changed || ghost !== before.ghost || (work.id === BULB && !message.sabotage)) work.close();
     if (!message.sabotage || ghost) game.pushing = null;
@@ -283,6 +288,8 @@ const send = connect({
     work.close();
   },
 });
+
+keepStill((scale) => send({ t: 'zoom', scale })); // the dashboard writes it down: we would not be told
 
 const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id, tv: game.tv }, game.roster);
 
@@ -449,7 +456,7 @@ function frame(now) {
     if (game.roster.has(me.id)) {
       players.push({ ...game.roster.get(me.id), ...camera, facing: me.facing, moving: me.moving, look: me.look, ice: me.ice, alpha: 1, self: true });
     }
-    if (status.phase === 'meeting') meeting.clock((status.endsAt - now) / MEETING_MS);
+    if (status.phase === 'meeting') meeting.clock(status.endsAt - now);
     work.frame(elapsed / 1000);
   }
   const repairs = repairsLeft(status);

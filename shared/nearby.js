@@ -41,8 +41,8 @@ export function findThing(me, status) {
  * attack}, or null. 'stay': close to them, until they are contaminated.
  */
 export function findPerson({ me, status, players, bodies, now }) {
-  const { phase, mode, ghost, frozen, mould, mates, marked, contact, unseen, sabotage, readyAt } = status;
-  if ((phase !== 'play' && phase !== 'lobby') || frozen) return null;
+  const { phase, mode, ghost, frozen, mould, mates, marked, contact, unseen, sabotage, readyAt, restUntil } = status;
+  if ((phase !== 'play' && phase !== 'lobby') || frozen || now < restUntil) return null;
   if (contact) return { does: 'stay', id: contact.id, watchers: [] };
   const inReach = players.filter((p) => p.look !== LOOK.frozen && (p.look === LOOK.ghost) === ghost && gap(p, me) <= WAVE_RANGE && (ghost || canSee(me, p)));
   const hunts = mould && !ghost;

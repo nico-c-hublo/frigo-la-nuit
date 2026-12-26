@@ -12,6 +12,7 @@
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `public/hud.js`, `public/hud.css` | Ce qui s'affiche par-dessus le frigo : les deux boutons, les missions, l'alarme, la flèche, les coucous, le salon. |
 | `public/pictograms.js`, `public/icons.js` | Ce qui remplace les mots : le dessin de chaque phrase, pièce, mission et lieu. |
+| `public/still.js` | Empêche d'agrandir la page avec les doigts, et signale si cela arrive quand même. |
 | `public/games.js`, `public/tri.js`, `public/demo.js` | Les mini-jeux, et la main qui montre le geste à faire. |
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
@@ -53,6 +54,7 @@
 | Mode Contamination : nuits, durées, délais, part des missions à faire | `shared/rules.js`, sous « The contamination mode » |
 | Nombre de missions, température en direct ou non | `TASKS_EACH` et `LIVE_TEMPERATURE` dans `shared/rules.js` |
 | Temps laissé aux votes sur la télé | `VOTES_SHOWN_MS` dans `shared/rules.js` |
+| Fin de réunion où l'on ne voit plus que les visages | `VOTE_ONLY_MS` dans `public/meeting.js` |
 | Rythme du film, ralentis et pauses | en tête de `public/tv/reel.js` |
 | Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
 | Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
@@ -96,6 +98,7 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | `watch` | devenir un écran TV : ne prend pas de place dans la partie. Refusé à un joueur |
 | `bots` | la télé qui commande, entre deux parties : le nombre de bots voulu |
 | `quit` | la télé qui commande : tout arrêter. Sans effet si le jeu n'a pas été lancé par `npm run tv` |
+| `zoom` | l'écran d'un joueur est agrandi : `{scale}`. Écrit dans le journal du tableau de bord, ignoré par le jeu |
 | `think` | la décision d'un bot : lue par le tableau de bord, ignorée par le jeu |
 
 | Vers les joueurs | |
