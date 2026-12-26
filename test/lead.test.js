@@ -83,6 +83,44 @@ test('les bots laissent leur place à ceux qui arrivent', async (t) => {
   }
 });
 
+test('le premier joueur invite des bots depuis son téléphone, et prend le personnage de l’un d’eux', async (t) => {
+  const { game, connect, count } = await evening(t);
+  const [first, second] = [await connect(), await connect()];
+  first.send('bots', 3); // not a player yet
+  first.send('join', null, { character: 'carotte' });
+  await until(() => first.last.lead, 'le premier est prévenu');
+  assert.deepEqual(first.last.lead, { t: 'lead', bots: 0, most: 8 }, 'il ne peut pas tout arrêter');
+  second.send('join', null, { character: 'lait' });
+  await until(() => second.last.welcome && first.last.lead.most === 7, 'le second arrive');
+  second.send('bots', 5);
+  second.send('mode', 'contamination');
+  first.send('bots', 4);
+  await until(() => count() === 6 && first.last.lead.bots === 4, 'quatre bots arrivent');
+  assert.equal(second.last.lead, undefined);
+  assert.equal(game.mode.id, 'classic');
+  assert.equal(second.last.roster.chief, first.last.welcome.id);
+  assert.deepEqual(second.last.roster.taken, ['carotte', 'lait'], 'ceux des bots restent à prendre');
+
+  const bot = [...game.players.values()].find((p) => p.isBot);
+  const wanted = bot.character;
+  second.send('character', wanted);
+  await until(() => second.last.roster.taken.includes(wanted), 'le second change de personnage');
+  assert.notEqual(bot.character, wanted);
+  assert.equal(new Set(second.last.roster.players.map((p) => p.character)).size, 6);
+
+  const late = () => first.last.roster.players.filter((p) => !p.ready).map((p) => p.id);
+  const people = [first, second].map((phone) => phone.last.welcome.id);
+  await until(() => late().join() === people.join(), 'les bots se disent prêts tout seuls');
+  first.send('start');
+  second.send('ready', true);
+  await until(() => late().length === 1, 'le second aussi');
+  assert.equal(game.phase, 'lobby', 'la première demande est venue trop tôt');
+  first.send('start');
+  await until(() => second.last.roster.phase === 'play', 'la partie commence');
+  assert.equal(second.last.roster.taken, undefined, 'en jeu, rien ne dit qui est un bot');
+  assert.equal(second.last.roster.players.some((p) => 'isBot' in p), false);
+});
+
 test('un téléphone ou un autre site ne commande rien', async (t) => {
   let quits = 0;
   const { game, port, connect, openTv, count } = await evening(t, { onQuit: () => (quits += 1) });

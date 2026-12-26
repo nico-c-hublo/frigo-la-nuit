@@ -7,11 +7,12 @@
 | `game.js` | Les règles. Fait autorité. Ne connaît pas le réseau : on lui donne l'heure, le hasard et une fonction `send` par joueur. |
 | `modes/` | Ce qui distingue un mode de jeu d'un autre : combien de moisis, ce que font une attaque et un vote, qui gagne. `classic.js`, `contamination.js`, et `index.js` qui les réunit. |
 | `server.js` | Relie `game.js` au réseau, 20 fois par seconde, et sert les fichiers des pages. |
-| `crew.js` | Connecte les bots au serveur, comme des joueurs : ceux de `npm run bots`, et ceux qu'on invite depuis la télé. |
+| `crew.js` | Connecte les bots au serveur, comme des joueurs : ceux de `npm run bots`, et ceux qu'on invite depuis la télé ou le téléphone du premier joueur. |
 | `shared/` | Ce que le serveur et le navigateur calculent de la même façon : carte, déplacements, vision, missions, sabotages, phrases des réunions, aide-mémoire, valeurs des règles. `modes.js` donne le nom de chaque mode et ce que les pages et les bots doivent en savoir. `nearby.js` décide de ce que font les deux boutons, d'après ce qui est à portée. |
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `public/hud.js`, `public/hud.css` | Ce qui s'affiche par-dessus le frigo : les deux boutons, les missions, l'alarme, la flèche, les coucous, le salon. |
 | `public/pictograms.js`, `public/icons.js` | Ce qui remplace les mots : le dessin de chaque phrase, pièce, mission et lieu. |
+| `public/picker.js` | Les dix personnages à choisir, sur la page d'entrée puis au salon. |
 | `public/still.js` | Empêche d'agrandir la page avec les doigts, et signale si cela arrive quand même. |
 | `public/games.js`, `public/tri.js`, `public/demo.js` | Les mini-jeux, et la main qui montre le geste à faire. |
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
@@ -36,7 +37,8 @@
 - **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord, et au film d'une partie finie.
 - **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner. Une seule exception, à l'essai : la règle « sans témoin », qui se choisit au salon. Si elle s'impose ou si elle déçoit, le choix disparaîtra.
 - **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons et ses effets suivent la même règle.
-- **Seule la télé de l'ordinateur du jeu commande.** `isAtHome()`, dans `server.js`, la reconnaît : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées.
+- **Deux personnes préparent la partie : la télé de l'ordinateur du jeu, et le premier joueur humain.** `isAtHome()`, dans `server.js`, reconnaît la télé : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées. `chief`, dans `game.js`, est l'humain arrivé le premier parmi ceux qui sont là. Lui seul peut changer le mode, la règle et le nombre de bots, et lancer la partie ; seule la télé peut tout arrêter. `awaited()`, dans `shared/lobby.js`, dit qui l'on attend : tous ceux qui ne se sont pas dits prêts, sauf lui. Sans humain, un bot peut lancer sans attendre personne.
+- **On ne montre pas qui est un bot, mais au salon cela se devine.** Un bot le dit en entrant (`bot` dans `join`), pour laisser son personnage à un humain. Les pages reçoivent seulement `taken`, les personnages impossibles à prendre, et seulement au salon : en le comparant à la liste des joueurs, on peut trouver les bots.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
 - **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Contaminer ne se voit que sur l'écran de celui qui le fait, et le résultat que sur ceux des moisis. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
 - **On doit pouvoir jouer dès 6 ans, sans lire.** Un dessin dit ce qu'un bouton va faire, un ou deux mots l'accompagnent au plus. La phrase entière reste pour les lecteurs d'écran (`spoken()` dans `public/pictograms.js`).
@@ -89,18 +91,21 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 
 | Vers le serveur | |
 |---|---|
-| `join` | entrer, avec un nom et un personnage, ou un `token` pour reprendre sa place |
+| `join` | entrer, avec un nom et un personnage, ou un `token` pour reprendre sa place. `bot` : c'est un bot, qui cède son personnage à un humain |
+| `character` | au salon : changer de personnage |
 | `input` | un pas de déplacement, numéroté |
-| `mode` | au salon : choisir le mode de jeu, `classic` ou `contamination`. Aussi depuis la télé qui commande |
-| `unseen` | au salon : jouer « sans témoin » (`true`) ou non. Aussi depuis la télé qui commande, comme `start` |
+| `mode` | au salon, le premier joueur ou la télé qui commande : choisir le mode de jeu, `classic` ou `contamination` |
+| `unseen` | les mêmes : jouer « sans témoin » (`true`) ou non |
 | `wave` | faire coucou à un joueur proche. `kill` refusé parce qu'un témoin regarde devient aussi un coucou |
-| `start`, `kill`, `work`, `done`, `report`, `bell`, `vote` | les actions, avec l'`id` de ce qu'elles visent |
+| `ready` | au salon : se dire prêt (`true`) ou non. À refaire avant chaque partie |
+| `start` | le premier joueur ou la télé qui commande : lancer la partie, une fois tous les autres prêts |
+| `kill`, `work`, `done`, `report`, `bell`, `vote` | les actions, avec l'`id` de ce qu'elles visent |
 | `say` | dire une phrase : `{kind, player, room}`, le joueur et la pièce seulement si la phrase en a besoin |
 | `answer` | « C'est vrai » ou « C'est faux » : `{line, yes}`, avec le rang de la phrase dans la réunion |
 | `sabotage` | saboter : `light` ou `door` |
 | `fix`, `fixed` | commencer à réparer à un endroit ; ampoule changée. La porte n'a pas de `fixed` : le serveur compte les 3 secondes |
 | `watch` | devenir un écran TV : ne prend pas de place dans la partie. Refusé à un joueur |
-| `bots` | la télé qui commande, entre deux parties : le nombre de bots voulu |
+| `bots` | les mêmes, entre deux parties : le nombre de bots voulu |
 | `quit` | la télé qui commande : tout arrêter. Sans effet si le jeu n'a pas été lancé par `npm run tv` |
 | `zoom` | l'écran d'un joueur est agrandi : `{scale}`. Écrit dans le journal du tableau de bord, ignoré par le jeu |
 | `think` | la décision d'un bot : lue par le tableau de bord, ignorée par le jeu |
@@ -108,7 +113,8 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | Vers les joueurs | |
 |---|---|
 | `welcome`, `refused` | réponse à `join` |
-| `roster` | la liste publique des joueurs, et `tv` : un écran est-il branché |
+| `roster` | la liste publique des joueurs, `tv` : un écran est-il branché, et `chief` : qui prépare la partie. Au salon seulement, `ready` pour chaque joueur, et `taken` : les personnages qu'on ne peut pas prendre |
+| `lead` | au premier joueur : combien de bots sont invités, et combien au plus |
 | `state` | ce que le personnage voit, 20 fois par seconde. `waves` : les coucous en cours, quand il y en a |
 | `status` | rôle, phase, mode, règle choisie, missions, sabotage en cours, réunion : envoyé quand quelque chose change. En Contamination, aussi `night` pour tous, pour les moisis `source`, `marked` (qui est contaminé) et `contact` (de qui on reste près), `sick` pour qui se sait contaminé |
 

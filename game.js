@@ -3,7 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { classic } from './modes/classic.js';
 import { RULES } from './modes/index.js';
-import { isCharacter } from './shared/characters.js';
+import { CHARACTERS, isCharacter } from './shared/characters.js';
+import { awaited } from './shared/lobby.js';
 import { BELL, FROST, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
 import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
@@ -75,6 +76,7 @@ export class Game {
   #bellAt = 0; // next possible meeting without a body
   #temperature = WARM; // as last shown to everyone
   #nextId = 1;
+  #ranks = new Map(); // token -> order of arrival, kept for those who come back to the lobby
 
   /**
    * `mode` is one of modes/: classic.js says what each must have. It may also have `isSilent` (nobody can see an
@@ -92,8 +94,8 @@ export class Game {
 
   // --- Coming and going
 
-  /** Returns the player, or null after having told `send` why not. */
-  join({ name, character, token }, send) {
+  /** Returns the player, or null after having told `send` why not. `bot`: what the bots say of themselves. */
+  join({ name, character, token, bot }, send) {
     const back = typeof token === 'string' && [...this.players.values()].find((p) => p.token === token);
     if (back) {
       back.send = send;
@@ -106,19 +108,23 @@ export class Game {
     const refuse = (reason) => (send({ t: 'refused', reason }), null);
     if (this.phase !== 'lobby') return refuse('Une partie est en cours. Tu pourras entrer dès qu’elle se termine.');
     if (!isCharacter(character)) return refuse('Personnage inconnu.');
-    const others = [...this.players.values()];
-    if (others.some((p) => p.character === character)) return refuse('Ce personnage vient d’être pris.');
-    const used = new Set(others.map((p) => p.spawn));
+    const isBot = bot === true;
+    if (!this.#obtain(character, { isBot })) return refuse('Ce personnage vient d’être pris.');
+    const used = new Set([...this.players.values()].map((p) => p.spawn));
     const spawn = SPAWNS.findIndex((_, i) => !used.has(i));
+    const id = this.#nextId++;
     const player = {
-      id: this.#nextId++,
+      id,
       token: randomUUID(),
+      isBot,
+      rank: this.#ranks.get(token) ?? id, // a phone that went to sleep in the lobby comes back where it was
       name: cleanName(name) || 'Anonyme',
       character,
       send,
       goneAt: null,
       spawn,
       position: { ...SPAWNS[spawn] },
+      ready: false, // said in the lobby, before each round
       facing: 1,
       lastMove: -Infinity,
       ack: 0,
@@ -137,10 +143,34 @@ export class Game {
       fixing: null, // {place, since}: the bulb being changed, or the handle being pushed
     };
     this.players.set(player.id, player);
+    this.#ranks.set(player.token, player.rank);
     this.onEvent('join', { who: player.id });
     this.#welcome(player);
     this.onRoster();
     return player;
+  }
+
+  /** May `asker` have this character? A bot gives its own up to a human, and takes another one. */
+  #obtain(character, asker) {
+    const players = [...this.players.values()];
+    const holder = players.find((p) => p.character === character);
+    if (!holder) return true;
+    if (!holder.isBot || asker.isBot) return false;
+    const taken = new Set(players.filter((p) => p !== asker).map((p) => p.character));
+    const [other] = this.#shuffle(CHARACTERS.filter(({ id }) => !taken.has(id)));
+    if (!other) return false; // someone new, when the ten of them are there
+    holder.character = other.id;
+    this.onEvent('character', { who: holder.id, character: other.id });
+    return true;
+  }
+
+  /** In the lobby, one can still become someone else. */
+  setCharacter(player, character) {
+    if (this.phase !== 'lobby' || !isCharacter(character) || character === player.character) return;
+    if (!this.#obtain(character, player)) return;
+    player.character = character;
+    this.onEvent('character', { who: player.id, character });
+    this.onRoster();
   }
 
   /** `abrupt`: the connection dropped, as opposed to the player leaving the page. */
@@ -172,8 +202,20 @@ export class Game {
     return [...this.players.values()].filter((p) => p.mould);
   }
 
+  /** Who prepares the rounds, besides the TV: the first human to have come in. null when there are only bots. */
+  get chief() {
+    const people = [...this.players.values()].filter((p) => !p.isBot);
+    return people.sort((a, b) => a.rank - b.rank)[0] ?? null;
+  }
+
+  /** The characters that nobody else can have, those of the humans. It tells them from the bots: only for the lobby. */
+  get taken() {
+    return [...this.players.values()].filter((p) => !p.isBot).map((p) => p.character);
+  }
+
   roster() {
-    return [...this.players.values()].map(({ id, name, character }) => ({ id, name, character }));
+    const isLobby = this.phase === 'lobby';
+    return [...this.players.values()].map(({ id, name, character, ready }) => ({ id, name, character, ...(isLobby && { ready }) }));
   }
 
   // --- What each player is allowed to know
@@ -344,9 +386,14 @@ export class Game {
     if (dx) player.facing = dx > 0 ? 1 : -1;
   }
 
-  /** The mode of the rounds to come, that anyone may change until the next one starts. `player` is null when the TV asks. */
+  /** `player` is null when the TV asks. */
+  #mayPrepare(player) {
+    return this.phase === 'lobby' && (player === null || player === this.chief);
+  }
+
+  /** The mode of the rounds to come, that may change until the next one starts. */
   setMode(player, id) {
-    if (this.phase !== 'lobby' || typeof id !== 'string' || !Object.hasOwn(RULES, id) || id === this.mode.id) return;
+    if (!this.#mayPrepare(player) || typeof id !== 'string' || !Object.hasOwn(RULES, id) || id === this.mode.id) return;
     this.mode = RULES[id]();
     this.onEvent('mode', { who: player?.id ?? null, mode: id });
     this.#announce();
@@ -354,14 +401,24 @@ export class Game {
 
   /** A rule, chosen in the same way. */
   setUnseen(player, on) {
-    if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === this.unseen) return;
+    if (!this.#mayPrepare(player) || typeof on !== 'boolean' || on === this.unseen) return;
     this.unseen = on;
     this.onEvent('rule', { who: player?.id ?? null, unseen: on });
     this.#announce();
   }
 
-  start() {
+  setReady(player, on) {
+    if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === player.ready) return;
+    player.ready = on;
+    this.onEvent('ready', { who: player.id, ready: on });
+    this.onRoster();
+  }
+
+  /** The first player or the TV starts, once the others are ready. When there are only bots, any of them can. */
+  start(player = null) {
+    const { chief } = this;
     if (this.phase !== 'lobby' || this.players.size < MIN_PLAYERS) return;
+    if (chief && (!this.#mayPrepare(player) || awaited(this.players.values(), chief.id).length)) return;
     const now = this.now();
     const players = this.#shuffle([...this.players.values()]);
     const moulds = new Set(players.slice(0, this.mode.mouldCount(players.length)));
@@ -762,6 +819,7 @@ export class Game {
 
   #reset(player) {
     Object.assign(player, {
+      ready: false,
       mould: false,
       ghost: false,
       frozen: false,

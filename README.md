@@ -18,9 +18,18 @@ Il faut Node 26 ou plus récent.
 - **Deux boutons, les mêmes pour tous**. Celui des joueurs fait coucou au plus proche, donne l'alerte près d'un corps et, pour un moisi, attaque. Celui des objets fait une mission, répare ou convoque une réunion. Leur dessin dit ce qui va se passer.
 - **Sans savoir lire** : tout est en dessins, une flèche montre où aller et une main montre comment faire chaque mission. Seuls les pseudos s'écrivent.
 - **Sur la télé** : brancher l'ordinateur à la télé et y ouvrir http://localhost:3000/tv, en plein écran. Voir plus bas.
-- **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs : seul le tableau de bord dit qui est humain.
+- **Seul ?** Au salon, les boutons − et + à côté du robot invitent des bots : des personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs, et seul le tableau de bord dit qui est humain. `npm run bots -- 5` en ajoute cinq depuis un terminal.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si un téléphone n'arrive pas à ouvrir la page, c'est souvent le pare-feu de l'ordinateur : il doit autoriser Node à recevoir des connexions. Autre port : `PORT=4000 npm start`.
+
+## Au salon
+
+![Le salon : le premier joueur, un autre joueur, et le choix du personnage](docs/images/salon.jpg)
+
+- **Le premier joueur arrivé prépare la partie** depuis son téléphone : nombre de bots, mode de jeu, règle « sans témoin ». Une toque de cuisinier le désigne, sur les téléphones et sur la télé. Les autres voient ses choix. S'il s'en va, c'est au suivant ; si son téléphone s'est seulement mis en veille, il retrouve sa toque en revenant.
+- **Les autres touchent « Prêt »** avant chaque partie. Le bouton « Jouer » du premier joueur montre ceux qu'on attend, et se débloque quand il ne manque plus personne. On peut changer d'avis. Les bots se disent prêts tout seuls, en deux secondes au plus.
+- **La télé de l'ordinateur du jeu garde les mêmes pouvoirs que le premier joueur**, et attend aussi que tout le monde soit prêt : voir plus bas.
+- **Changer de personnage** : toucher son portrait, en haut à gauche, puis un autre aliment. Ceux des autres joueurs sont grisés. Ceux des bots se prennent : le bot en reçoit un nouveau, au hasard. C'est aussi vrai en arrivant.
 
 ## Sur la télé
 
@@ -71,12 +80,12 @@ Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [doc
 
 ## Règles
 
-Le mode se choisit au salon, sur la télé ou sur un téléphone, et reste le même jusqu'à ce que quelqu'un le change. Voici les règles du mode Classique ; celles du mode Contamination sont juste après.
+Le mode se choisit au salon, sur la télé ou sur le téléphone du premier joueur, et reste le même jusqu'à ce que l'un des deux le change. Voici les règles du mode Classique ; celles du mode Contamination sont juste après.
 
 - 4 joueurs au minimum, 10 au maximum. Un moisi, deux à partir de 8 joueurs.
 - Chacun voit autour de soi, pas à travers les murs. Le moisi voit un peu plus loin.
 - Le moisi gagne quand il reste autant de moisis que de sains. Les sains gagnent s'ils excluent tous les moisis, ou si toutes leurs missions sont faites : le frigo est alors à 4 °C. Il n'y a pas de limite de temps.
-- **Devant témoin ou sans témoin**, à choisir au salon avant de lancer la partie. « Sans témoin », un moisi ne peut pas attaquer tant qu'un aliment sain le voit : son bouton fait coucou. La règle reste la même d'une partie à l'autre, jusqu'à ce que quelqu'un la change.
+- **Devant témoin ou sans témoin**, à choisir au salon avant de lancer la partie. « Sans témoin », un moisi ne peut pas attaquer tant qu'un aliment sain le voit : son bouton fait coucou. La règle se choisit comme le mode, et reste la même d'une partie à l'autre.
 - Chacun reçoit 6 missions sur 8. Le moisi en a aussi, mais elles ne comptent pas. Les fantômes sains continuent les leurs.
 - La température n'est relevée qu'aux réunions : en direct, elle trahirait le moisi qui fait semblant.
 - Les glaçons se portent du congélateur au moteur, à la vue de tous, et fondent en 20 secondes.

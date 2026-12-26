@@ -1,5 +1,6 @@
 // The screen for the whole room: how to come in, the fridge from the outside while a round is on, the meetings,
 // then the film. It is only told what everyone may know, moulds included; the film comes once the round is over.
+import { awaited } from '/shared/lobby.js';
 import { shortName } from '/shared/map.js';
 import { MODES } from '/shared/modes.js';
 import { COLD, DOOR_WARMS_MS, MIN_PLAYERS, WARM } from '/shared/rules.js';
@@ -23,6 +24,7 @@ import { createMeeting } from './tv/meeting.js';
 import { createPad } from './tv/pad.js';
 
 const RESULT_SHOWN_MS = CHOSEN.ending ? 7500 : 6000; // then the film
+const NAMED = 3; // beyond, those we wait for are only counted
 const STORY = 7; // events that fit beside the map
 const SURE_MS = 4000; // to confirm that the round is to be stopped
 
@@ -37,6 +39,7 @@ const effects = createTvEffects({ onNoise: ears.kitchen });
 const lead = createLead({ send: (message) => send(message), onFilm: playFilm });
 let overview = { phase: 'lobby', mode: 'classic', sabotage: null };
 let roster = [];
+let chief = null; // id of the first player
 let version = null; // of the server this page came from
 let endsAt = 0; // of the meeting
 let nightEndsAt = 0; // in the contamination mode
@@ -224,11 +227,15 @@ function refresh() {
     );
   }
   const missing = Math.max(0, MIN_PLAYERS - roster.length);
+  const late = awaited(roster, chief).map((p) => p.name);
+  const starter = roster.find((p) => p.id === chief)?.name;
   setText(
     $('tv-ready'),
-    missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.` : `Tout le monde est là ? Lancez la partie${lead.isOn ? '' : ' depuis un téléphone'}.`,
+    missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.`
+      : late.length ? `On attend ${late.length > NAMED ? `encore ${late.length} joueurs` : names(late)} : touchez « Prêt » sur le téléphone.`
+      : `Tout est prêt ! ${lead.isOn ? 'Lancez la partie' : `${starter ?? 'Le premier joueur'} peut lancer la partie`}.`,
   );
-  lead.refresh({ mode, unseen, missing, hasFilm: Boolean(reel) });
+  lead.refresh({ mode, unseen, canStart: !missing && !late.length, hasFilm: Boolean(reel) });
 }
 
 function tick() {
@@ -263,7 +270,7 @@ const send = connect({
     send({ t: 'watch' });
   },
   roster(message) {
-    roster = message.players;
+    ({ players: roster, chief } = message);
     ears.roster(message);
     invitation.showPlayers(message);
     refresh();

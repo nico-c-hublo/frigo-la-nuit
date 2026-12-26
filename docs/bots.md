@@ -219,7 +219,7 @@ Un moisi ment par le choix de l'acte : il cache le moment de l'attaque et protè
 
 - **La mesure qui compte** : en fin de partie, demander « qui était un bot ? », puis le révéler. L'objectif est atteint quand les joueurs ne désignent pas les bots plus souvent que les humains. Attention, un humain est souvent pris pour un bot : dans [une étude](https://www.frontiersin.org/articles/10.3389/frobt.2020.531805/full), 45 % seulement des humains ont été reconnus comme tels.
 - **Le réglage** : enregistrer les gestes des joueurs humains, délais, trajets, durée de chaque mission, moment du vote, et en tirer les valeurs des bots.
-- **Prévenir sans gâcher** : annoncer au salon que des bots peuvent compléter la table, sans dire lesquels. En Europe, l'article 50 du règlement sur l'IA impose depuis août 2026 d'informer les personnes qui échangent avec une IA. Son application à un jeu comme celui-ci reste à vérifier.
+- **Prévenir sans gâcher** : annoncer au salon que des bots peuvent compléter la table, sans dire lesquels. Aujourd'hui, seuls la télé et le premier joueur voient leur nombre. Et depuis qu'on peut prendre le personnage d'un bot, un joueur attentif devine lesquels : leurs personnages ne sont pas grisés. En Europe, l'article 50 du règlement sur l'IA impose depuis août 2026 d'informer les personnes qui échangent avec une IA. Son application à un jeu comme celui-ci reste à vérifier.
 
 ## Étapes proposées
 

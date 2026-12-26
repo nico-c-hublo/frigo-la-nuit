@@ -34,6 +34,8 @@ export const ICONS = {
   sun: svg('<path d="M24 3 V8 M24 40 V45 M3 24 H8 M40 24 H45 M9 9 L12.500 12.500 M35.500 35.500 L39 39 M39 9 L35.500 12.500 M12.500 35.500 L9 39"/><circle cx="24" cy="24" r="11" fill="#FFB703"/>'),
   freezer: svg('<rect x="8" y="3" width="32" height="41" rx="6" fill="#A9D8EA"/><path d="M34 10 V18"/><g stroke-width="8"><path d="M21 15 V37 M11.500 20.500 L30.500 31.500 M30.500 20.500 L11.500 31.500"/></g><g stroke="#fff" stroke-width="3.500"><path d="M21 15 V37 M11.500 20.500 L30.500 31.500 M30.500 20.500 L11.500 31.500"/></g>'),
   bot: svg('<path d="M24 12 V5"/><circle cx="24" cy="5" r="3" fill="#E63B30"/><path d="M5 24 V32 M43 24 V32" stroke-width="5"/><rect x="9" y="13" width="30" height="29" rx="8" fill="#C4DCE5"/><circle cx="18" cy="25" r="4" fill="#FFE14D"/><circle cx="30" cy="25" r="4" fill="#FFE14D"/><path d="M17 35 H31"/>'),
+  chief: svg('<path d="M12 29 C1 26 3 10 15 12 C18 2 30 2 33 12 C45 10 47 26 36 29 V43 H12 Z" fill="#fff"/><path d="M12 35 H36 M20 29 V24 M28 29 V24"/>'),
+  swap: svg(`${tubes('M9 21 C11 7 29 4 37 13 M39 27 C37 41 19 44 11 35', '#FFB703', 5)}<path d="M43 6 V21 H28 Z M5 42 V27 H20 Z" fill="#FFB703"/>`),
   play: svg('<path d="M13 7 L41 24 L13 41 Z" fill="#fff"/>'),
   back: svg('<g transform="translate(48 0) scale(-1 1)"><path d="M6 18 H25 V8 L43 24 L25 40 V30 H6 Z" fill="#C4DCE5"/></g>'),
   tv: svg('<rect x="4" y="10" width="40" height="27" rx="5" fill="#5CC3EE"/><path d="M15 44 H33 M16 3 L24 10 L32 3"/>'),

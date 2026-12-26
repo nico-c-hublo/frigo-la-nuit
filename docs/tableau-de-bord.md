@@ -5,7 +5,7 @@
 
 Le jeu est sur http://localhost:3000, le tableau de bord sur http://localhost:3001. Avec `PORT=4000 npm run dashboard`, ce sont 4000 et 4001, et les bots se lancent avec `npm run bots -- 7 ws://localhost:4000 --auto`.
 
-`--auto` : les bots lancent eux-mêmes une partie dès qu'ils sont tous au salon. Sans cette option, ils attendent qu'un joueur la lance.
+`--auto` : les bots lancent eux-mêmes une partie dès qu'ils sont tous au salon. Sans cette option, ou dès qu'un humain est là, ils attendent que le premier joueur ou la télé la lance.
 
 ## Depuis un autre ordinateur
 

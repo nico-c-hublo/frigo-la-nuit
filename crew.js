@@ -1,4 +1,4 @@
-// The bots, connected to the server like any player: those of `npm run bots`, and those invited from the TV.
+// The bots, connected to the server like any player: those of `npm run bots`, and those invited from the lobby.
 // How they think is in bots/, which knows nothing of the network.
 import WebSocket from 'ws';
 import { createBot } from './bots/bot.js';
@@ -28,7 +28,7 @@ export function connectBot({ url, number, count, auto, onError = () => {}, onClo
   return () => socket.close();
 }
 
-/** The bots invited from the TV, as many as wanted. `url` is a function; `onChange` is called when `wanted` changes. */
+/** The bots invited from the lobby, as many as wanted. `url` is a function; `onChange` is called when `wanted` changes. */
 export function createCrew({ url, onChange }) {
   const here = []; // what sends each of them away, the latest last
   let wanted = 0;

@@ -1,4 +1,5 @@
 // Every line of the recording, told in French, with the pictures that go with it.
+import { CHARACTERS } from '/shared/characters.js';
 import { ROOMS, placeName } from '/shared/map.js';
 import { MODES } from '/shared/modes.js';
 import { BLANK } from '/shared/rules.js';
@@ -50,8 +51,10 @@ export function planPicture(plan, players) {
 }
 
 const REQUESTS = {
+  character: 'Changer de personnage',
   mode: 'Changer de mode',
   unseen: 'Changer la règle des témoins',
+  ready: 'Se dire prêt',
   start: 'Lancer la partie',
   kill: 'Attaquer',
   wave: 'Faire coucou',
@@ -108,6 +111,10 @@ export function describe(entry, recording) {
       return { title: `${who.name} fait coucou à ${target.name}`, pictures: [face, portrait(target)] };
     case 'join':
       return { title: `${who.name} entre dans le frigo`, pictures: [face] };
+    case 'character':
+      return { title: `${who.name} change de personnage : ${lower(CHARACTERS.find((c) => c.id === entry.character)?.name ?? entry.character)}`, pictures: [`${entry.character}-idle`] };
+    case 'ready':
+      return { title: `${who.name} ${entry.ready ? 'attend le départ' : 'n’attend plus le départ'}`, pictures: [face], tone: entry.ready ? 'good' : '' };
     case 'leave':
       return { title: `${who.name} quitte le frigo`, pictures: [face] };
     case 'drop':

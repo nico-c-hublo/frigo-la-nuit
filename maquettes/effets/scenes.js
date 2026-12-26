@@ -44,7 +44,7 @@ export function createScenes({ tv, phone, onQuiet }) {
       },
     },
     onRoster() {
-      const message = { t: 'roster', phase: game.phase, players: game.roster(), tv: true };
+      const message = { t: 'roster', phase: game.phase, players: game.roster(), tv: true, chief: game.chief?.id ?? null };
       tv(message);
       phone(message);
       tv({ t: 'overview', ...game.overview() });
@@ -112,6 +112,7 @@ export function createScenes({ tv, phone, onQuiet }) {
     Object.assign(game, { bodies: [], meeting: null, broken: null, result: null });
     tellAll();
     share = 0;
+    for (const p of everyone()) p.ready = true;
     game.start();
   }
   /** The tasks of the others go on meanwhile: the fridge is colder at each meeting. */

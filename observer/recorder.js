@@ -93,7 +93,7 @@ export class Recorder {
   event(kind, data) {
     this.#events += 1;
     if (kind === 'start') this.#startOver('round');
-    if (kind === 'join') this.#listPlayers();
+    if (kind === 'join' || kind === 'character') this.#listPlayers();
     this.#entry('game', kind, data);
     if (kind === 'end') this.#endRound();
     if (kind === 'lobby') this.#startOver('lobby');

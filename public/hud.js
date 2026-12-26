@@ -1,5 +1,6 @@
 // What the phone shows while we walk around, without a sentence: who we are, what is left to do and which way,
 // and two buttons. What the buttons do is decided in shared/nearby.js; here they are only drawn.
+import { awaited } from '/shared/lobby.js';
 import { MODES } from '/shared/modes.js';
 import { BELL_DELAY_MS, COLD, CONTACT_MS, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, NIGHT_MS, SABOTAGE_MS, SPREAD_COOLDOWN_MS, TURNED_COOLDOWN_MS, WARM } from '/shared/rules.js';
 import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
@@ -7,7 +8,7 @@ import { ICE, TASKS } from '/shared/tasks.js';
 import { icon } from './icons.js';
 import { MODE_SIGNS, NUDGE, object, spoken } from './pictograms.js';
 import { NAME_AT } from './render.js';
-import { degrees, picture } from './tell.js';
+import { degrees, names, picture } from './tell.js';
 
 const $ = (id) => document.getElementById(id);
 const CHANGED_MS = 250; // a button that has just changed its drawing was not pressed for what it now does
@@ -19,9 +20,14 @@ const EDGE = 20; // a place closer to the edge of the screen than this needs an 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const nameOf = (roster, id) => roster.get(id)?.name ?? 'quelqu’un';
 
-/** `onPerson` and `onThing` are the two buttons, `onMode` receives the id of a mode, `onSabotage` light or door. */
-export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, onSabotage }) {
+/**
+ * `onPerson` and `onThing` are the two buttons, `onMode` receives the id of a mode, `onBots` how many are wanted,
+ * `onSabotage` light or door. `onSwap`: to change character.
+ */
+export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onReady, onMode, onRule, onBots, onSabotage }) {
   let wantedMode = null; // what the button of the modes asks for
+  let crew = { bots: 0, most: 0 }; // what the buttons of the bots start from
+  let chief = null; // whoever prepares the round, when it is not us
   const drawn = new Map(); // element -> what it was last drawn for
   /** Only touches the page when something changes. Returns whether it did. */
   function fill(element, key, build) {
@@ -41,10 +47,21 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
     onMap();
     $('map-button').blur();
   });
-  for (const [id, action] of [['start', onStart], ['mode', () => onMode(wantedMode)], ['rule', onRule]]) {
-    $(id).addEventListener('click', () => {
+  const askChief = () => toast(`C’est ${chief.name} qui choisit`, picture(`${chief.character}-idle`), icon('chief'));
+  const prepare = (action) => () => (chief ? askChief() : action());
+  const [fewer, more] = $('bots').querySelectorAll('button');
+  for (const [button, action] of [
+    [$('me'), onSwap],
+    [$('start'), onStart],
+    [$('ready'), onReady],
+    [$('mode'), prepare(() => onMode(wantedMode))],
+    [$('rule'), prepare(onRule)],
+    [fewer, () => onBots(crew.bots - 1)],
+    [more, () => onBots(crew.bots + 1)],
+  ]) {
+    button.addEventListener('click', () => {
       action();
-      $(id).blur();
+      button.blur();
     });
   }
   // Not `click`: some phones do not send it while another finger is on the stick.
@@ -70,23 +87,33 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
 
   // --- The top of the screen
 
-  function showSelf({ status, roster, character }) {
+  function showSelf({ me, status, roster, chief: chiefId, character }) {
     const playing = status.phase === 'play';
+    const waiting = status.phase === 'lobby';
     const pose = status.ghost ? 'ghost' : status.mould ? 'mould' : 'idle';
-    const sign = status.frozen ? 'freezer' : status.sick ? 'sick' : null;
+    const sign = waiting ? 'swap' : status.frozen ? 'freezer' : status.sick ? 'sick' : null;
     fill($('me'), `${character}-${pose} ${sign}`, () => [picture(`${character}-${pose}`), ...(sign ? [icon(sign, 'sign')] : [])]);
     $('me').dataset.pose = status.frozen ? 'frozen' : pose;
-    if (sign) label($('me'), status.frozen ? 'Tu es au congélateur jusqu’à la prochaine réunion' : 'Tu es contaminé : après la prochaine réunion, tu seras moisi');
+    $('me').disabled = !waiting;
+    if (waiting) label($('me'), 'Changer de personnage');
+    else if (sign) label($('me'), status.frozen ? 'Tu es au congélateur jusqu’à la prochaine réunion' : 'Tu es contaminé : après la prochaine réunion, tu seras moisi');
     else label($('me'), { ghost: 'Tu es un fantôme', mould: 'Tu es moisi', idle: playing ? 'Tu es un aliment sain' : 'C’est toi' }[pose]);
     $('cold').hidden = !playing;
     if (playing) {
       $('cold').style.setProperty('--cold', (WARM - status.temperature) / (WARM - COLD));
       label($('cold'), `Le frigo est à ${degrees(status.temperature)} au dernier relevé. Objectif : ${COLD} °C.`);
     }
-    $('crew').hidden = status.phase !== 'lobby';
+    $('crew').hidden = !waiting;
     const empty = Math.max(0, MIN_PLAYERS - roster.size);
-    fill($('crew'), [...roster.values()].map((p) => p.character).join() + empty, () => [
-      ...[...roster.values()].map((p) => Object.assign(picture(`${p.character}-idle`), { alt: p.name, title: p.name })),
+    fill($('crew'), JSON.stringify([[...roster.values()], me.id, chiefId, empty]), () => [
+      ...[...roster.values()].map((p) => {
+        const seat = document.createElement('span');
+        const isChief = p.id === chiefId;
+        seat.toggleAttribute('data-me', p.id === me.id);
+        seat.title = isChief ? `${p.name} prépare la partie` : p.name;
+        seat.append(Object.assign(picture(`${p.character}-idle`), { alt: seat.title }), ...(isChief ? [icon('chief', 'hat')] : p.ready ? [icon('check', 'tick')] : []));
+        return seat;
+      }),
       ...Array.from({ length: empty }, () => icon('nobody')),
     ]);
   }
@@ -110,13 +137,33 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
     label($('night'), `Nuit ${night.number} sur ${night.of}. Une réunion commence à la fin de chaque nuit.`);
   }
 
-  function showLobby({ status, roster }) {
+  /** The first player chooses; the others see what was chosen. */
+  function showLobby({ me, status, roster, chief: chiefId, crew: invited }) {
     $('lobby').hidden = status.phase !== 'lobby';
     if ($('lobby').hidden) return;
+    chief = chiefId === me.id ? null : roster.get(chiefId) ?? null;
+    crew = invited;
+    for (const id of ['mode', 'rule']) $(id).setAttribute('aria-disabled', Boolean(chief));
+    $('bots').hidden = Boolean(chief);
+    fill($('bots').querySelector('output'), crew.bots, () => [icon('bot'), String(crew.bots)]);
+    fewer.disabled = crew.bots <= 0;
+    more.disabled = crew.bots >= crew.most;
     const missing = Math.max(0, MIN_PLAYERS - roster.size);
-    $('start').disabled = missing > 0;
-    fill($('start'), missing, () => (missing ? Array.from({ length: missing }, () => icon('nobody')) : [icon('play'), 'Jouer']));
-    label($('start'), missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : 'Lancer la partie');
+    // The first player starts the round once the others are ready: until then, their button shows who is missing.
+    const late = awaited(roster.values(), chiefId);
+    $('start').hidden = Boolean(chief);
+    $('start').disabled = missing > 0 || late.length > 0;
+    fill($('start'), JSON.stringify([missing, late.map((p) => p.character)]), () =>
+      $('start').disabled
+        ? [...late.map((p) => picture(`${p.character}-idle`)), ...Array.from({ length: missing }, () => icon('nobody'))]
+        : [icon('play'), 'Jouer'],
+    );
+    label($('start'), missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : late.length ? `On attend ${names(late.map((p) => p.name))}` : 'Lancer la partie');
+    const isReady = Boolean(roster.get(me.id)?.ready);
+    $('ready').hidden = !chief;
+    $('ready').setAttribute('aria-pressed', isReady);
+    fill($('ready'), isReady, () => [icon(isReady ? 'check' : 'yes'), isReady ? 'Prêt !' : 'Prêt ?']);
+    label($('ready'), 'Je suis prêt');
     const { unseen, mode } = status;
     const modes = Object.keys(MODES);
     wantedMode = modes[(modes.indexOf(mode) + 1) % modes.length];
@@ -272,6 +319,13 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
   }
 
   let toastTimer = null;
+  function toast(text, ...drawings) {
+    $('toast').replaceChildren(...drawings, spoken(text));
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($('toast').hidden = true), 2500);
+  }
+
   return {
     /** Before the picture is drawn. `next` is where to go now, or undefined. */
     update(view) {
@@ -298,11 +352,6 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
       if (innerWidth > innerHeight) return { left: board.right + 12, top: 12, right: buttons.left - 18, bottom: innerHeight - 12 };
       return { left: 12, top: board.bottom + 8, right: innerWidth - 12, bottom: buttons.top - 18 };
     },
-    toast(text, ...drawings) {
-      $('toast').replaceChildren(...drawings, spoken(text));
-      $('toast').hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => ($('toast').hidden = true), 2500);
-    },
+    toast,
   };
 }

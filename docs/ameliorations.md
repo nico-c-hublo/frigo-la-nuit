@@ -103,6 +103,20 @@ Pistes, à ne pas coder avant : montrer sur chaque visage qui l'accuse, ou pouvo
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 
+## Le salon
+
+Depuis le 26 décembre 2026, le premier joueur prépare la partie, les autres se disent prêts et chacun peut changer de personnage. À regarder à la prochaine soirée : touche-t-on « Prêt » sans qu'on le demande, et un téléphone oublié bloque-t-il le départ ? Rien ne permet de lancer sans attendre quelqu'un, à part qu'il quitte la page.
+
+Idées pour la suite, de la plus utile à la moins utile :
+
+- **Attendre aussi ceux qui sont encore sur la page d'entrée.** Tant qu'ils n'ont pas choisi leur personnage, le jeu ne les compte pas : la partie peut commencer sans eux.
+- **Montrer combien il y aura de moisis.** Passer de 7 à 8 joueurs en ajoute un, et l'équilibre change beaucoup (voir plus haut). Celui qui choisit le nombre de bots ne le sait pas.
+- **Expliquer le mode choisi, en dessins.** Sur le téléphone, la phrase qui l'explique n'existe que pour les lecteurs d'écran. Seule la télé l'affiche.
+- **Retenir son personnage d'une soirée à l'autre**, comme le pseudo. Aujourd'hui, la page d'entrée en propose un au hasard.
+- **Corriger son pseudo sans sortir**, au même endroit que le personnage. Il faut aujourd'hui recharger la page, et l'on perd sa place de premier.
+- **Donner sa toque à quelqu'un d'autre**, si le premier arrivé est un enfant ou pose son téléphone.
+- **Un QR code sur le téléphone du premier joueur**, pour faire entrer les autres quand il n'y a pas de télé.
+
 ## Le mode Contamination
 
 Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../README.md#le-mode-contamination). **Une seule partie avec un humain**, seul avec 8 bots, le jour même : une fois converti, il a cherché à contaminer, ce que les règles ne permettaient pas. Elles le permettent depuis, toutes les 25 s. Tous les chiffres qui suivent viennent de parties entre bots.

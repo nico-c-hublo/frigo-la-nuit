@@ -2,6 +2,28 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : le premier joueur prépare la partie
+
+**But** : tout le monde pouvait changer le mode et la règle, et les bots ne s'invitaient que depuis la télé ou un terminal. Une fois entré, on ne pouvait plus changer de personnage.
+
+**Fait**
+
+- Le premier humain arrivé porte une toque de cuisinier. Lui seul, avec la télé de l'ordinateur du jeu, choisit le mode, la règle et le nombre de bots. Les autres voient ses choix ; s'ils y touchent, on leur montre qui décide.
+- Les autres ont un bouton « Prêt ». « Jouer » n'existe plus que pour le premier joueur, montre les visages de ceux qu'on attend et se débloque quand tous sont prêts. C'est à refaire avant chaque partie.
+- Au salon, le portrait en haut à gauche devient un bouton pour changer de personnage.
+- Un humain peut prendre le personnage d'un bot, en arrivant ou plus tard. Le bot en reçoit un autre, au hasard.
+- Six tests de plus.
+
+**Choix**
+
+- La télé garde ses pouvoirs : on peut toujours tout préparer à la manette. Elle attend aussi que tout le monde soit prêt.
+- Le premier joueur n'a pas à se dire prêt : il le dit en lançant.
+- Les bots se disent prêts comme les autres, entre une demi-seconde et deux secondes après leur arrivée. Avec `--auto`, ils ne lancent plus la partie eux-mêmes si un humain est là.
+- Un téléphone qui se met en veille au salon perd sa connexion : la toque passe au suivant, puis revient au premier avec lui.
+- Rien n'est marqué sur les personnages des bots, mais on peut les deviner puisqu'ils ne sont pas grisés. En partie, le serveur n'en dit plus rien.
+
+**Pas vérifié** : sur de vrais téléphones, et avec un enfant. Essayé avec trois pages de téléphone et une télé, dans un navigateur sans écran.
+
 ## 26 décembre 2026 : une cuisine qui vit, et des effets
 
 **But** : l'écran de la télé ne bougeait presque pas pendant la partie. Une ampoule cassée, une mission réussie, une élimination ou la fin de la partie ne se voyaient qu'à un encart ou à un texte.
