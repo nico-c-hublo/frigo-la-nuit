@@ -29,6 +29,7 @@ export const ICONS = {
   never: svg('<circle cx="24" cy="24" r="19" stroke="#10242E" stroke-width="10"/><path d="M11 11 L37 37" stroke="#10242E" stroke-width="10"/><circle cx="24" cy="24" r="19" stroke="#E63B30" stroke-width="5"/><path d="M11 11 L37 37" stroke="#E63B30" stroke-width="5"/>'),
   dark: svg('<path d="M24 5 C13 5 8 13 10 21 C11 26 16 28 17 34 H31 C32 28 37 26 38 21 C40 13 35 5 24 5 Z" fill="#5E7580"/><path d="M18 40 H30 M21 45 H27"/><path d="M17 12 L24 20 L20 24 L28 31" stroke="#fff"/>'),
   mould: svg('<path d="M24 4 C30 2 34 6 35 10 C42 10 46 17 43 23 C47 29 43 37 36 37 C34 44 26 46 22 42 C15 45 8 41 9 34 C2 31 2 22 8 19 C6 11 14 6 19 9 C20 6 22 5 24 4 Z" fill="#2F9E6B"/><circle cx="17" cy="21" r="4.5" fill="#FFE14D"/><circle cx="31" cy="21" r="4.5" fill="#FFE14D"/><path d="M12 14 L20 17 M36 14 L28 17"/><path d="M14 30 C19 36 29 36 34 30 L30 34 L27 31 L24 35 L21 31 L18 34 Z" fill="#fff"/>'),
+  bot: svg('<path d="M24 12 V5"/><circle cx="24" cy="5" r="3" fill="#E63B30"/><path d="M5 24 V32 M43 24 V32" stroke-width="5"/><rect x="9" y="13" width="30" height="29" rx="8" fill="#C4DCE5"/><circle cx="18" cy="25" r="4" fill="#FFE14D"/><circle cx="30" cy="25" r="4" fill="#FFE14D"/><path d="M17 35 H31"/>'),
   play: svg('<path d="M13 7 L41 24 L13 41 Z" fill="#fff"/>'),
   back: svg('<g transform="translate(48 0) scale(-1 1)"><path d="M6 18 H25 V8 L43 24 L25 40 V30 H6 Z" fill="#C4DCE5"/></g>'),
   tv: svg('<rect x="4" y="10" width="40" height="27" rx="5" fill="#5CC3EE"/><path d="M15 44 H33 M16 3 L24 10 L32 3"/>'),

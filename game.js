@@ -330,10 +330,11 @@ export class Game {
   }
 
   /** A rule for the rounds to come, that anyone may change until the next one starts. */
+  /** `player` is null when the TV asks. */
   setUnseen(player, on) {
     if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === this.unseen) return;
     this.unseen = on;
-    this.onEvent('rule', { who: player.id, unseen: on });
+    this.onEvent('rule', { who: player?.id ?? null, unseen: on });
     this.#announce();
   }
 

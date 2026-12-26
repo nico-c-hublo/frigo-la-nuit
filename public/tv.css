@@ -26,6 +26,7 @@
 [data-dark] #kitchen #seal { stroke: #0a1820; }
 [data-screen="meeting"] #kitchen, [data-screen="film"] #kitchen { visibility: hidden; }
 [data-screen="lobby"] #kitchen .wall { display: none; } /* the title and the players take their place */
+[data-screen="lobby"][data-lead] #kitchen #magnets { display: none; } /* so does what prepares the round */
 @keyframes mist { to { transform: translate(-46px, 12px); } }
 @keyframes breathe { from { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
@@ -52,6 +53,55 @@
 #tv-rule .icon { flex: none; position: relative; width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); }
 #tv-rule .over { position: absolute; inset: 0; }
 #tv-rule > :nth-child(3) { margin-right: calc(var(--u) * 0.4); }
+
+/* --- Preparing the round, on the door of the fridge */
+#lead {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--u) * 7);
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--u) * 0.7);
+  width: calc(var(--u) * 23.4);
+  padding: calc(var(--u) * 1);
+  border-radius: calc(var(--u) * 1.6);
+  color: var(--ink);
+  background: #f4f0dc;
+  box-shadow: 0 calc(var(--u) * 0.4) 0 rgb(12 28 37 / 0.35);
+}
+#lead .line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.5);
+  height: calc(var(--u) * 4.4);
+  padding: 0 calc(var(--u) * 0.9);
+  border: calc(var(--u) * 0.3) solid transparent;
+  border-radius: calc(var(--u) * 1.1);
+  outline: none;
+  font: 600 calc(var(--u) * 1.75)/1 var(--title);
+  white-space: nowrap;
+  color: var(--ink);
+  background: #fff;
+  cursor: inherit;
+}
+#lead .line[data-current] { border-color: var(--ink); background: var(--yolk); }
+#lead .line[aria-disabled="true"] { opacity: 0.45; }
+#lead .icon { flex: none; position: relative; width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); }
+#lead .over { position: absolute; inset: 0; }
+#lead #lead-rule { gap: calc(var(--u) * 0.3); font-size: calc(var(--u) * 1.6); }
+#lead-bots output { min-width: 1.4em; text-align: center; font-size: calc(var(--u) * 2.6); }
+#lead-bots [data-step] { display: grid; place-items: center; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); border-radius: 50%; color: #fff; background: var(--ink); }
+#lead-bots [data-step="-1"] { margin-left: auto; }
+#lead-bots [data-off] { opacity: 0.25; }
+.tv[data-lead] #tv-rule { display: none; } /* the door says it */
+.keys { display: none; }
+.tv[data-lead] .keys { display: flex; justify-content: space-between; font-size: calc(var(--u) * 1.15); font-weight: 700; white-space: nowrap; }
+.tv kbd { padding: calc(var(--u) * 0.1) calc(var(--u) * 0.6); border-radius: calc(var(--u) * 0.5); font: 600 0.95em/1.4 var(--title); color: #fff; background: var(--ink); }
+.tv[data-by="pad"] .keyboard, .tv[data-by="keyboard"] .pad { display: none; }
+.tv #tv-film .keys { justify-content: flex-start; align-items: center; gap: calc(var(--u) * 0.6); margin-top: calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.5); }
+#tv-film kbd { color: var(--ink); background: var(--light); }
+#tv-leave { position: fixed; z-index: 1; left: 50%; bottom: calc(var(--edge) * 2); translate: -50% 0; padding: calc(var(--u) * 1.2) calc(var(--u) * 2) !important; border-radius: calc(var(--u) * 1.2); font-size: calc(var(--u) * 2); font-weight: 700; white-space: nowrap; background: #b3261e; }
 
 /* --- While a round is on */
 #tv-mission, #tv-alarm { position: absolute; width: calc(var(--u) * 27); padding: calc(var(--u) * 1.6) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.6); background: var(--panel); }

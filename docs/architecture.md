@@ -7,6 +7,7 @@
 | `game.js` | Les règles. Fait autorité. Ne connaît pas le réseau : on lui donne l'heure, le hasard et une fonction `send` par joueur. |
 | `modes/` | Ce qui distingue un mode de jeu d'un autre : combien de moisis, ce que font une attaque et un vote, qui gagne. Seul le mode classique existe. |
 | `server.js` | Relie `game.js` au réseau, 20 fois par seconde, et sert les fichiers des pages. |
+| `crew.js` | Connecte les bots au serveur, comme des joueurs : ceux de `npm run bots`, et ceux qu'on invite depuis la télé. |
 | `shared/` | Ce que le serveur et le navigateur calculent de la même façon : carte, déplacements, vision, missions, sabotages, phrases des réunions, aide-mémoire, valeurs des règles. `nearby.js` décide de ce que font les deux boutons, d'après ce qui est à portée. |
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `public/hud.js`, `public/hud.css` | Ce qui s'affiche par-dessus le frigo : les deux boutons, les missions, l'alarme, la flèche, les coucous, le salon. |
@@ -15,12 +16,13 @@
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
 | `public/invite.html`, `public/invitation.js`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. L'écran TV reprend la même invitation. |
-| `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine, `tv/ears.js` décide de ce qu'on entend. |
+| `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine, `tv/ears.js` décide de ce qu'on entend. `tv/lead.js` prépare la partie sur la porte du frigo, `tv/pad.js` lit la manette. |
 | `public/sounds/` | Les sons de la télé : `chosen.js` dit lequel jouer à chaque moment, `cues.js` et `kenney/` les fichiers, `synth.js` ceux que le navigateur calcule, `player.js` les joue. Voir [sons.md](sons.md). |
 | `public/characters/` | Les personnages animés. `puppet.js` en dessine un dans n'importe quelle pose, `styles/` dit quelle pose prendre et quand, `moments.js` choisit le style du jeu, `cast.js` se souvient de ce que chacun faisait à l'image d'avant. Commun au jeu et au film de la télé. |
 | `public/tell.js` | Les mots des réunions, du verdict et du résultat, communs aux téléphones et à la télé. |
 | `film.js` | Filme chaque partie, 5 images par seconde. Le film ne sort du serveur qu'une fois la partie finie. |
-| `tools/bots.js` | Connecte les bots au serveur, comme des joueurs. |
+| `tools/bots.js` | La commande `npm run bots`. |
+| `tools/tv.js` | La commande `npm run tv` : le jeu, le tableau de bord et un navigateur plein écran, qui se ferment ensemble. |
 | `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
 | `tools/stats.js` | Le bilan des parties enregistrées dans `logs/`. |
 | `tools/measure/` | Ce qu'on compte dans une partie. Commun aux deux, pour que leurs chiffres se comparent. |
@@ -32,6 +34,7 @@
 - **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord, et au film d'une partie finie.
 - **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner. Une seule exception, à l'essai : la règle « sans témoin », qui se choisit au salon. Si elle s'impose ou si elle déçoit, le choix disparaîtra.
 - **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons suivent la même règle.
+- **Seule la télé de l'ordinateur du jeu commande.** `isAtHome()`, dans `server.js`, la reconnaît : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
 - **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
 - **On doit pouvoir jouer dès 6 ans, sans lire.** Un dessin dit ce qu'un bouton va faire, un ou deux mots l'accompagnent au plus. La phrase entière reste pour les lecteurs d'écran (`spoken()` dans `public/pictograms.js`).
@@ -64,7 +67,7 @@
 - **Un objet** : `shared/map.js`, puis ses deux dessins : celui des joueurs dans `public/scenery/objects.js`, celui du plan avec `tools/sprites.py`. `npm test` signale un décor ou un dessin de joueur oublié.
 - **Une mission** : son lieu dans `shared/tasks.js`, son mini-jeu dans `public/games.js`, avec `demo`, le chemin de la main qui montre le geste.
 - **Un sabotage** : son nom et ses lieux de réparation dans `shared/sabotage.js`, son effet dans `game.js`. Voir [sabotages.md](sabotages.md).
-- **Un mode de jeu** : un fichier dans `modes/`, sur le modèle de `classic.js`, à donner à `Game`. Le salon ne permet pas encore de choisir. Il faudra aussi ses phrases, ses textes, et des bots qui raisonnent avec ses règles.
+- **Un mode de jeu** : un fichier dans `modes/`, sur le modèle de `classic.js`, à donner à `Game`. Le salon ne permet pas encore de choisir : ce sera une ligne de plus dans `public/tv/lead.js`. Il faudra aussi ses phrases, ses textes, et des bots qui raisonnent avec ses règles.
 - **Une phrase** : `shared/speech.js`, et son dessin dans `SIGNS`, dans `public/pictograms.js`. `npm test` signale un dessin oublié. Voir [parole.md](parole.md).
 - **Un personnage** : son dessin dans `tools/characters.py`, ses morceaux qui bougent dans `tools/foods.py`, puis `npm run sprites` (Python 3). Enfin sa démarche et sa fin, `WALKS` et `END_OF`, dans `public/characters/styles/demarche.js`. `npm test` signale un oubli.
 - **Un son** : une ligne dans `chosen.js`, `cues.js` et `synth.js` de `public/sounds/`, et son moment dans `public/tv/ears.js`. `npm test` signale un oubli.
@@ -81,7 +84,7 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 |---|---|
 | `join` | entrer, avec un nom et un personnage, ou un `token` pour reprendre sa place |
 | `input` | un pas de déplacement, numéroté |
-| `unseen` | au salon : jouer « sans témoin » (`true`) ou non |
+| `unseen` | au salon : jouer « sans témoin » (`true`) ou non. Aussi depuis la télé qui commande, comme `start` |
 | `wave` | faire coucou à un joueur proche. `kill` refusé parce qu'un témoin regarde devient aussi un coucou |
 | `start`, `kill`, `work`, `done`, `report`, `bell`, `vote` | les actions, avec l'`id` de ce qu'elles visent |
 | `say` | dire une phrase : `{kind, player, room}`, le joueur et la pièce seulement si la phrase en a besoin |
@@ -89,6 +92,8 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | `sabotage` | saboter : `light` ou `door` |
 | `fix`, `fixed` | commencer à réparer à un endroit ; ampoule changée. La porte n'a pas de `fixed` : le serveur compte les 3 secondes |
 | `watch` | devenir un écran TV : ne prend pas de place dans la partie. Refusé à un joueur |
+| `bots` | la télé qui commande, entre deux parties : le nombre de bots voulu |
+| `quit` | la télé qui commande : tout arrêter. Sans effet si le jeu n'a pas été lancé par `npm run tv` |
 | `think` | la décision d'un bot : lue par le tableau de bord, ignorée par le jeu |
 
 | Vers les joueurs | |
@@ -101,8 +106,9 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | Vers la télé | |
 |---|---|
 | `overview` | ce que tout le monde peut savoir : phase, température relevée, alarme, réunion, résultat. Envoyé quand quelque chose change |
+| `lead` | à la télé qui commande : combien de bots sont invités, combien au plus, et si elle peut tout arrêter |
 | `film` | le film de la dernière partie finie : à la fin d'une partie, ou en se branchant |
 
 ## Tests
 
-`npm test` couvre la carte, les murs, la vision, les règles, ce que font les deux boutons, les phrases, les dessins, les bots, le serveur, les enregistrements, le film, le moment des sons et les animations des personnages, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.
+`npm test` couvre la carte, les murs, la vision, les règles, ce que font les deux boutons, les phrases, les dessins, les bots, le serveur, les enregistrements, le film, la manette, ce que la télé peut commander, le moment des sons et les animations des personnages, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.

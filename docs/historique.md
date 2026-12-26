@@ -2,6 +2,25 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : préparer la partie à la manette
+
+**But** : lancer une soirée depuis le canapé, sans clavier ni terminal, sur l'ordinateur branché à la télé.
+
+**Fait**
+
+- Sur la porte du frigo : le nombre de bots, la règle « sans témoin », le départ, et revoir le film. À la manette, au clavier ou à la souris.
+- `npm run tv` lance le jeu, le tableau de bord et le navigateur, et rend l'écran quand on quitte.
+- Les adresses des réseaux entre conteneurs ne sont plus proposées aux téléphones.
+- Six tests de plus. Les règles et les bots n'ont pas changé.
+
+**Choix**
+
+- Les réglages sont dans la page du jeu plutôt que dans le programme qui la lance : on ajoute un bot en voyant qui manque.
+- Seule la télé de l'ordinateur du jeu commande. Un téléphone peut toujours choisir la règle et lancer la partie, comme avant.
+- Les bots gardent une place libre et cèdent la leur : personne ne trouve la table complète à cause d'eux.
+- Start agit quand on le relâche, pour ne pas lancer la partie en voulant faire Select + Start.
+- Pas d'image Docker : elle n'emballerait que Node, et le QR code donnerait l'adresse du conteneur.
+
 ## 26 décembre 2026 : la télé fait du bruit
 
 **But** : faire lever les yeux vers la télé, alors que chacun regarde son téléphone.

@@ -7,6 +7,14 @@ Le jeu est sur http://localhost:3000, le tableau de bord sur http://localhost:30
 
 `--auto` : les bots lancent eux-mêmes une partie dès qu'ils sont tous au salon. Sans cette option, ils attendent qu'un joueur la lance.
 
+## Depuis un autre ordinateur
+
+Le tableau de bord n'écoute que l'ordinateur qui l'a lancé. Pour le regarder d'ailleurs, par exemple quand le jeu tourne derrière la télé, passer par SSH :
+
+    ssh -N -L 3001:localhost:3001 ordinateur-du-jeu
+
+Puis ouvrir http://localhost:3001. Le port doit être le même des deux côtés : le tableau de bord refuse toute autre adresse que la sienne.
+
 ## Lire l'écran
 
 - **En haut** : la phase, la température réelle et celle que les joueurs croient, qui est encore en vie, et le bilan des parties enregistrées.

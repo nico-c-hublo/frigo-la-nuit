@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/tv.css">
 </head>
-<body class="tv" data-screen="lobby">
+<body class="tv" data-screen="lobby" data-by="pad">
 
 <svg id="kitchen" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Une cuisine la nuit, et le frigo vu de l’extérieur" stroke-linejoin="round" stroke-linecap="round">
   <defs>
@@ -95,7 +95,7 @@
       <path d="M600 306 H1000 V750 q0 46 -46 46 H646 q-46 0 -46 -46 Z" fill="url(#body)"/>
       <path d="M634 336 V730" stroke="#C9E6E8" stroke-width="10" opacity="0.5"/>
       <path d="M956 356 v150" stroke="#D7E6EA" stroke-width="20"/><path d="M956 356 v150" stroke="#0A1820" stroke-width="4" fill="none" opacity="0.25"/>
-      <g stroke-width="5">
+      <g id="magnets" stroke-width="5">
         <g transform="rotate(-5 720 470)"><rect x="668" y="410" width="112" height="126" fill="#F4F0DC"/><path d="M690 500 l24 -44 l18 26 l14 -18 l22 36 Z" fill="#7CB6D6"/><circle cx="746" cy="440" r="10" fill="#FFB703"/><circle cx="724" cy="412" r="9" fill="#E63B30"/></g>
         <circle cx="838" cy="440" r="19" fill="#FFB703"/><path d="M818 540 q20 -30 40 0 q-20 26 -40 0" fill="#7FA65A"/>
         <g transform="rotate(4 740 620)"><rect x="692" y="580" width="96" height="76" fill="#FFE08A"/><path d="M708 602 h62 M708 620 h48 M708 638 h56" stroke-width="4"/><circle cx="740" cy="582" r="8" fill="#338CED"/></g>
@@ -129,6 +129,14 @@
     <p id="tv-ready"></p>
     <p id="tv-rule"></p>
   </div>
+  <!-- On the door of the fridge, for the TV of the computer that runs the game: tv/lead.js -->
+  <div id="lead" role="group" aria-label="Préparer la partie" hidden>
+    <div id="lead-bots" class="line" role="spinbutton" tabindex="0" aria-label="Bots" aria-valuemin="0">Bots <span data-step="-1">−</span><output></output><span data-step="1">+</span></div>
+    <button id="lead-rule" class="line" type="button" role="switch" aria-label="Sans témoin"></button>
+    <button id="lead-start" class="line" type="button">Lancer</button>
+    <button id="lead-film" class="line" type="button" hidden>Revoir le film</button>
+    <p class="keys"><span><kbd class="pad">Start</kbd><kbd class="keyboard">S</kbd> lancer</span> <span id="lead-quit"><kbd class="pad">Select + Start</kbd><kbd class="keyboard">Échap</kbd> quitter</span></p>
+  </div>
 </section>
 
 <section id="tv-play" aria-label="Partie en cours" hidden>
@@ -160,6 +168,7 @@
     <h2>Le film de la nuit</h2>
     <p id="tv-cast"></p>
     <ol id="tv-story"></ol>
+    <p class="keys"><kbd class="pad">A</kbd><kbd class="keyboard">Entrée</kbd> passer le film</p>
   </aside>
   <div id="tv-card" hidden></div>
   <div id="tv-progress"><span></span></div>
@@ -172,6 +181,7 @@
   <button id="tv-full" type="button">Plein écran</button>
 </div>
 
+<p id="tv-leave" role="alert" hidden>Une partie est en cours. Encore une fois <kbd class="pad">Select + Start</kbd><kbd class="keyboard">Échap</kbd> pour tout arrêter.</p>
 <p id="lost" role="alert" hidden>Connexion perdue, nouvelle tentative…</p>
 <script type="module" src="/tv.js"></script>
 </body>
