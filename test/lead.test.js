@@ -108,6 +108,13 @@ test('le premier joueur invite des bots depuis son téléphone, et prend le pers
   assert.notEqual(bot.character, wanted);
   assert.equal(new Set(second.last.roster.players.map((p) => p.character)).size, 6);
 
+  const late = () => first.last.roster.players.filter((p) => !p.ready).map((p) => p.id);
+  const people = [first, second].map((phone) => phone.last.welcome.id);
+  await until(() => late().join() === people.join(), 'les bots se disent prêts tout seuls');
+  first.send('start');
+  second.send('ready', true);
+  await until(() => late().length === 1, 'le second aussi');
+  assert.equal(game.phase, 'lobby', 'la première demande est venue trop tôt');
   first.send('start');
   await until(() => second.last.roster.phase === 'play', 'la partie commence');
   assert.equal(second.last.roster.taken, undefined, 'en jeu, rien ne dit qui est un bot');

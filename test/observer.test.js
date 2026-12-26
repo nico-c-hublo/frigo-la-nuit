@@ -35,6 +35,7 @@ function setup(folder = null) {
   const game = new Game({ now, onEvent: (kind, data) => recorder.event(kind, data) });
   recorder.watch(game);
   const players = CHARACTERS.slice(0, 5).map(({ id }) => game.join({ name: id, character: id }, () => {}));
+  for (const p of players) p.ready = true;
   game.start();
   const [mould] = players.filter((p) => p.mould);
   const healthy = players.filter((p) => !p.mould);

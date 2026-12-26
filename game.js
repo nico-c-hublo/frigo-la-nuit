@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { classic } from './modes/classic.js';
 import { RULES } from './modes/index.js';
 import { CHARACTERS, isCharacter } from './shared/characters.js';
+import { awaited } from './shared/lobby.js';
 import { BELL, FROST, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
 import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
@@ -123,6 +124,7 @@ export class Game {
       goneAt: null,
       spawn,
       position: { ...SPAWNS[spawn] },
+      ready: false, // said in the lobby, before each round
       facing: 1,
       lastMove: -Infinity,
       ack: 0,
@@ -212,7 +214,8 @@ export class Game {
   }
 
   roster() {
-    return [...this.players.values()].map(({ id, name, character }) => ({ id, name, character }));
+    const isLobby = this.phase === 'lobby';
+    return [...this.players.values()].map(({ id, name, character, ready }) => ({ id, name, character, ...(isLobby && { ready }) }));
   }
 
   // --- What each player is allowed to know
@@ -404,8 +407,18 @@ export class Game {
     this.#announce();
   }
 
-  start() {
+  setReady(player, on) {
+    if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === player.ready) return;
+    player.ready = on;
+    this.onEvent('ready', { who: player.id, ready: on });
+    this.onRoster();
+  }
+
+  /** The first player or the TV starts, once the others are ready. When there are only bots, any of them can. */
+  start(player = null) {
+    const { chief } = this;
     if (this.phase !== 'lobby' || this.players.size < MIN_PLAYERS) return;
+    if (chief && (!this.#mayPrepare(player) || awaited(this.players.values(), chief.id).length)) return;
     const now = this.now();
     const players = this.#shuffle([...this.players.values()]);
     const moulds = new Set(players.slice(0, this.mode.mouldCount(players.length)));
@@ -806,6 +819,7 @@ export class Game {
 
   #reset(player) {
     Object.assign(player, {
+      ready: false,
       mould: false,
       ghost: false,
       frozen: false,

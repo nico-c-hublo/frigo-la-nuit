@@ -39,9 +39,11 @@ export function createInvitation() {
       if (phase !== 'lobby') $('count').textContent = 'Une partie est en cours. Tu pourras entrer dès qu’elle se termine.';
       else $('count').textContent = players.length ? `${players.length} joueur${many} déjà là` : 'Personne pour l’instant : à toi d’ouvrir la porte.';
       $('present').replaceChildren(
-        ...players.map(({ id, name, character }) => {
+        ...players.map(({ id, name, character, ready }) => {
           const item = document.createElement('li');
-          item.append(picture(`${character}-idle`), ...(id === chief ? [icon('chief')] : []), name);
+          const sign = id === chief ? 'chief' : ready ? 'check' : null;
+          const blank = Object.assign(document.createElement('span'), { className: 'icon' }); // the names stay in line
+          item.append(picture(`${character}-idle`), ...(phase === 'lobby' && chief !== null ? [sign ? icon(sign) : blank] : []), name);
           return item;
         }),
       );

@@ -19,6 +19,7 @@ function playRound(count, seed) {
     walker.player = game.join({ name: id, character: id }, (m) => m.t === 'status' && (walker.status = m));
     return walker;
   });
+  for (const { player } of walkers) player.ready = true;
   game.start();
 
   function act(walker) {

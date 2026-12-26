@@ -10,7 +10,7 @@ const NUDGE = [{ translate: '-0.5vw' }, { translate: '0.4vw' }, { translate: '0'
 
 export function createLead({ send, onFilm }) {
   let powers = null; // {bots, most, canQuit}; null: this TV only watches
-  let table = { mode: 'classic', unseen: false, missing: 0, hasFilm: false };
+  let table = { mode: 'classic', unseen: false, canStart: false, hasFilm: false };
 
   const invite = (count) => {
     if (count < 0 || count > powers.most) return refuse($('lead-bots'));
@@ -21,7 +21,7 @@ export function createLead({ send, onFilm }) {
     const modes = Object.keys(MODES);
     send({ t: 'mode', id: modes[(modes.indexOf(table.mode) + step + modes.length) % modes.length] });
   };
-  const start = () => (table.missing > 0 ? refuse($('lead-start')) : send({ t: 'start' }));
+  const start = () => (table.canStart ? send({ t: 'start' }) : refuse($('lead-start')));
 
   // From top to bottom.
   const LINES = [
@@ -69,7 +69,7 @@ export function createLead({ send, onFilm }) {
       if (table.unseen) jaws.append(icon('never', 'over'));
       $('lead-rule').replaceChildren(icon('eye'), icon('go'), jaws, table.unseen ? 'Sans témoin' : 'Devant témoin');
     }
-    $('lead-start').setAttribute('aria-disabled', table.missing > 0);
+    $('lead-start').setAttribute('aria-disabled', !table.canStart);
     $('lead-film').hidden = !table.hasFilm;
     $('lead-quit').hidden = !powers.canQuit;
     if (current.node.hidden) select(LINES[0]);

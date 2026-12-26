@@ -21,11 +21,13 @@ import { createDice, createTemper } from './temper.js';
 import { createTraces } from './traces.js';
 
 const AUTO_START_MS = 3000;
+const READY_MS = [500, 2000]; // after having come into the lobby, or back to it
 const RETRY_MS = 500; // when the character has just been taken, or a round is under way
 
 /**
  * `receive` is to be given each message, `tick` called TICK_RATE times per second. With `auto`, the
- * first bot starts a round as soon as `count` players are in the lobby. `leave`: there is no room left.
+ * first bot starts a round as soon as `count` players are in the lobby, unless a human is there to do it.
+ * `leave`: there is no room left.
  */
 export function createBot({ number, count = 1, auto = false, now, random, send, leave = () => {} }) {
   const dice = createDice(random);
@@ -62,6 +64,8 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   let thought = '';
   let joinAt = null; // null until the first list of players
   let startAt = Infinity;
+  let sayReadyAt = Infinity;
+  let isLed = false; // by a human: they start the rounds, and wait for us to be ready
 
   /**
    * `kind` is task, wander, hunt, fix, report, bell or vote for what the bot is now up to; hold, suspect,
@@ -94,7 +98,14 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
 
   function start() {
     startAt = now() + AUTO_START_MS;
-    if (self.everyone.length >= Math.max(count, MIN_PLAYERS)) send({ t: 'start' });
+    if (!isLed && self.everyone.length >= Math.max(count, MIN_PLAYERS)) send({ t: 'start' });
+  }
+
+  function getReady({ phase, players, chief }) {
+    isLed = Boolean(chief);
+    const me = players.find((p) => p.id === self.id);
+    if (phase !== 'lobby' || !isLed || !me || me.ready) sayReadyAt = Infinity;
+    else if (sayReadyAt === Infinity) sayReadyAt = now() + dice.between(...READY_MS);
   }
 
   // --- What we are told
@@ -179,6 +190,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
         self.faces = new Map(message.players.map((p) => [p.character, p.id]));
         self.names = message.players.map((p) => p.name);
         joinAt ??= now();
+        getReady(message);
       } else if (message.t === 'refused') joinAt = now() + RETRY_MS;
       else if (message.t === 'welcome') self.id = message.id;
       else if (message.t === 'state') look(message);
@@ -191,6 +203,10 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
         return;
       }
       if (phase === 'lobby' && now() >= startAt) start();
+      if (now() >= sayReadyAt) {
+        sayReadyAt = Infinity;
+        send({ t: 'ready', id: true });
+      }
       if (phase === 'meeting') meeting.tick();
       else if (self.me && phase !== 'verdict' && !self.status.frozen) {
         greetings.tick();

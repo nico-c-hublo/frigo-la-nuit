@@ -105,9 +105,11 @@ Pistes, à ne pas coder avant : montrer sur chaque visage qui l'accuse, ou pouvo
 
 ## Le salon
 
-Depuis le 26 décembre 2026, le premier joueur prépare la partie et chacun peut changer de personnage. Idées pour la suite, de la plus utile à la moins utile :
+Depuis le 26 décembre 2026, le premier joueur prépare la partie, les autres se disent prêts et chacun peut changer de personnage. À regarder à la prochaine soirée : touche-t-on « Prêt » sans qu'on le demande, et un téléphone oublié bloque-t-il le départ ? Rien ne permet de lancer sans attendre quelqu'un, à part qu'il quitte la page.
 
-- **Un compte à rebours avant de commencer, que le premier joueur peut arrêter.** N'importe qui peut lancer, et la partie démarre aussitôt : un enfant qui appuie trop tôt laisse dehors celui qui choisit encore son personnage, jusqu'à la fin de la partie. Autre solution, plus simple : réserver « Jouer » au premier joueur et à la télé.
+Idées pour la suite, de la plus utile à la moins utile :
+
+- **Attendre aussi ceux qui sont encore sur la page d'entrée.** Tant qu'ils n'ont pas choisi leur personnage, le jeu ne les compte pas : la partie peut commencer sans eux.
 - **Montrer combien il y aura de moisis.** Passer de 7 à 8 joueurs en ajoute un, et l'équilibre change beaucoup (voir plus haut). Celui qui choisit le nombre de bots ne le sait pas.
 - **Expliquer le mode choisi, en dessins.** Sur le téléphone, la phrase qui l'explique n'existe que pour les lecteurs d'écran. Seule la télé l'affiche.
 - **Retenir son personnage d'une soirée à l'autre**, comme le pseudo. Aujourd'hui, la page d'entrée en propose un au hasard.

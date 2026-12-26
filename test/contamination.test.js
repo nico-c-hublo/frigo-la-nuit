@@ -24,6 +24,7 @@ function night({ random = () => 0 } = {}) {
     return Object.assign(player, { inbox });
   });
   game.setMode(null, 'contamination');
+  for (const p of players) p.ready = true;
   game.start();
   const source = players.find((p) => p.mould);
   const others = players.filter((p) => p !== source);
@@ -76,6 +77,7 @@ test('le mode se choisit au salon, et seulement là', () => {
   assert.equal(game.overview().mode, 'classic');
   game.setMode(ana, 'contamination');
   assert.equal(game.overview().mode, 'contamination');
+  for (const p of rest) p.ready = true;
   game.start();
   game.setMode(ana, 'classic');
   assert.equal(game.overview().mode, 'contamination', 'on ne change pas les règles en pleine partie');

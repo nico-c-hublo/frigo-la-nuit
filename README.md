@@ -24,8 +24,11 @@ Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si u
 
 ## Au salon
 
+![Le salon : le premier joueur, un autre joueur, et le choix du personnage](docs/images/salon.jpg)
+
 - **Le premier joueur arrivé prépare la partie** depuis son téléphone : nombre de bots, mode de jeu, règle « sans témoin ». Une toque de cuisinier le désigne, sur les téléphones et sur la télé. Les autres voient ses choix. S'il s'en va, c'est au suivant ; si son téléphone s'est seulement mis en veille, il retrouve sa toque en revenant.
-- **La télé de l'ordinateur du jeu garde les mêmes pouvoirs** : voir plus bas. Lancer la partie reste possible pour tout le monde.
+- **Les autres touchent « Prêt »** avant chaque partie. Le bouton « Jouer » du premier joueur montre ceux qu'on attend, et se débloque quand il ne manque plus personne. On peut changer d'avis. Les bots se disent prêts tout seuls, en deux secondes au plus.
+- **La télé de l'ordinateur du jeu garde les mêmes pouvoirs que le premier joueur**, et attend aussi que tout le monde soit prêt : voir plus bas.
 - **Changer de personnage** : toucher son portrait, en haut à gauche, puis un autre aliment. Ceux des autres joueurs sont grisés. Ceux des bots se prennent : le bot en reçoit un nouveau, au hasard. C'est aussi vrai en arrivant.
 
 ## Sur la télé

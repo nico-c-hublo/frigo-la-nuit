@@ -1,5 +1,6 @@
 // What the phone shows while we walk around, without a sentence: who we are, what is left to do and which way,
 // and two buttons. What the buttons do is decided in shared/nearby.js; here they are only drawn.
+import { awaited } from '/shared/lobby.js';
 import { MODES } from '/shared/modes.js';
 import { BELL_DELAY_MS, COLD, CONTACT_MS, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, NIGHT_MS, SABOTAGE_MS, SPREAD_COOLDOWN_MS, TURNED_COOLDOWN_MS, WARM } from '/shared/rules.js';
 import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
@@ -7,7 +8,7 @@ import { ICE, TASKS } from '/shared/tasks.js';
 import { icon } from './icons.js';
 import { MODE_SIGNS, NUDGE, object, spoken } from './pictograms.js';
 import { NAME_AT } from './render.js';
-import { degrees, picture } from './tell.js';
+import { degrees, names, picture } from './tell.js';
 
 const $ = (id) => document.getElementById(id);
 const CHANGED_MS = 250; // a button that has just changed its drawing was not pressed for what it now does
@@ -23,7 +24,7 @@ const nameOf = (roster, id) => roster.get(id)?.name ?? 'quelqu’un';
  * `onPerson` and `onThing` are the two buttons, `onMode` receives the id of a mode, `onBots` how many are wanted,
  * `onSabotage` light or door. `onSwap`: to change character.
  */
-export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onMode, onRule, onBots, onSabotage }) {
+export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onReady, onMode, onRule, onBots, onSabotage }) {
   let wantedMode = null; // what the button of the modes asks for
   let crew = { bots: 0, most: 0 }; // what the buttons of the bots start from
   let chief = null; // whoever prepares the round, when it is not us
@@ -52,6 +53,7 @@ export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onMode, o
   for (const [button, action] of [
     [$('me'), onSwap],
     [$('start'), onStart],
+    [$('ready'), onReady],
     [$('mode'), prepare(() => onMode(wantedMode))],
     [$('rule'), prepare(onRule)],
     [fewer, () => onBots(crew.bots - 1)],
@@ -109,7 +111,7 @@ export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onMode, o
         const isChief = p.id === chiefId;
         seat.toggleAttribute('data-me', p.id === me.id);
         seat.title = isChief ? `${p.name} prépare la partie` : p.name;
-        seat.append(Object.assign(picture(`${p.character}-idle`), { alt: seat.title }), ...(isChief ? [icon('chief', 'hat')] : []));
+        seat.append(Object.assign(picture(`${p.character}-idle`), { alt: seat.title }), ...(isChief ? [icon('chief', 'hat')] : p.ready ? [icon('check', 'tick')] : []));
         return seat;
       }),
       ...Array.from({ length: empty }, () => icon('nobody')),
@@ -147,9 +149,21 @@ export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onMode, o
     fewer.disabled = crew.bots <= 0;
     more.disabled = crew.bots >= crew.most;
     const missing = Math.max(0, MIN_PLAYERS - roster.size);
-    $('start').disabled = missing > 0;
-    fill($('start'), missing, () => (missing ? Array.from({ length: missing }, () => icon('nobody')) : [icon('play'), 'Jouer']));
-    label($('start'), missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : 'Lancer la partie');
+    // The first player starts the round once the others are ready: until then, their button shows who is missing.
+    const late = awaited(roster.values(), chiefId);
+    $('start').hidden = Boolean(chief);
+    $('start').disabled = missing > 0 || late.length > 0;
+    fill($('start'), JSON.stringify([missing, late.map((p) => p.character)]), () =>
+      $('start').disabled
+        ? [...late.map((p) => picture(`${p.character}-idle`)), ...Array.from({ length: missing }, () => icon('nobody'))]
+        : [icon('play'), 'Jouer'],
+    );
+    label($('start'), missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : late.length ? `On attend ${names(late.map((p) => p.name))}` : 'Lancer la partie');
+    const isReady = Boolean(roster.get(me.id)?.ready);
+    $('ready').hidden = !chief;
+    $('ready').setAttribute('aria-pressed', isReady);
+    fill($('ready'), isReady, () => [icon(isReady ? 'check' : 'yes'), isReady ? 'Prêt !' : 'Prêt ?']);
+    label($('ready'), 'Je suis prêt');
     const { unseen, mode } = status;
     const modes = Object.keys(MODES);
     wantedMode = modes[(modes.indexOf(mode) + 1) % modes.length];

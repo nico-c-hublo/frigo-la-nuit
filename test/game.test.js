@@ -42,6 +42,7 @@ function setup(count, { started = true, mode } = {}) {
     player.messages = messages;
     return player;
   });
+  for (const p of players) p.ready = true;
   if (started) game.start();
   const moulds = players.filter((p) => p.mould);
   const healthy = players.filter((p) => !p.mould);
@@ -241,6 +242,35 @@ test('le premier humain arrivé prépare la partie, et personne d’autre', () =
   assert.equal(game.chief, bo);
 });
 
+test('le premier joueur ne lance la partie qu’une fois tous les autres prêts', () => {
+  const { game, come, bot } = lobby();
+  const [ana, bo, cy, robot] = [come('carotte'), come('lait'), come('tomate'), bot('maki')];
+  const tries = () => [ana, null].map((who) => (game.start(who), game.phase)); // the first player, then the TV
+  game.setReady(bo, true);
+  game.setReady(robot, true);
+  assert.deepEqual(tries(), ['lobby', 'lobby'], 'il manque Cy');
+  for (const wrong of [undefined, null, 1, 'oui']) game.setReady(cy, wrong);
+  game.setReady(cy, true);
+  game.setReady(bo, false);
+  assert.deepEqual(tries(), ['lobby', 'lobby'], 'on peut changer d’avis');
+  game.setReady(bo, true);
+  assert.deepEqual(game.roster().map((p) => p.ready), [false, true, true, true], 'tout le monde le voit');
+  const late = come('oeuf');
+  assert.deepEqual(tries(), ['lobby', 'lobby'], 'un nouveau venu n’est pas prêt');
+  game.disconnect(late, false);
+  for (const other of [bo, cy, robot]) game.start(other);
+  assert.equal(game.phase, 'lobby', 'les autres ne lancent rien');
+  game.start(ana);
+  assert.equal(game.phase, 'play');
+});
+
+test('entre bots, n’importe lequel lance la partie, sans attendre', () => {
+  const { game, bot } = lobby();
+  const bots = ['carotte', 'lait', 'tomate', 'maki'].map(bot);
+  game.start(bots[2]);
+  assert.equal(game.phase, 'play');
+});
+
 test('au salon, on change de personnage tant qu’un humain ne l’a pas', () => {
   const { game, come, changes } = lobby();
   const [ana] = [come('carotte'), come('lait'), come('tomate'), come('maki')];
@@ -252,6 +282,7 @@ test('au salon, on change de personnage tant qu’un humain ne l’a pas', () =>
   assert.equal(game.roster()[0].character, 'oeuf');
   assert.equal(changes(), before + 1);
   assert.equal(typeof come('carotte'), 'object', 'le personnage laissé est libre');
+  for (const p of game.players.values()) p.ready = true;
   game.start();
   game.setCharacter(ana, 'chocolat');
   assert.equal(ana.character, 'oeuf', 'plus une fois la partie lancée');
@@ -362,6 +393,9 @@ test('le moisi gagne quand il ne reste qu’un sain par moisi, puis tout le mond
   assert.equal(s.game.phase, 'lobby');
   assert.ok(s.players.every((p) => !p.ghost && !p.mould));
   assert.equal(s.game.bodies.length, 0);
+  s.game.start();
+  assert.equal(s.game.phase, 'lobby', 'chacun doit se redire prêt');
+  for (const p of s.players) p.ready = true;
   s.game.start();
   assert.equal(s.game.phase, 'play');
 });

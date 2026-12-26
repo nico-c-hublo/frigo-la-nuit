@@ -42,6 +42,7 @@ const hud = createHud({
   onThing: use,
   onMap: () => toggleMap(),
   onStart: () => send({ t: 'start' }),
+  onReady: () => send({ t: 'ready', id: !game.roster.get(game.me.id).ready }),
   onMode: (id) => send({ t: 'mode', id }),
   onRule: () => send({ t: 'unseen', id: !game.status.unseen }),
   onBots: (count) => send({ t: 'bots', id: count }),
