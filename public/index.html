@@ -9,9 +9,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Caveat+Brush&family=Fredoka:wght@500;600&family=Nunito:wght@500;700&family=Shrikhand&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/hud.css">
+<link rel="stylesheet" href="/effects/phone.css">
 </head>
 <body>
 <canvas id="view" aria-label="Le frigo, vu de dessus"></canvas>
+<div id="heat"></div>
 
 <div id="hud" hidden>
   <div id="board">
@@ -120,6 +122,7 @@
   </form>
 </main>
 
+<canvas id="fx" aria-hidden="true"></canvas>
 <p id="lost" role="alert" hidden>Connexion perdue, nouvelle tentative…</p>
 <script type="module" src="/main.js"></script>
 </body>

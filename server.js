@@ -16,6 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SNAPSHOT_RATE = 20;
 const MAX_SOCKETS = 40;
 const HEARTBEAT_MS = 5000;
+const BREATH_MS = [2000, 7000]; // after a finished task: late enough not to be put down to somebody
 const ABRUPT_CLOSE = 1006; // the connection dropped without a goodbye
 const FULL_WITH_BOTS = CHARACTERS.length - 1; // the invited bots always leave a character for whoever comes next
 
@@ -127,6 +128,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   sockets.on('error', () => {}); // repeats the HTTP server's errors, already handled at listen()
   const seats = new Map(); // socket -> player
   const screens = new Set(); // sockets of the TVs: they are told what everyone may know, and nothing else
+  const breaths = new Set(); // timers
   const leaders = new Set(); // those of them that are plugged into this computer: they prepare the round
 
   const send = (socket, message) => {
@@ -158,8 +160,20 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       recorder?.event(kind, data);
       film.event(kind, data);
       if (kind === 'end') for (const socket of screens) send(socket, filmMessage());
+      if (kind === 'done') breathe();
     },
   });
+  /**
+   * The TV shows a breath of cold for each finished task, that of a mould or of a ghost like the others: it is told
+   * neither who nor which, and the time in between is drawn by lot.
+   */
+  function breathe() {
+    const breath = setTimeout(() => {
+      breaths.delete(breath);
+      if (game.phase === 'play') for (const socket of screens) send(socket, { t: 'puff' });
+    }, BREATH_MS[0] + Math.random() * (BREATH_MS[1] - BREATH_MS[0]));
+    breaths.add(breath);
+  }
   const film = new Film({ game, tickMs: 1000 / SNAPSHOT_RATE });
   recorder?.watch(game);
 
@@ -297,6 +311,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     async close() {
       clearInterval(snapshots);
       clearInterval(heartbeat);
+      for (const breath of breaths) clearTimeout(breath);
       crew.invite(0);
       for (const socket of sockets.clients) socket.terminate();
       sockets.close();

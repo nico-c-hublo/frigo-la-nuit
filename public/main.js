@@ -4,10 +4,13 @@ import { createMemory } from '/shared/memory.js';
 import { MODES } from '/shared/modes.js';
 import { TICK_RATE, step } from '/shared/movement.js';
 import { findPerson, findThing, repairsLeft, tasksLeft } from '/shared/nearby.js';
-import { CONTACT_MS, LOOK, REST_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
+import { CONTACT_MS, DOOR_WARMS_MS, LOOK, REST_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
 import { BULB } from '/shared/sabotage.js';
 import { ICE, TASKS } from '/shared/tasks.js';
 import { LEARN } from './characters/contamination/stage.js';
+import { CHOSEN } from './effects/chosen.js';
+import { createPhoneEffects } from './effects/phone.js';
+import { LANDS_S, TELLS_S } from './effects/timing.js';
 import { createHud } from './hud.js';
 import { icon } from './icons.js';
 import { createInput } from './input.js';
@@ -30,6 +33,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const input = createInput(canvas);
 const tracks = createTracks();
+const effects = createPhoneEffects({ view: canvas });
 const memory = createMemory();
 const meeting = createMeeting({
   memory,
@@ -58,6 +62,7 @@ const work = createWork({
     send({ t: id === BULB ? 'fix' : 'work', id });
   },
   onDone: (id) => send({ t: id === BULB ? 'fixed' : 'done', id }),
+  onPraise: (id, from) => id !== BULB && praise(id, from),
 });
 // To look at the fridge in the dark without a sabotage. It hides nothing more.
 const DARK = new URLSearchParams(location.search).has('nuit-noire');
@@ -73,6 +78,8 @@ export const game = {
   chief: null, // id of who prepares the round
   crew: { bots: 0, most: 0 }, // the bots they have invited, and how many there may be
   bodies: [],
+  attackers: new Set(), // ids of those we see attack
+  landing: null, // the task whose tick is still on its way to the list
   waves: [], // [who, to whom] says hello
   person: null, // what the button for people does here, see shared/nearby.js
   thing: null, // … and the button for things
@@ -158,6 +165,7 @@ function showNotice({ art, title, strips, text = '', spoken: words, tone, durati
   $('notice-strips').replaceChildren(...strips, spoken(words));
   $('notice-text').textContent = text;
   $('notice').dataset.tone = tone;
+  delete $('notice').dataset.stage;
   $('notice').hidden = false;
   noticeCanClose = Boolean(duration);
   clearTimeout(noticeTimer);
@@ -268,19 +276,23 @@ const send = connect({
     if (phase === 'verdict') {
       const { verdict } = message.meeting;
       if (changed) isCured = Boolean(before.sick && !message.sick);
-      verdictTimer = setTimeout(() => showNotice(verdictNotice(verdict, verdict.ejected === game.me?.id, isCured)), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
-    } else if (phase === 'over') showNotice(resultNotice(message.result, message.mould));
+      const wait = message.left - (VERDICT_MS - VOTES_SHOWN_MS);
+      verdictTimer = setTimeout(showVerdict, wait, verdict, wait >= 0);
+    } else if (phase === 'over') showNotice(resultNotice(message.result, message.mould, myCharacter()));
     else if (phase === 'play' && before.phase === 'lobby') {
       showNotice(roleNotice({ mode: message.mode, character: myCharacter(), mould: message.mould, mates: game.status.mates.map(characterOf).filter(Boolean) }));
     } else if (phase === 'play' && message.mould && !before.mould) {
       const mates = message.mates.filter((id) => id !== message.source).map(personOf);
       showNotice(turnNotice({ character: myCharacter(), source: personOf(message.source), mates }));
-    } else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(showNotice, REVEAL_MS, deathNotice(myCharacter())); // they see it happen first
+    } else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(() => showNotice(deathNotice(myCharacter())), REVEAL_MS); // they see it happen first
     else if (phase === 'play' && !changed && before.iceUntil && !message.ice) {
       const delivered = message.tasks.find(([id]) => id === ICE)[1];
-      if (delivered) hud.toast('Glaçons livrés', object('glacons'), icon('go'), object('moteur'), icon('check'));
-      else hud.toast('Tes glaçons ont fondu, il faut en reprendre', object('glacons'), icon('no'));
+      if (delivered) {
+        hud.toast('Glaçons livrés', object('glacons'), icon('go'), object('moteur'), icon('check'));
+        praise(ICE, { x: innerWidth / 2, y: innerHeight / 2 - 30, w: 0, h: 0 });
+      } else hud.toast('Tes glaçons ont fondu, il faut en reprendre', object('glacons'), icon('no'));
     } else if (phase === 'play' && !changed) tellSabotage(before, message);
+    playChanges(before, message);
   },
   state({ ack, players, bodies, waves = [] }) {
     const { me } = game;
@@ -288,11 +300,15 @@ const send = connect({
     const seen = players.map(([id, x, y, facing, moving, look, ice]) => ({ id, x, y, facing, moving: Boolean(moving), look, ice }));
     const mine = seen.find((p) => p.id === me.id);
     me.look = mine.look;
+    if (mine.look === LOOK.attacking && !game.attackers.has(me.id)) effects.struck();
     me.ice = mine.ice;
     reconcile(ack, { x: mine.x, y: mine.y });
     tracks.update(seen.filter((p) => p !== mine), performance.now());
     game.waves = waves;
     game.bodies = bodies.map(([id, character, x, y]) => ({ id, character, x, y }));
+    const attackers = new Set(seen.filter((p) => p.look === LOOK.attacking).map((p) => p.id));
+    if (!game.status.ghost && [...attackers].some((id) => id !== me.id && !game.attackers.has(id))) effects.witness();
+    game.attackers = attackers;
     if (game.status.phase === 'play' && !game.status.ghost) {
       const others = seen.filter((p) => p !== mine && p.look !== LOOK.ghost).map((p) => ({ ...p, attacking: p.look === LOOK.attacking }));
       memory.look({ me: mine, others, lying: game.bodies });
@@ -335,12 +351,65 @@ function followGerms(before, { phase, contact, marked = [], sick }, now) {
   }
 }
 
+// --- What is worth more than a drawing: see effects/phone.js
+
+const tileOf = (id) => $('todo').children[game.status.tasks.findIndex(([task]) => task === id)];
+
+/** The gesture is right. The same for a mould, whose task does not count: nothing on the screen tells. */
+function praise(id, from) {
+  const isLast = game.status.tasks.every(([task, done]) => done || task === id);
+  effects.taskDone({ from, tile: () => tileOf(id), isLast });
+  if (!CHOSEN.task) return;
+  game.landing = id;
+  setTimeout(() => (game.landing = null), 2200); // once everything has landed
+}
+
+function showVerdict(verdict, isOnTime) {
+  showNotice(verdictNotice(verdict, verdict.ejected === game.me?.id, isCured));
+  if (!isOnTime || !CHOSEN.verdict || verdict.ejected === null) return;
+  // The answer only comes once they have fallen, as on the TV.
+  $('notice').dataset.stage = 'wait';
+  verdictTimer = setTimeout(() => {
+    effects.thud();
+    verdictTimer = setTimeout(() => {
+      $('notice').dataset.stage = 'told';
+      effects.answer(verdict.isFrozen ? verdict.wasSource : verdict.wasMould);
+    }, (TELLS_S - LANDS_S) * 1000);
+  }, LANDS_S * 1000);
+}
+
+/** Nothing for a page opened in the middle of a round: it does not catch up on what it missed. */
+function playChanges(before, message) {
+  const { phase, sabotage, ghost, mould, result } = message;
+  const isPlay = phase === 'play';
+  document.body.toggleAttribute('data-ghost', isPlay && ghost && CHOSEN.bitten);
+  if (phase !== before.phase) {
+    if (phase === 'lobby' || isPlay) effects.clear();
+    if (phase === 'meeting' && before.phase === 'play') {
+      const { body, caller } = message.meeting;
+      effects.clear();
+      effects.meeting(body ? 'body' : caller ? 'bell' : 'night', body?.character);
+    } else if (phase === 'over' && before.phase !== 'lobby') {
+      effects.clear();
+      effects.over({ winner: result.winner, isWon: (result.winner === 'mould') === mould });
+    }
+    return;
+  }
+  if (!isPlay) return;
+  if (ghost && !before.ghost) effects.bitten(myCharacter());
+  const [was, is] = [before.sabotage?.kind, sabotage?.kind];
+  if (was === is) return;
+  if (is) is === 'light' ? effects.lightOut() : effects.doorOpen();
+  else was === 'light' ? effects.lightBack() : effects.doorShut();
+}
+
 /** What has just been repaired, or undone by the open door. The alarm itself is in hud.js. */
 function tellSabotage(before, { sabotage, tasks }) {
   const wasDone = new Set(before.tasks.filter(([, done]) => done).map(([id]) => id));
   const undone = tasks.find(([id, done]) => !done && wasDone.has(id));
   if (undone) {
     const { title, stops } = TASKS[undone[0]];
+    effects.undone(tileOf(undone[0]));
     hud.toast(`Le frigo se réchauffe. À refaire : ${title.toLowerCase()}`, object('haute'), icon('go'), object(stops[0].at), icon('no'));
   } else if (!sabotage && before.sabotage) {
     const isDoor = before.sabotage.kind === 'door';
@@ -488,7 +557,8 @@ function frame(now) {
     if (p.self && germs.learntAt && now - germs.learntAt < LEARN * 1000) p.learning = (now - germs.learntAt) / 1000;
   }
   const limited = me && status.phase === 'play' && !status.ghost;
-  const dark = status.sabotage?.kind === 'light';
+  const dark = status.sabotage?.kind === 'light' && !effects.isStillLit(now);
+  effects.warm(status.phase === 'play' && status.sabotage?.kind === 'door' ? (status.warmsAt === null ? 0 : 1 - Math.max(0, status.warmsAt - now) / DOOR_WARMS_MS) : null);
   const healthySight = dark ? VISION.dark : VISION.healthy;
   const markers = [...tasks, ...repairs.map((place) => ({ ...place, urgent: true }))];
   const toScreen = renderer.draw({
@@ -496,7 +566,7 @@ function frame(now) {
     bodies: game.bodies,
     markers: markers.map((marker) => ({ ...marker, near: marker.id === game.thing?.id })),
     camera,
-    radius: limited ? (status.mould ? VISION.mould : healthySight) : null,
+    radius: effects.sight(limited ? (status.mould ? VISION.mould : healthySight) : null, now),
     targetId: ['bite', 'stay'].includes(game.person?.does) ? game.person.id : null,
     spread: me && spreadAt(now),
     reportId: game.person?.does === 'alarm' ? game.person.id : null,

@@ -1,6 +1,7 @@
 // Plays the sounds. It does not decide when: see tv/ears.js for the game, and the page of maquettes/sons/.
 import { CHOSEN } from './chosen.js';
 import { KENNEY } from './cues.js';
+import { KITCHEN } from './kitchen.js';
 import { SYNTH } from './synth.js';
 
 // Volumes that bring the computed sounds to the level of the others. Measured, then lowered by hand for the
@@ -8,6 +9,7 @@ import { SYNTH } from './synth.js';
 const LEVEL = {
   porte: 1.5, lumiere: 0.86, corps: 1, minuteur: 1.8, vote: 1.6, poubelle: 1.26, moisi: 1.29, sain: 1.39, personne: 1.3,
   sauve: 1.5, perdu: 1.17, repare: 1.24, presse: 2, tictac: 2, debut: 1.8, film: 1.8, arrivee: 1.8, ambiance: 0.35,
+  tousse: 0.76, hoquet: 0.9, cale: 0.7, choc: 0.62, toctoc: 0.85, degringole: 0.85, robinet: 1.35, bouilloire: 0.75, grince: 1.25,
 };
 const LOOPED = 'ambiance';
 const FOREVER = 4 * 3600; // s: longer than any evening
@@ -82,7 +84,8 @@ export function createPlayer({ all = false, onChange = () => {} } = {}) {
     const at = ctx.currentTime + 0.05 + after;
     if (family !== 'kenney') {
       out.gain.value = LEVEL[id];
-      SYNTH[id](ctx, out, at, rank, lasts);
+      if (id in KITCHEN) KITCHEN[id](ctx, out, at, 0.94 + 0.12 * Math.random());
+      else SYNTH[id](ctx, out, at, rank, lasts);
       return;
     }
     if (id === LOOPED) {

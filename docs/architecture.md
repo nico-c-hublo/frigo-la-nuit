@@ -20,6 +20,7 @@
 | `public/invite.html`, `public/invitation.js`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. L'écran TV reprend la même invitation. |
 | `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine, `tv/ears.js` décide de ce qu'on entend. `tv/lead.js` prépare la partie sur la porte du frigo, `tv/pad.js` lit la manette. |
 | `public/sounds/` | Les sons de la télé : `chosen.js` dit lequel jouer à chaque moment, `cues.js` et `kenney/` les fichiers, `synth.js` ceux que le navigateur calcule, `player.js` les joue. Voir [sons.md](sons.md). |
+| `public/effects/` | Les effets visuels. `tv.js` pour la télé, `phone.js` pour les téléphones, `scenes.js` ce qu'ils ont en commun. `idles.js` : ce que la cuisine fait toute seule, `cat.js` : le chat. `stage.js` les joue par-dessus la page, `timing.js` donne les instants que les sons doivent suivre. Règles dans [direction-artistique.md](direction-artistique.md). |
 | `public/characters/` | Les personnages animés. `puppet.js` en dessine un dans n'importe quelle pose, `styles/` dit quelle pose prendre et quand, `moments.js` choisit le style du jeu, `cast.js` se souvient de ce que chacun faisait à l'image d'avant. `contamination/` ajoute à chaque style les animations de ce mode. Commun au jeu et au film de la télé. |
 | `public/tell.js` | Les mots des réunions, du verdict et du résultat, communs aux téléphones et à la télé. |
 | `film.js` | Filme chaque partie, 5 images par seconde. Le film ne sort du serveur qu'une fois la partie finie. |
@@ -35,7 +36,7 @@
 
 - **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord, et au film d'une partie finie.
 - **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner. Une seule exception, à l'essai : la règle « sans témoin », qui se choisit au salon. Si elle s'impose ou si elle déçoit, le choix disparaîtra.
-- **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons suivent la même règle.
+- **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons et ses effets suivent la même règle.
 - **Deux personnes préparent la partie : la télé de l'ordinateur du jeu, et le premier joueur humain.** `isAtHome()`, dans `server.js`, reconnaît la télé : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées. `chief`, dans `game.js`, est l'humain arrivé le premier parmi ceux qui sont là. Lui seul peut changer le mode, la règle et le nombre de bots, et lancer la partie ; seule la télé peut tout arrêter. `awaited()`, dans `shared/lobby.js`, dit qui l'on attend : tous ceux qui ne se sont pas dits prêts, sauf lui. Sans humain, un bot peut lancer sans attendre personne.
 - **On ne montre pas qui est un bot, mais au salon cela se devine.** Un bot le dit en entrant (`bot` dans `join`), pour laisser son personnage à un humain. Les pages reçoivent seulement `taken`, les personnages impossibles à prendre, et seulement au salon : en le comparant à la liste des joueurs, on peut trouver les bots.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
@@ -62,6 +63,8 @@
 | Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
 | Réactions, portées et durées des bots | en tête des fichiers de `bots/` |
 | Son joué à chaque moment | `public/sounds/chosen.js` |
+| Force des effets, et lesquels on garde | `strength` et `CHOSEN` dans `public/effects/chosen.js` |
+| Rythme de la cuisine pendant la partie | `IDLE_S` dans `public/effects/tv.js` |
 | Style des personnages | `CHOSEN` dans `public/characters/moments.js` |
 | Mémoire gardée pour le décor | `MAX_PIXELS` dans `public/scenery.js` |
 
@@ -76,6 +79,7 @@
 - **Une phrase** : `shared/speech.js`, et son dessin dans `SIGNS`, dans `public/pictograms.js`. `npm test` signale un dessin oublié. Voir [parole.md](parole.md).
 - **Un personnage** : son dessin dans `tools/characters.py`, ses morceaux qui bougent dans `tools/foods.py`, puis `npm run sprites` (Python 3). Enfin sa démarche et sa fin, `WALKS` et `END_OF`, dans `public/characters/styles/demarche.js`. `npm test` signale un oubli.
 - **Un son** : une ligne dans `chosen.js`, `cues.js` et `synth.js` de `public/sounds/`, et son moment dans `public/tv/ears.js`. `npm test` signale un oubli.
+- **Un tour de la cuisine** : son dessin dans `IDLES` et sa famille dans `public/effects/idles.js`, ses instants dans `timing.js`, son bruit dans `public/sounds/kitchen.js` et son volume dans `player.js`. `npm test` signale un bruit sans image, ou l'inverse.
 - **Un style d'animation** : un fichier dans `public/characters/styles/`, avec les mêmes fonctions que les autres. Voir [direction-artistique.md](direction-artistique.md).
 - **Le style du décor** : les règles à garder sont dans [direction-artistique.md](direction-artistique.md).
 - **Un événement de jeu** : l'annoncer avec `this.onEvent(nom, détails)` dans `game.js`, puis le mettre en mots dans `observer/page/words.js`. Sans mots, il s'affiche sous son nom brut.
@@ -119,7 +123,8 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | `overview` | ce que tout le monde peut savoir : phase, mode, nuit en cours, température relevée, alarme, réunion, résultat. Envoyé quand quelque chose change |
 | `lead` | à la télé qui commande : combien de bots sont invités, combien au plus, et si elle peut tout arrêter |
 | `film` | le film de la dernière partie finie : à la fin d'une partie, ou en se branchant |
+| `puff` | une mission vient d'être finie, vraie ou fausse : envoyé 2 à 7 s après, sans dire qui ni laquelle |
 
 ## Tests
 
-`npm test` couvre la carte, les murs, la vision, les règles des deux modes, ce que font les deux boutons, les phrases, les dessins, les bots, le serveur, les enregistrements, le film, la manette, ce que la télé peut commander, le moment des sons et les animations des personnages, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.
+`npm test` couvre la carte, les murs, la vision, les règles des deux modes, ce que font les deux boutons, les phrases, les dessins, les bots, le serveur, les enregistrements, le film, la manette, ce que la télé peut commander, le moment des sons, les tours de la cuisine et les animations des personnages, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.

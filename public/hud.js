@@ -179,15 +179,17 @@ export function createHud({ onPerson, onThing, onMap, onSwap, onStart, onReady, 
     label($('rule'), unseen ? 'Un moisi ne peut éliminer que si personne ne le voit' : 'Un moisi peut éliminer devant tout le monde');
   }
 
-  function showTasks({ status, now, next }) {
+  /** `landing`: the task whose tick is still on its way, see effects/phone.js. */
+  function showTasks({ status, now, next, landing }) {
     $('todo').hidden = status.phase !== 'play';
     const carrying = status.iceUntil > 0;
-    fill($('todo'), JSON.stringify([status.tasks, next?.id, carrying]), () =>
+    fill($('todo'), JSON.stringify([status.tasks, next?.id, carrying, landing]), () =>
       status.tasks.map(([id, done]) => {
         const tile = document.createElement('li');
         const { title, stops } = TASKS[id];
         tile.toggleAttribute('data-done', done);
         tile.toggleAttribute('data-next', id === next?.id);
+        tile.toggleAttribute('data-landing', done && id === landing);
         tile.toggleAttribute('data-melting', id === ICE && carrying && !done);
         tile.title = title;
         tile.append(object(stops[id === ICE && carrying ? 1 : 0].at), ...(done ? [icon('check')] : []), spoken(`${title}${done ? ' : fait' : ''}`));

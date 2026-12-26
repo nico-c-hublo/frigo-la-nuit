@@ -24,6 +24,31 @@ Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des 
 
 **Pas vérifié** : sur de vrais téléphones, et avec un enfant. Essayé avec trois pages de téléphone et une télé, dans un navigateur sans écran.
 
+## 26 décembre 2026 : une cuisine qui vit, et des effets
+
+**But** : l'écran de la télé ne bougeait presque pas pendant la partie. Une ampoule cassée, une mission réussie, une élimination ou la fin de la partie ne se voyaient qu'à un encart ou à un texte.
+
+**Fait**
+
+- La cuisine vit pendant la partie : le moteur tousse, a le hoquet ou cale, on frappe à la porte, tout dégringole, le robinet goutte, la bouilloire siffle, un aliment jette un œil dehors. Neuf bruits calculés vont avec.
+- Un chat dort sur le frigo. Il ouvre un œil ou sursaute selon le bruit.
+- L'ampoule éclate en morceaux, la porte s'ouvre et claque, le givre et la moisissure gagnent le frigo.
+- Sur les téléphones : la mission réussie, l'écran mangé de la victime, l'attaque vue ou faite, et des vibrations là où le téléphone le permet.
+- Une scène commune pour le début des réunions, la réponse du vote et la fin de la partie.
+- Une page pour tout revoir, `maquettes/effets/`.
+- Sept tests de plus.
+
+**Choix**
+
+- Force douce, et sons calculés plutôt qu'enregistrés, retenus sur la page.
+- La réponse du vote n'arrive qu'après la chute dans la poubelle, avec son bruit. Le résultat reste 7,5 s à l'écran au lieu de 6, avant le film.
+- Le serveur dit à la télé qu'une mission vient d'être finie, mais 2 à 7 s plus tard, sans dire qui, et aussi pour un moisi qui fait semblant.
+- Pendant un sabotage, la cuisine ne fait plus rien : une partie agitée en montre donc moins.
+
+Règles à garder dans [direction-artistique.md](direction-artistique.md).
+
+**Pas vérifié** : les sons à l'oreille par celui qui les a écrits, les effets sur un vrai téléphone, et la fluidité sur la console branchée à la télé.
+
 ## 26 décembre 2026 : des bots au rythme des joueurs
 
 **But** : l'équilibre se mesure entre bots, et leurs gestes n'étaient que des estimations. Les 14 premières parties enregistrées permettent de les régler sur de vrais joueurs.

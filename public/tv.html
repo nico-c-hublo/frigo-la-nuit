@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/tv.css">
+<link rel="stylesheet" href="/effects/tv.css">
 </head>
 <body class="tv" data-screen="lobby" data-by="pad">
 
@@ -64,7 +65,7 @@
     <path d="M1040 652 H1600 M1230 566 V738 M1420 566 V738" stroke-width="5"/>
     <path d="M1112 608 h46 M1302 608 h46 M1492 608 h46 M1112 690 h46 M1302 690 h46 M1492 690 h46" stroke="#8FB2BD" stroke-width="8"/>
     <rect x="1024" y="536" width="620" height="28" rx="7" fill="#5B4638"/>
-    <path d="M1150 536 q-14 -74 44 -78 q60 4 46 78 Z" fill="#B8433A"/><path d="M1236 500 q34 -8 32 -38" fill="none" stroke-width="12"/><path d="M1158 470 q36 -46 72 0" fill="none" stroke-width="8"/><circle cx="1194" cy="452" r="8" fill="#0A1820"/>
+    <g id="kettle"><path d="M1150 536 q-14 -74 44 -78 q60 4 46 78 Z" fill="#B8433A"/><path d="M1236 500 q34 -8 32 -38" fill="none" stroke-width="12"/><g id="kettle-lid"><path d="M1158 470 q36 -46 72 0" fill="none" stroke-width="8"/><circle cx="1194" cy="452" r="8" fill="#0A1820"/></g></g>
     <path d="M1376 536 q-26 -6 -30 -40 h126 q-4 34 -30 40 Z" fill="#7C9FAE"/><circle cx="1384" cy="482" r="20" fill="#C9562F"/><circle cx="1424" cy="476" r="22" fill="#A9B84B"/><circle cx="1406" cy="462" r="19" fill="#D98E2B"/>
     <path d="M-20 560 H452 V750 H-20 Z" fill="#25505F"/><path d="M0 652 H450 M150 566 V738 M300 566 V738" stroke-width="5"/>
     <path d="M52 608 h46 M202 608 h46 M352 608 h46 M52 690 h46 M202 690 h46 M352 690 h46" stroke="#8FB2BD" stroke-width="8"/>
@@ -77,7 +78,7 @@
   <ellipse id="halo" cx="800" cy="470" rx="470" ry="480" fill="url(#glow)"/>
   <ellipse cx="800" cy="806" rx="270" ry="26" fill="#071219" opacity="0.7"/>
   <path id="light-spill" d="M622 772 H978 L1200 900 H400 Z" fill="url(#spill)"/>
-  <g stroke="#0A1820" stroke-width="9">
+  <g id="fridge" stroke="#0A1820" stroke-width="9">
     <path d="M642 790 v18 M958 790 v18" stroke-width="26"/>
     <rect x="600" y="76" width="400" height="720" rx="46" fill="url(#body)"/>
     <g id="inside">
@@ -97,9 +98,9 @@
       <path d="M634 336 V730" stroke="#C9E6E8" stroke-width="10" opacity="0.5"/>
       <path d="M956 356 v150" stroke="#D7E6EA" stroke-width="20"/><path d="M956 356 v150" stroke="#0A1820" stroke-width="4" fill="none" opacity="0.25"/>
       <g id="magnets" stroke-width="5">
-        <g transform="rotate(-5 720 470)"><rect x="668" y="410" width="112" height="126" fill="#F4F0DC"/><path d="M690 500 l24 -44 l18 26 l14 -18 l22 36 Z" fill="#7CB6D6"/><circle cx="746" cy="440" r="10" fill="#FFB703"/><circle cx="724" cy="412" r="9" fill="#E63B30"/></g>
+        <g><g transform="rotate(-5 720 470)"><rect x="668" y="410" width="112" height="126" fill="#F4F0DC"/><path d="M690 500 l24 -44 l18 26 l14 -18 l22 36 Z" fill="#7CB6D6"/><circle cx="746" cy="440" r="10" fill="#FFB703"/><circle cx="724" cy="412" r="9" fill="#E63B30"/></g></g>
         <circle cx="838" cy="440" r="19" fill="#FFB703"/><path d="M818 540 q20 -30 40 0 q-20 26 -40 0" fill="#7FA65A"/>
-        <g transform="rotate(4 740 620)"><rect x="692" y="580" width="96" height="76" fill="#FFE08A"/><path d="M708 602 h62 M708 620 h48 M708 638 h56" stroke-width="4"/><circle cx="740" cy="582" r="8" fill="#338CED"/></g>
+        <g><g transform="rotate(4 740 620)"><rect x="692" y="580" width="96" height="76" fill="#FFE08A"/><path d="M708 602 h62 M708 620 h48 M708 638 h56" stroke-width="4"/><circle cx="740" cy="582" r="8" fill="#338CED"/></g></g>
       </g>
     </g>
     <path d="M600 306 V122 q0 -46 46 -46 H954 q46 0 46 46 V306 Z" fill="url(#body)"/>
@@ -112,6 +113,9 @@
   <g id="mist" fill="#EAF7FB"><ellipse cx="760" cy="786" rx="70" ry="16"/><ellipse cx="850" cy="800" rx="96" ry="18"/><ellipse cx="700" cy="812" rx="84" ry="14"/></g>
   <rect id="dark" width="1600" height="900" fill="#050D13"/>
 </svg>
+<canvas id="marks" aria-hidden="true"></canvas>
+<canvas id="cat" aria-hidden="true" hidden></canvas>
+<canvas id="life" aria-hidden="true"></canvas>
 
 <section id="tv-lobby" aria-label="Rejoindre la partie">
   <h1>Frigo la nuit</h1>
@@ -143,7 +147,7 @@
 
 <section id="tv-play" aria-label="Partie en cours" hidden>
   <div id="tv-mission"><h2 id="tv-play-title"></h2><p id="tv-play-text"></p></div>
-  <div id="tv-alarm" role="alert" hidden><h2></h2><ul></ul><p></p></div>
+  <div id="tv-alarm" role="alert" hidden><div class="sign"></div><h2></h2><ul></ul><p></p></div>
 </section>
 
 <section id="tv-meeting" aria-label="Réunion" hidden>
@@ -175,6 +179,8 @@
   <div id="tv-card" hidden></div>
   <div id="tv-progress"><span></span></div>
 </section>
+
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <div id="tv-buttons">
   <button id="tv-replay" type="button" hidden>Revoir le film</button>
