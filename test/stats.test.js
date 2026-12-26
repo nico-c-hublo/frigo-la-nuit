@@ -4,18 +4,20 @@ import { Recorder } from '../observer/recorder.js';
 import { roomCentre } from '../shared/map.js';
 import { playRounds } from '../tools/bench/play.js';
 import { createWorld } from '../tools/bench/world.js';
-import { newHabits } from '../tools/measure/habits.js';
+import { describeHabits, newHabits } from '../tools/measure/habits.js';
 import { readRound } from '../tools/stats.js';
 
 const newGroups = () => ({ people: newHabits(), bots: newHabits() });
 
 /** The recording of a round of bots in quick time; the first `people` of them do not say what they are. */
-function record({ count, seed, people, unseen }) {
+function record({ count, seed, people, mode, unseen }) {
   let text = null;
-  const recorder = new Recorder({ now: () => world.now() });
-  const world = createWorld({
+  let world = null; // the mode is announced while it is being made
+  const recorder = new Recorder({ now: () => world?.now() ?? 0 });
+  world = createWorld({
     count,
     seed,
+    mode,
     unseen,
     onEvent(kind, data) {
       recorder.event(kind, data);
@@ -96,4 +98,58 @@ test('les habitudes de chacun sont relevées, humains et bots à part', () => {
   assert.deepEqual([people.votes, bots.votes], [[20_000], [30_000]]);
   assert.deepEqual(people.silent, { yes: 1, no: 1 });
   assert.deepEqual([people.ballots, bots.ballots], [{ mould: 1, healthy: 0, blank: 0 }, { mould: 0, healthy: 0, blank: 1 }]);
+});
+
+test('un corps ignoré se compte, comme l’alerte que le moisi donne d’un second appui sur sa propre victime', () => {
+  const [eggs, freezer] = [roomCentre('oeufs'), roomCentre('congelateur')];
+  const player = (id, more) => ({ id, name: `n${id}`, character: `c${id}`, bot: false, mould: false, tasks: [], ...more });
+  const lines = [
+    { t: 'begin', id: 'x', kind: 'round', started: 0 },
+    { t: 'players', players: [player(1), player(2, { mould: true }), player(3), player(4), player(5)] },
+  ];
+  const event = (at, kind, data) => lines.push({ t: 'entry', at, source: 'game', kind, ...data });
+  /** `near` are those who stand next to the body of `dead`; the others are in another room. */
+  const frames = (from, to, dead, near) => {
+    for (let at = from; at <= to; at += 100) {
+      const place = (id) => (near.includes(id) ? freezer : eggs);
+      lines.push({
+        t: 'frame', at, phase: 'play', sabotage: null, bodies: [[dead, `c${dead}`, freezer.x, freezer.y]],
+        players: [1, 2, 3, 4, 5].map((id) => [id, place(id).x, place(id).y, 1, 0, id === dead ? 2 : 0, 0, 0, 0, 0, 0]),
+      });
+    }
+  };
+  event(1000, 'kill', { who: 2, target: 3, ...freezer, witnesses: [] });
+  frames(1100, 5500, 3, [1, 2, 4]); // the mould does not count
+  event(5600, 'report', { who: 4, body: 3 }); // slow, but they did it
+  event(80_000, 'verdict', { ejected: null, wasMould: null, votes: [] });
+  event(100_000, 'kill', { who: 2, target: 1, ...freezer, witnesses: [] });
+  frames(100_100, 100_300, 1, [2, 5]); // only passing by
+  event(100_350, 'report', { who: 2, body: 1 });
+  event(180_000, 'verdict', { ejected: null, wasMould: null, votes: [] });
+  event(200_000, 'kill', { who: 2, target: 4, ...freezer, witnesses: [] });
+  frames(200_100, 202_500, 4, [2, 5]);
+  frames(202_600, 202_700, 4, [2]); // comes back: two short stays do not make a long one
+  frames(202_800, 205_000, 4, [2, 5]);
+  event(205_100, 'end', { winner: 'mould', reason: '' });
+
+  const groups = newGroups();
+  readRound(lines.map((line) => JSON.stringify(line)).join('\n'), groups);
+  const { people } = groups;
+  assert.deepEqual(people.ignored, { yes: 1, no: 3 });
+  assert.equal(people.slips, 1);
+  assert.deepEqual(people.ownReports, { yes: 1, no: 1 });
+  assert.equal(describeHabits(people)['moisi : attaque, puis alerte en moins d’1 s'], '33 % (3)');
+});
+
+test('en mode Contamination, la sonnerie de la nuit ouvre une réunion, et ceux qui ont tourné ne votent plus en sains', () => {
+  const groups = newGroups();
+  const text = record({ count: 7, seed: 4, people: 0, mode: 'contamination' });
+  const { tally } = readRound(text, groups);
+  assert.equal(tally.mode, 'contamination');
+  assert.ok(tally.meetings > 0 && tally.turned > 0);
+  const { silent, votes, ballots, ignored } = groups.bots;
+  assert.equal(silent.yes + silent.no, 7 * tally.meetings);
+  assert.ok(votes.length > 0);
+  assert.deepEqual(ballots, tally.votes);
+  assert.deepEqual(ignored, { yes: 0, no: 0 }, 'personne ne tombe dans ce mode');
 });

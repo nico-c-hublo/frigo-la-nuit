@@ -2,6 +2,16 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : de quoi comparer la prochaine soirée
+
+**But** : savoir si les corrections de la réunion ont servi. `npm run stats` comptait déjà ceux qui ne votent pas, mais pas le reste.
+
+**Fait**
+
+- Trois lignes de plus : les parties sans aucune réunion, l'alerte donnée moins d'une seconde après sa propre attaque, et les joueurs sains restés 4 s près d'un corps sans le dire. Sur les parties de la première soirée : 7 sur 12, 2 sur 10 et 2 sur 5.
+- En Contamination, les habitudes ne voyaient pas les réunions, ouvertes par la sonnerie de la nuit : ceux qui n'y votent pas n'étaient pas comptés. Et un joueur qui a changé de camp ne compte plus parmi les sains.
+- Deux tests de plus.
+
 ## 26 décembre 2026 : une réunion qu'on réussit du premier coup
 
 **But** : à la première soirée entre humains, sept fois sur dix, celui qui pouvait voter ne l'a pas fait. Voir [ameliorations.md](ameliorations.md).

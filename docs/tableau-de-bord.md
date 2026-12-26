@@ -57,6 +57,9 @@ Lit toutes les parties de `logs/` et affiche trois tableaux :
 - Sous 30 parties, il donne « 3 sur 5 » et non un pourcentage : c'est une tendance, pas un résultat.
 - « Dit où il est vraiment » compare « J'étais… » à la pièce où le joueur se trouvait quand la réunion a commencé. Un humain peut se tromper de bonne foi, ou parler d'un peu avant.
 - « Voir un corps » veut dire que le corps est entré dans son champ de vision. Personne ne sait s'il l'a remarqué.
+- « Reste 4 s près d'un corps » veut dire à portée du bouton d'alerte, 4 s de suite. Entre parenthèses, tous les passages de joueurs sains à portée d'un corps, même brefs.
+- « Attaque, puis alerte en moins d'1 s » : presque sûrement un second appui, pas un choix. Entre parenthèses, toutes les attaques.
+- Les habitudes mélangent les deux modes. En mode Contamination, un joueur qui a changé de camp ne compte plus parmi les sains.
 
 ## Les fichiers de `logs/`
 
