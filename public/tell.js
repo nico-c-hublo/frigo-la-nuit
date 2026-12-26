@@ -8,13 +8,13 @@ export const degrees = (temperature) => `${temperature.toLocaleString('fr')} °C
 /** Why everyone is there. */
 export const tellMeeting = ({ caller, body }) =>
   body
-    ? { title: 'Corps signalé', reason: `${caller} a trouvé ${body.name} : ${recipeOf(body.character)}.` }
-    : { title: 'Réunion au minuteur', reason: `${caller} a quelque chose à dire.` };
+    ? { title: 'Corps signalé', reason: `${caller.name} a trouvé ${body.name} : ${recipeOf(body.character)}.` }
+    : { title: 'Réunion au minuteur', reason: `${caller.name} a quelque chose à dire.` };
 
 /** « Maki a changé l’ampoule. Lait et Brie ont fermé la porte. » The mould may well be among them. */
 export const tellRepairs = (repairs) =>
   repairs
-    .map(({ kind, by }) => `${names(by)} ${by.length > 1 ? 'ont' : 'a'} ${kind === 'door' ? 'fermé la porte' : 'changé l’ampoule'}.`)
+    .map(({ kind, by }) => `${names(by.map((p) => p.name))} ${by.length > 1 ? 'ont' : 'a'} ${kind === 'door' ? 'fermé la porte' : 'changé l’ampoule'}.`)
     .join(' ');
 
 /** `text` is what everyone learns from it. */

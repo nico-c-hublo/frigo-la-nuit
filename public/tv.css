@@ -48,6 +48,10 @@
 #tv-present li { gap: calc(var(--u) * 0.6); min-width: 0; }
 #tv-present img { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.6); }
 #tv-ready { color: var(--yolk); font-weight: 700; }
+#tv-rule { display: flex; align-items: center; gap: calc(var(--u) * 0.5); margin-top: calc(var(--u) * 1.2); padding: calc(var(--u) * 0.6) calc(var(--u) * 1); border-radius: calc(var(--u) * 1); font-weight: 700; color: var(--ink); background: var(--light); }
+#tv-rule .icon { flex: none; position: relative; width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); }
+#tv-rule .over { position: absolute; inset: 0; }
+#tv-rule > :nth-child(3) { margin-right: calc(var(--u) * 0.4); }
 
 /* --- While a round is on */
 #tv-mission, #tv-alarm { position: absolute; width: calc(var(--u) * 27); padding: calc(var(--u) * 1.6) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.6); background: var(--panel); }

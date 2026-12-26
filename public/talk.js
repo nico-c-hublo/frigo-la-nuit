@@ -1,15 +1,20 @@
 import { ROOMS, shortName } from '/shared/map.js';
+import { SAY_EACH } from '/shared/rules.js';
 import { PHRASES, canAnswer, tell } from '/shared/speech.js';
+import { icon } from './icons.js';
+import { SIGNS, roomTile, sign, spell, spoken } from './pictograms.js';
 
 const $ = (id) => document.getElementById(id);
-const chip = (text, onClick) => {
-  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: text });
+/** A drawing, and one or two words under it for those who read. `title` says it in full. */
+const chip = (drawing, word, onClick, title = word) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'chip', title });
+  button.append(drawing, word);
   button.addEventListener('click', onClick);
   return button;
 };
 
 /**
- * What is said at a meeting, and the ready-made sentences to answer with. `memory` (shared/memory.js)
+ * What is said at a meeting, in drawings, and the ready-made sentences to answer with. `memory` (shared/memory.js)
  * brings to the front what we saw ourselves; everything else can be said too.
  * `onSay` receives {kind, player, room}, `onAnswer` {line, yes}.
  */
@@ -25,9 +30,10 @@ export function createTalk({ memory, onSay, onAnswer }) {
   new ResizeObserver(follow).observe($('lines')); // the buttons take more or less room, the phone turns
 
   const nameOf = (id) => context.people.get(id)?.name ?? 'quelqu’un';
+  const characterOf = (id) => context.people.get(id)?.character ?? 'carotte';
   const face = (id) => {
     const person = context.people.get(id);
-    return Object.assign(new Image(), { src: `/sprites/${person?.character ?? 'carotte'}-idle.svg`, alt: person?.name ?? '' });
+    return Object.assign(new Image(), { src: `/sprites/${characterOf(id)}-idle.svg`, alt: person?.name ?? '' });
   };
 
   // --- What has been said
@@ -37,7 +43,8 @@ export function createTalk({ memory, onSay, onAnswer }) {
     const item = document.createElement('li');
     const words = document.createElement('p');
     const who = Object.assign(document.createElement('b'), { textContent: `${line.from === myId ? 'Toi' : nameOf(line.from)} :` });
-    words.append(who, ` ${tell(line, nameOf)}`);
+    words.append(who, ...spell(line, characterOf, context.body?.character), spoken(tell(line, nameOf)));
+    words.title = tell(line, nameOf);
     item.toggleAttribute('data-me', line.player === myId);
     const image = face(line.from);
     image.alt = '';
@@ -47,7 +54,8 @@ export function createTalk({ memory, onSay, onAnswer }) {
     for (const [side, text] of [['yes', 'Vrai'], ['no', 'Faux']]) {
       const button = Object.assign(document.createElement('button'), { type: 'button', title: `C’est ${text.toLowerCase()}` });
       const heads = document.createElement('span');
-      button.append(text, heads);
+      button.setAttribute('aria-label', button.title);
+      button.append(icon(side), heads);
       button.addEventListener('click', () => onAnswer({ line: index, yes: side === 'yes' }));
       buttons.append(button);
       answers[side] = { button, heads, count: 0 };
@@ -83,8 +91,7 @@ export function createTalk({ memory, onSay, onAnswer }) {
     const all = [...people.keys()].filter((id) => id !== myId && here.has(id) && (draft.kind === 'saw' || !dead.includes(id)));
     const known = draft.kind === 'attack' ? memory.attackers : draft.kind === 'saw' ? memory.met : [];
     return sorted(all, known).map((id) => {
-      const button = chip(nameOf(id), () => complete({ player: id }));
-      button.prepend(Object.assign(face(id), { alt: '' }));
+      const button = chip(Object.assign(face(id), { alt: '' }), nameOf(id), () => complete({ player: id }));
       button.toggleAttribute('data-known', known.includes(id));
       return button;
     });
@@ -97,7 +104,7 @@ export function createTalk({ memory, onSay, onAnswer }) {
       body: [memory.bodyRoom(context.body?.character)],
     }[draft.kind].filter(Boolean);
     return sorted(Object.keys(ROOMS), known).map((id) => {
-      const button = chip(shortName(id), () => complete({ room: id }));
+      const button = chip(roomTile(id), shortName(id), () => complete({ room: id }));
       button.toggleAttribute('data-known', known.includes(id));
       return button;
     });
@@ -117,12 +124,28 @@ export function createTalk({ memory, onSay, onAnswer }) {
     return Object.entries(PHRASES)
       .filter(([kind]) => kind !== 'body' || (speak.body && !lines.some((line) => line.kind === 'body')))
       .map(([kind, { label }]) => {
-        const button = chip(label, () => complete({ kind }));
+        const button = chip(sign(kind, context.body?.character), SIGNS[kind].word, () => complete({ kind }), label);
         const free = kind === 'here' && speak.asked;
         button.disabled = performance.now() < context.readyAt || (!speak.left && !free);
         button.toggleAttribute('data-known', kind === 'body' || free);
         return button;
       });
+  }
+
+  /** The sentence being made, with what it still needs; or how many are left. */
+  function showNote() {
+    const { speak, body } = context;
+    const node = $('talk-note');
+    node.toggleAttribute('data-asked', Boolean(speak?.asked && !draft));
+    if (!speak) return node.replaceChildren();
+    if (draft) return node.replaceChildren(...spell(draft, characterOf, body?.character), icon('ask'), spoken(PHRASES[draft.kind].label));
+    const dots = Array.from({ length: SAY_EACH }, (_, i) => {
+      const dot = document.createElement('i');
+      dot.toggleAttribute('data-spent', i >= speak.left);
+      return dot;
+    });
+    const words = speak.asked ? 'On te demande où tu étais. Répondre ne compte pas.' : `Encore ${speak.left} phrase${speak.left > 1 ? 's' : ''}.`;
+    node.replaceChildren(...(speak.asked ? [icon('ask'), icon('go'), icon('pin')] : dots), spoken(words));
   }
 
   function showChips() {
@@ -136,19 +159,17 @@ export function createTalk({ memory, onSay, onAnswer }) {
     shown = key;
 
     $('phrases').hidden = !speak;
-    let note = '';
-    if (speak && draft) note = PHRASES[draft.kind].label.replace('…', draft.player === undefined ? '…' : ` ${nameOf(draft.player)}…`);
-    else if (speak?.asked) note = 'On te demande où tu étais. Répondre ne compte pas.';
-    else if (speak) note = speak.left ? `Encore ${speak.left} phrase${speak.left > 1 ? 's' : ''}.` : 'Tu as tout dit. Tu peux encore répondre vrai ou faux.';
-    $('talk-note').textContent = note;
+    showNote();
     if (!speak) return $('phrases').replaceChildren();
+    delete $('phrases').dataset.asks;
     if (!draft) return $('phrases').replaceChildren(...phraseChips());
-    const back = chip('Retour', () => {
+    const back = chip(icon('back'), 'Retour', () => {
       draft = null;
       showChips();
     });
     back.dataset.back = '';
     const asks = PHRASES[draft.kind].needs.find((need) => draft[need] === undefined);
+    $('phrases').dataset.asks = asks;
     $('phrases').replaceChildren(...(asks === 'player' ? playerChips() : roomChips()), back);
   }
 

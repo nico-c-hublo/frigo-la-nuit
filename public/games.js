@@ -1,5 +1,9 @@
 // The gestures of the tasks, and the one of the bulb. Each game draws itself in a 320 x 320 SVG and calls `done` once.
-// It returns what it listens to: down, move and up receive a point {x, y}, frame the elapsed seconds.
+// It returns what it listens to: down, move and up receive a point {x, y}, frame the elapsed seconds. And in the
+// place of a sentence, `demo` gives the points a hand goes through to show what to do now (see demo.js).
+import { ICONS } from './icons.js';
+import { tri } from './tri.js';
+
 const INK = '#10242E';
 const YOLK = '#FFB703';
 const COLD = '#3FA9D6';
@@ -30,6 +34,11 @@ const polar = (angle, r) => {
 };
 const arc = (from, to, r) =>
   `M${polar(from, r).join(' ')} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${polar(to, r).join(' ')}`;
+/** Points on a circle, from an angle to another. */
+const along = (from, to, r) => {
+  const steps = Math.ceil(Math.abs(to - from) / 15);
+  return Array.from({ length: steps + 1 }, (_, i) => polar(from + ((to - from) * i) / steps, r)).map(([x, y]) => ({ x, y }));
+};
 const nearest = (things, p, reach) => {
   const [best] = things
     .map((thing) => ({ thing, distance: Math.hypot(thing.x - p.x, thing.y - p.y) }))
@@ -56,7 +65,10 @@ function thermostat(svg, done) {
   );
   const draw = () => dial.setAttribute('transform', `rotate(${angle} 160 160)`);
   draw();
+  const [x, y] = polar(zone, 126);
+  add(svg, `<g transform="translate(${x - 17} ${y - 17}) scale(0.72)">${ICONS.cold.replace('<svg ', '<svg width="48" height="48" ')}</g>`);
   return {
+    demo: () => along(angle, zone, 78),
     down: (p) => (last = angleOf(p)),
     move(p) {
       const now = angleOf(p);
@@ -85,6 +97,7 @@ function givre(svg, done) {
   }
   let last = null;
   return {
+    demo: () => [40, 90, 140, 190].flatMap((y, i) => (i % 2 ? [{ x: 270, y }, { x: 50, y: y + 30 }] : [{ x: 50, y }, { x: 270, y: y + 20 }])),
     down: (p) => (last = p),
     move(p) {
       const [dx, dy] = [p.x - last.x, p.y - last.y];
@@ -134,6 +147,10 @@ function bocaux(svg, done) {
   });
   let held = null;
   return {
+    demo() {
+      const lid = lids.find((l) => !l.set);
+      return lid ? [{ x: lid.x, y: lid.y }, { x: jars.find((j) => j.kind === lid.kind).x, y: 80 }] : [];
+    },
     down(p) {
       held = nearest(lids.filter((l) => !l.set), p, 42);
       if (held) svg.append(held.shape); // above the others
@@ -170,6 +187,7 @@ function ventilateur(svg, done) {
   add(svg, `<circle cx="160" cy="160" r="17" fill="${INK}"/>`);
   let [energy, angle, last, way] = [0, 0, null, 1];
   return {
+    demo: () => along(0, 540, 84),
     down: (p) => (last = angleOf(p)),
     move(p) {
       const now = angleOf(p);
@@ -185,62 +203,6 @@ function ventilateur(svg, done) {
       blades.setAttribute('transform', `rotate(${angle} 160 160)`);
       gauge.setAttribute('stroke-dasharray', `${Math.min(100, (energy / GOAL) * 100)} 100`);
       if (energy >= GOAL) done();
-    },
-  };
-}
-
-const PRODUCTS = ['Yaourt', 'Jambon', 'Beurre', 'Salade', 'Crème', 'Saumon', 'Gruyère', 'Houmous', 'Compote', 'Ravioli'];
-function perimes(svg, done) {
-  const GOAL = 5;
-  const today = Math.round(between(11, 19));
-  add(svg, `<text x="160" y="30" font-size="22">Nous sommes le ${today} mai</text>`);
-  for (const [x, colour, label] of [[8, '#49606B', 'Poubelle'], [212, COLD, 'Frigo']]) {
-    add(svg, `<rect x="${x}" y="252" width="100" height="56" rx="14" fill="${colour}"/>`);
-    add(svg, `<text x="${x + 50}" y="287" font-size="19" class="light">${label}</text>`);
-  }
-  const dots = Array.from({ length: GOAL }, (_, i) => add(svg, `<circle cx="${132 + i * 14}" cy="280" r="4.5" fill="#fff" stroke-width="2.5"/>`));
-  const names = shuffle([...PRODUCTS]);
-  let [sorted, card, startX] = [0, null, null];
-
-  function deal() {
-    const good = Math.random() < 0.5;
-    const day = today + (good ? 1 : -1) * Math.ceil(between(0, 9));
-    const name = names[0];
-    names.push(names.shift());
-    card = { good, x: 0 };
-    card.shape = add(
-      svg,
-      `<g><rect x="74" y="56" width="172" height="172" rx="20" fill="#fff"/><path d="M74 104 V76 a20 20 0 0 1 20 -20 h132 a20 20 0 0 1 20 20 v28 z" fill="${YOLK}"/>
-        <text x="160" y="89" font-size="24">${name}</text><text x="160" y="146" font-size="17" font-weight="500">à manger avant le</text><text x="160" y="190" font-size="34">${day} mai</text></g>`,
-    );
-  }
-  function slide(x) {
-    card.x = x;
-    card.shape.setAttribute('transform', `translate(${x} 0) rotate(${x / 14} 160 300)`);
-  }
-  function sort(toFridge) {
-    if (toFridge !== card.good) {
-      slide(0);
-      card.shape.classList.remove('wrong');
-      card.shape.getBoundingClientRect(); // restarts the animation
-      card.shape.classList.add('wrong');
-      return;
-    }
-    dots[sorted++].setAttribute('fill', YOLK);
-    card.shape.remove();
-    if (sorted === GOAL) done();
-    else deal();
-  }
-  deal();
-  return {
-    down: (p) => (startX = p.x),
-    move: (p) => slide(p.x - startX),
-    up(p) {
-      if (Math.abs(card.x) > 55) sort(card.x > 0);
-      else {
-        slide(0);
-        if (p.y > 245 && (p.x < 115 || p.x > 205)) sort(p.x > C); // or simply tap the right box
-      }
     },
   };
 }
@@ -276,6 +238,7 @@ function joint(svg, done) {
     }
   }
   return {
+    demo: () => points.slice(at, at + Math.ceil(count * 0.45)).filter((_, i) => i % 4 === 0),
     down(p) {
       holding = gap(p, at) < 42;
       last = p;
@@ -314,6 +277,11 @@ function ecoulement(svg, done) {
   });
   let held = null;
   return {
+    demo() {
+      const { x, y } = crumbs.at(-1);
+      const [outX, outY] = polar(angleOf({ x, y }), OUT + 20);
+      return [{ x, y }, { x: outX, y: outY }];
+    },
     down(p) {
       held = nearest(crumbs, p, 34);
       if (held) svg.append(held.shape);
@@ -352,6 +320,10 @@ function ampoule(svg, done) {
   draw(dead);
   draw(spare);
   return {
+    demo() {
+      if (fitted) return [{ x: 100, y: 200 }, { x: 230, y: 200 }];
+      return dead.gone ? [{ x: spare.x, y: spare.y + 40 }, { x: C, y: 160 }] : [{ x: C, y: 176 }, { x: 60, y: 236 }];
+    },
     down(p) {
       last = p;
       if (!fitted) held = nearest([dead, spare].filter((b) => !b.gone).map((b) => ({ thing: b, x: b.x, y: b.y + 50 })), p, 74)?.thing ?? null;
@@ -387,12 +359,13 @@ function ampoule(svg, done) {
   };
 }
 
+/** `hint` is only said by screen readers: the others look at the hand. */
 export const GAMES = {
   thermostat: { play: thermostat, hint: 'Tourne la molette jusqu’à la zone bleue, puis lâche.' },
   givre: { play: givre, hint: 'Frotte la grille pour enlever tout le givre.' },
   bocaux: { play: bocaux, hint: 'Glisse chaque couvercle sur le bocal de même symbole.' },
   ventilateur: { play: ventilateur, hint: 'Fais des cercles, de plus en plus vite.' },
-  perimes: { play: perimes, hint: 'Périmé : à gauche. Encore bon : à droite.' },
+  perimes: { play: tri, hint: 'Périmé : à gauche. Encore bon : à droite.' },
   joint: { play: joint, hint: 'Suis le joint avec la colle, sans t’en écarter.' },
   ecoulement: { play: ecoulement, hint: 'Sors les miettes du tuyau, une à une.' },
   ampoule: { play: ampoule, hint: 'Retire l’ampoule grillée, mets la neuve, puis frotte vers la droite pour visser.' },

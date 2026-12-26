@@ -29,6 +29,7 @@ import {
   TASKS_EACH,
   VERDICT_MS,
   WARM,
+  WAVE_MS,
 } from '../shared/rules.js';
 
 /** A game with `count` players, a clock we move by hand and every message kept. */
@@ -168,6 +169,89 @@ test('éliminer : délai, portée, murs et rôle sont vérifiés par le serveur'
   assert.equal(witness.ghost, true);
 });
 
+test('règle « sans témoin » : un moisi n’élimine que si aucun sain ne le voit', () => {
+  const s = setup(8, { started: false });
+  s.game.setUnseen(s.players[0], true);
+  s.game.start();
+  const moulds = s.players.filter((p) => p.mould);
+  const [victim, witness] = s.players.filter((p) => !p.mould);
+  const [mould, mate] = moulds;
+  s.gather(mould, victim, witness);
+  s.wait(FIRST_COOLDOWN_MS);
+  s.game.kill(mould, victim.id);
+  assert.equal(victim.ghost, false, 'un sain regarde');
+  assert.deepEqual(s.game.snapshot(witness).waves, [[mould.id, victim.id]], 'il ne voit qu’un coucou');
+
+  s.gather(mould, victim, mate);
+  s.game.kill(mould, victim.id);
+  assert.equal(victim.ghost, true, 'un complice ne compte pas comme témoin');
+});
+
+test('la règle « sans témoin » se choisit au salon, à la vue de tous, et reste d’une partie à l’autre', () => {
+  const s = setup(4, { started: false });
+  const known = () => s.players.map((p) => p.messages.findLast((m) => m.t === 'status').unseen);
+  assert.deepEqual(known(), [false, false, false, false]);
+  for (const value of [undefined, 1, 'oui', {}]) s.game.setUnseen(s.players[0], value);
+  assert.equal(s.game.unseen, false);
+  s.game.setUnseen(s.players[2], true);
+  assert.deepEqual(known(), [true, true, true, true]);
+  assert.equal(s.game.overview().unseen, true, 'la télé aussi');
+  s.game.start();
+  s.game.setUnseen(s.players[0], false);
+  assert.equal(s.game.unseen, true, 'plus une fois la partie lancée');
+  s.game.disconnect(s.players.find((p) => p.mould), false);
+  s.wait(RESULT_MS);
+  assert.equal(s.game.phase, 'lobby');
+  assert.equal(s.game.unseen, true);
+});
+
+test('faire coucou : de près, une main à la fois, et seulement sous les yeux de qui est là', () => {
+  const s = setup(6);
+  const [a, b, c, far] = s.healthy;
+  const waves = (viewer) => s.game.snapshot(viewer).waves;
+  s.gather(a, b, c);
+  assert.equal(waves(b), undefined);
+  for (const id of [a.id, far.id, 999, undefined]) s.game.wave(a, id);
+  assert.equal(waves(a), undefined, 'ni à soi-même, ni à qui est loin, ni à personne');
+  s.game.wave(a, b.id);
+  s.game.wave(a, c.id);
+  assert.deepEqual(waves(c), [[a.id, b.id]]);
+  assert.equal(waves(far), undefined);
+  s.wait(WAVE_MS);
+  assert.equal(waves(c), undefined);
+
+  b.position = { x: 610, y: 640 };
+  a.position = { x: 640, y: 640 };
+  c.position = { x: 640 + 5.5 * 20, y: 640 };
+  s.game.broken = { kind: 'light', held: [] };
+  s.game.wave(a, b.id);
+  assert.equal(waves(c), undefined, 'dans le noir, on ne voit pas la main de loin');
+});
+
+test('un coucou ne trahit pas un moisi, et ne passe pas entre vivants et fantômes', () => {
+  const s = setup(6);
+  const [mould] = s.moulds;
+  const [a, b, c] = s.healthy;
+  s.gather(mould, a);
+  s.wait(FIRST_COOLDOWN_MS);
+  const before = a.messages.length;
+  s.game.wave(mould, a.id);
+  assert.deepEqual(s.game.snapshot(a).waves, [[mould.id, a.id]]);
+  assert.equal(a.messages.length, before, 'rien d’autre n’est dit');
+  assert.ok(mould.readyAt <= s.clock.time, 'son attaque reste prête');
+
+  Object.assign(b, { ghost: true, position: { ...a.position } });
+  Object.assign(c, { ghost: true, position: { ...a.position } });
+  s.game.wave(a, b.id);
+  s.game.wave(b, a.id);
+  assert.equal(a.wave, null);
+  assert.equal(b.wave, null);
+  s.wait(WAVE_MS);
+  s.game.wave(b, c.id);
+  assert.deepEqual(s.game.snapshot(c).waves, [[b.id, c.id]], 'les fantômes se saluent entre eux');
+  assert.equal(s.game.snapshot(a).waves, undefined);
+});
+
 test('un fantôme voit tout, traverse les murs et ne peut plus être visé', () => {
   const s = setup(6);
   const [mould] = s.moulds;
@@ -257,7 +341,7 @@ test('signaler : il faut être vivant, près du corps et le voir', () => {
   game.report(witness, victim.id);
   assert.equal(game.phase, 'meeting');
   const { meeting } = lastStatus(far);
-  assert.equal(meeting.caller, witness.name);
+  assert.deepEqual(meeting.caller, { name: witness.name, character: witness.character });
   assert.deepEqual(meeting.body, { name: victim.name, character: victim.character });
   assert.deepEqual(meeting.dead, [victim.id]);
 });
@@ -666,7 +750,7 @@ test('pendant un sabotage, le minuteur est bloqué ; la réunion répare tout et
   s.game.report(b, victim.id);
   assert.equal(s.game.phase, 'meeting');
   assert.equal(s.game.broken, null);
-  assert.deepEqual(lastStatus(b).meeting.repairs, [{ kind: 'light', by: [a.name] }]);
+  assert.deepEqual(lastStatus(b).meeting.repairs, [{ kind: 'light', by: [{ name: a.name, character: a.character }] }]);
   s.game.sabotage(s.mould, 'light');
   assert.equal(s.game.broken, null);
 
@@ -789,7 +873,7 @@ test('ce qu’a dit un joueur qui quitte la réunion reste, et personne ne dit p
   assert.equal(s.game.phase, 'meeting');
   const [line] = s.meeting().lines;
   assert.deepEqual([line.from, line.yes], [finder.id, [a.id]]);
-  assert.equal(s.meeting().caller, finder.name);
+  assert.equal(s.meeting().caller.name, finder.name);
   s.game.say(a, { kind: 'suspect', player: finder.id });
   s.game.say(a, { kind: 'ask', player: finder.id });
   s.game.say(b, { kind: 'body', room: 'restes' });

@@ -13,18 +13,22 @@ import { createTally, printTable, summary } from './measure/round.js';
 
 const LOGS = fileURLToPath(new URL('../logs/', import.meta.url));
 
-/** A round from the lines of its file: {players, tally}, or null. `groups` is {people, bots}, see newHabits. */
+/** A round from the lines of its file: {players, unseen, tally}, or null. `groups` is {people, bots}, see newHabits. */
 export function readRound(text, groups) {
   const players = new Map();
   const messages = [];
   let isRound = false;
+  let unseen = false; // the rule chosen in the lobby
   for (const line of text.split('\n')) {
     const message = parse(line);
     if (!message) continue;
     if (message.t === 'begin') isRound = message.kind === 'round';
     // A bot is only known as such once it has said something: the last list is the right one.
     else if (message.t === 'players') for (const player of message.players) players.set(player.id, player);
-    else messages.push(message);
+    else {
+      if (message.kind === 'start' && message.source === 'game') unseen = Boolean(message.unseen);
+      messages.push(message);
+    }
   }
   if (!isRound || !players.size) return null;
   const isMould = (id) => players.get(id)?.mould ?? false;
@@ -34,7 +38,7 @@ export function readRound(text, groups) {
     if (t === 'frame') for (const follower of [tally, habits]) follower.frame(at, data);
     else if (source === 'game') for (const follower of [tally, habits]) follower.event(at, kind, data);
   }
-  return { players: [...players.values()], tally: tally.round };
+  return { players: [...players.values()], unseen, tally: tally.round };
 }
 
 async function main() {
@@ -43,7 +47,7 @@ async function main() {
   const start = words.find((word) => !word.startsWith('--')) ?? '';
   const names = (await readdir(LOGS).catch(() => [])).filter((name) => name.endsWith('.jsonl') && name.startsWith(start)).sort();
   const groups = { people: newHabits(), bots: newHabits() };
-  const sizes = new Map(); // number of players -> rounds
+  const sizes = new Map(); // number of players, and the rule -> rounds
   let skipped = 0;
   for (const name of names) {
     const text = await readFile(path.join(LOGS, name), 'utf8');
@@ -53,7 +57,7 @@ async function main() {
     }
     const round = readRound(text, groups);
     if (!round) continue;
-    const size = round.players.length;
+    const size = `${round.players.length} joueurs${round.unseen ? ', sans témoin' : ''}`;
     sizes.set(size, [...(sizes.get(size) ?? []), round.tally]);
   }
   const rounds = [...sizes.values()].flat();
@@ -65,8 +69,8 @@ async function main() {
   }
 
   console.log(`\nLes parties${skipped ? ` (${skipped} entre bots laissées de côté)` : ''}. * : cas pour 100 parties.`);
-  const bySize = [...sizes].sort(([a], [b]) => a - b);
-  printTable(bySize.map(([size, played]) => [`${size} joueurs`, { parties: played.length, ...summary(played) }]));
+  const bySize = [...sizes].sort(([a], [b]) => a.localeCompare(b, 'fr', { numeric: true }));
+  printTable(bySize.map(([size, played]) => [size, { parties: played.length, ...summary(played) }]));
   console.log('\nLes habitudes. Les durées sont des médianes ; entre parenthèses, le nombre de mesures.');
   printTable([['humains', describeHabits(groups.people)], ['bots', describeHabits(groups.bots)]]);
   console.log('\nLa durée des missions. Réglage : ce que visent les bots, dans bots/plans.js.');

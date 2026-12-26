@@ -13,8 +13,10 @@ Il faut Node 26 ou plus récent.
     npm install
     npm start
 
-- **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour attaquer (moisi), E pour faire une mission, réparer, signaler un corps ou convoquer une réunion, M pour la carte. Le moisi sabote depuis la carte.
+- **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour le bouton des joueurs, E pour celui des objets, M pour la carte. Le moisi sabote depuis la carte.
 - **Téléphone** : même Wi-Fi. Ouvrir http://localhost:3000/qr sur l'ordinateur et viser le QR code avec l'appareil photo, ou taper l'adresse affichée au démarrage. Poser le doigt n'importe où fait apparaître le joystick.
+- **Deux boutons, les mêmes pour tous**. Celui des joueurs fait coucou au plus proche, donne l'alerte près d'un corps et, pour un moisi, attaque. Celui des objets fait une mission, répare ou convoque une réunion. Leur dessin dit ce qui va se passer.
+- **Sans savoir lire** : tout est en dessins, une flèche montre où aller et une main montre comment faire chaque mission. Seuls les pseudos s'écrivent.
 - **Sur la télé** : brancher l'ordinateur à la télé et y ouvrir http://localhost:3000/tv, en plein écran. Voir plus bas.
 - **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs : seul le tableau de bord dit qui est humain.
 
@@ -44,15 +46,16 @@ La première commande remplace `npm start` et ajoute un tableau de bord sur http
 
 Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 
-`npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage.
+`npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage. Avec `-- --unseen`, elles se jouent avec la règle « sans témoin ».
 
-`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots.
+`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots. Les parties jouées « sans témoin » y sont comptées à part.
 
 ## Règles
 
 - 4 joueurs au minimum, 10 au maximum. Un moisi, deux à partir de 8 joueurs.
 - Chacun voit autour de soi, pas à travers les murs. Le moisi voit un peu plus loin.
 - Le moisi gagne quand il reste autant de moisis que de sains. Les sains gagnent s'ils excluent tous les moisis, ou si toutes leurs missions sont faites : le frigo est alors à 4 °C. Il n'y a pas de limite de temps.
+- **Devant témoin ou sans témoin**, à choisir au salon avant de lancer la partie. « Sans témoin », un moisi ne peut pas attaquer tant qu'un aliment sain le voit : son bouton fait coucou. La règle reste la même d'une partie à l'autre, jusqu'à ce que quelqu'un la change.
 - Chacun reçoit 6 missions sur 8. Le moisi en a aussi, mais elles ne comptent pas. Les fantômes sains continuent les leurs.
 - La température n'est relevée qu'aux réunions : en direct, elle trahirait le moisi qui fait semblant.
 - Les glaçons se portent du congélateur au moteur, à la vue de tous, et fondent en 20 secondes.
@@ -60,7 +63,7 @@ Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 - Il peut aussi ouvrir la porte : au bout de 30 secondes, chacun perd une mission faite. Il faut être deux pour la fermer, un à chaque poignée. Tant qu'elle est ouverte, les missions ne font pas gagner.
 - Près d'un corps, on peut le signaler : tout le monde se retrouve en réunion.
 - Près du minuteur, chacun peut convoquer une réunion une fois par partie, au plus tôt 15 secondes après le début ou après la réunion précédente. Pas pendant un sabotage.
-- En réunion, on parle avec des phrases toutes prêtes : où était le corps, où l'on était, qui l'on a vu, qui l'on soupçonne. Cinq phrases chacun, et l'on peut répondre vrai ou faux à celles des autres. Rien n'empêche de mentir.
+- En réunion, on parle avec des phrases toutes prêtes, en dessins : où était le corps, où l'on était, qui l'on a vu, qui l'on soupçonne. Cinq phrases chacun, et l'on peut répondre vrai ou faux à celles des autres. Rien n'empêche de mentir.
 - La réunion dure 75 secondes, ou moins si tout le monde a voté. Le vote est secret et définitif. En cas d'égalité, ou si les blancs l'emportent, personne ne sort.
 - Les éliminés deviennent des fantômes : ils voient tout et traversent les murs.
 - On n'entre pas en cours de partie. Après une coupure de réseau, on a 20 secondes pour revenir avec son rôle.

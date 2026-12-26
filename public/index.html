@@ -8,23 +8,32 @@
 <link rel="icon" href="/sprites/carotte-idle.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Caveat+Brush&family=Fredoka:wght@500;600&family=Nunito:wght@500;700&family=Shrikhand&display=swap">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/hud.css">
 </head>
 <body>
 <canvas id="view" aria-label="Le frigo, vu de dessus"></canvas>
 
 <div id="hud" hidden>
-  <div id="place">
-    <strong id="room"></strong><span id="role"></span><span id="info"></span>
-    <div id="gauge" hidden><span id="gauge-bar"></span></div>
-    <p id="alarm" hidden></p>
-    <ul id="tasks"></ul>
+  <div id="board">
+    <div id="top">
+      <span id="me" role="img"></span>
+      <span id="cold" class="cold" role="img" hidden></span>
+      <button id="map-button" type="button" aria-label="Carte" aria-pressed="false"></button>
+    </div>
+    <div id="crew" hidden></div>
+    <ul id="todo" aria-label="Missions" hidden></ul>
+    <div id="alarm" role="status" hidden></div>
   </div>
-  <button id="map-button" type="button" aria-pressed="false">Carte</button>
-  <button id="start" type="button" hidden></button>
-  <div id="sabotages" role="group" aria-label="Sabotages" hidden></div>
+  <div id="arrow" aria-hidden="true" hidden><i id="arrow-tip"></i><span id="arrow-art"></span></div>
+  <div id="bubbles" aria-hidden="true"></div>
+  <div id="threats" role="group" aria-label="Sabotages" hidden></div>
+  <div id="lobby" hidden>
+    <button id="rule" type="button" aria-pressed="false"></button>
+    <button id="start" type="button"></button>
+  </div>
   <div id="actions">
-    <button id="use" type="button" hidden></button>
-    <button id="attack" type="button" hidden></button>
+    <button id="person" type="button"></button>
+    <button id="thing" type="button" hidden></button>
   </div>
 </div>
 
@@ -34,7 +43,7 @@
   <div id="task-panel">
     <div id="task-text">
       <h2 id="task-title"></h2>
-      <p id="task-hint" role="status"></p>
+      <span id="task-done" hidden></span>
     </div>
     <button id="task-close" type="button" aria-label="Fermer">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M5 5 L19 19 M19 5 L5 19"/></svg>
@@ -45,33 +54,33 @@
 
 <section id="meeting" aria-labelledby="meeting-title" hidden>
   <header>
-    <div>
-      <h2 id="meeting-title"></h2>
-      <p id="meeting-reason"></p>
-      <p id="meeting-repairs"></p>
-      <p id="meeting-temperature"></p>
+    <h2 id="meeting-title"></h2>
+    <div id="meeting-bars">
+      <span id="meeting-clock" role="timer" aria-label="Temps de parole"></span>
+      <span id="meeting-cold" class="cold" role="img"></span>
     </div>
-    <strong id="meeting-clock" role="timer"></strong>
+    <div id="meeting-repairs"></div>
   </header>
   <div id="table">
     <div id="ballot"></div>
     <div id="talk">
       <ol id="lines" role="log" aria-label="Ce qui s’est dit"></ol>
-      <p id="talk-note" role="status"></p>
+      <div id="talk-note" role="status"></div>
       <div id="phrases" role="group" aria-label="Phrases à dire"></div>
     </div>
   </div>
   <footer>
-    <p id="meeting-note" role="status"></p>
+    <div id="meeting-note" role="status"></div>
     <div id="blank-votes" class="votes"></div>
-    <button id="vote-blank" type="button">Voter blanc</button>
-    <button id="vote" type="button" disabled>Voter</button>
+    <button id="vote-blank" type="button"></button>
+    <button id="vote" type="button" disabled></button>
   </footer>
 </section>
 
 <section id="notice" role="status" hidden>
   <div id="notice-art"></div>
   <h2 id="notice-title"></h2>
+  <div id="notice-strips"></div>
   <p id="notice-text"></p>
 </section>
 

@@ -49,8 +49,10 @@ export function planPicture(plan, players) {
 }
 
 const REQUESTS = {
+  unseen: 'Changer la règle des témoins',
   start: 'Lancer la partie',
   kill: 'Attaquer',
+  wave: 'Faire coucou',
   work: 'Commencer une mission',
   done: 'Finir une mission',
   report: 'Signaler un corps',
@@ -82,11 +84,19 @@ export function describe(entry, recording) {
       const moulds = [...players.values()].filter((p) => p.mould);
       return {
         title: `La partie commence à ${players.size}`,
-        detail: `${moulds.length > 1 ? 'Moisis' : 'Moisi'} : ${list(moulds.map((p) => p.name))}`,
+        detail: `${moulds.length > 1 ? 'Moisis' : 'Moisi'} : ${list(moulds.map((p) => p.name))}${entry.unseen ? '. Règle « sans témoin »' : ''}`,
         pictures: moulds.map((p) => portrait(p, 'mould')),
         big: true,
       };
     }
+    case 'rule':
+      return {
+        title: `${who.name} ${entry.unseen ? 'choisit' : 'enlève'} la règle « sans témoin »`,
+        detail: entry.unseen ? 'Un moisi n’attaque que si aucun aliment sain ne le voit' : 'Un moisi peut attaquer devant tout le monde',
+        pictures: [face],
+      };
+    case 'wave':
+      return { title: `${who.name} fait coucou à ${target.name}`, pictures: [face, portrait(target)] };
     case 'join':
       return { title: `${who.name} entre dans le frigo`, pictures: [face] };
     case 'leave':

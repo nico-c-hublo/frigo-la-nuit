@@ -3,12 +3,14 @@
 //   temper.js   who it is             senses.js   what it notices
 //   plans.js    what it is up to      hands.js    how it walks, along the ways of paths.js
 //   doubts.js   who it suspects       meeting.js  what it says, and its vote
+//   greetings.js   how it waves back
 // It says what it decides and why: the dashboard shows it, the game ignores it.
 import { CHARACTERS } from '../shared/characters.js';
 import { nearestRoom } from '../shared/map.js';
 import { createMemory } from '../shared/memory.js';
 import { MIN_PLAYERS } from '../shared/rules.js';
 import { createDoubts } from './doubts.js';
+import { createGreetings } from './greetings.js';
 import { createHands } from './hands.js';
 import { createMeeting } from './meeting.js';
 import { freeNames } from './names.js';
@@ -70,6 +72,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
   const hands = createHands({ self, now, dice, temper, push: (x, y) => send({ t: 'input', s: ++sequence, x, y }) });
   const plans = createPlans({ self, now, dice, temper, hands, send, think });
   const doubts = createDoubts({ self, now });
+  const greetings = createGreetings({ self, now, dice, temper, send });
   const meeting = createMeeting({ self, now, dice, temper, doubts, send, think });
 
   // --- Coming in
@@ -92,6 +95,7 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
     const { status } = self;
     const { me, around, bodies } = senses.look(message, { id: self.id, busy: plans.busy });
     self.me = me ?? self.me;
+    if (message.waves) greetings.look(message.waves);
     if (status.phase !== 'play' || status.ghost) return;
     Object.assign(self, { around, bodies });
     for (const { id, x, y } of around) self.lastSeen.set(id, { x, y, at: now() });
@@ -177,7 +181,10 @@ export function createBot({ number, count = 1, auto = false, now, random, send, 
       }
       if (phase === 'lobby' && now() >= startAt) start();
       if (phase === 'meeting') meeting.tick();
-      else if (self.me && phase !== 'verdict') plans.tick();
+      else if (self.me && phase !== 'verdict') {
+        greetings.tick();
+        plans.tick();
+      }
     },
   };
 }

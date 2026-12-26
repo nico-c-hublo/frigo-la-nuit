@@ -22,6 +22,7 @@ Proposition du 25 décembre 2026, appuyée sur un prototype et plusieurs millier
 | `hands.js`, `paths.js` | Les gestes, et les trajets autour des murs et des objets |
 | `doubts.js` | Les soupçons : qui peut être moisi, d'après ce qu'il a vu, entendu, et les votes |
 | `meeting.js` | Ce qu'il dit en réunion, ce qu'il répond, et son vote |
+| `greetings.js` | Il rend les coucous, la plupart du temps, et n'en fait jamais le premier |
 
 La mémoire est celle de l'aide-mémoire des joueurs, `shared/memory.js`.
 

@@ -6,7 +6,7 @@ Règles choisies et ajoutées au jeu le 25 décembre 2026, après une simulation
 
 ## Les règles
 
-On touche une phrase, puis un joueur ou une pièce.
+On touche une phrase, puis un joueur ou une pièce. Sur le téléphone, chaque phrase est un dessin avec un ou deux mots, chaque pièce a son emblème, et ce qui se dit s'affiche en dessins. La télé, elle, écrit les phrases en entier.
 
 | Phrase | À compléter |
 |---|---|
@@ -71,3 +71,4 @@ Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis a
 - `game.js` : `say` et `answer`, qui font respecter les règles.
 - `shared/rules.js` : `SAY_EACH` et `SAY_GAP_MS`.
 - `public/talk.js` : la conversation et les boutons.
+- `public/pictograms.js` : le dessin de chaque phrase (`SIGNS`) et de chaque pièce (`EMBLEMS`).

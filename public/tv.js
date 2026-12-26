@@ -4,6 +4,7 @@ import { shortName } from '/shared/map.js';
 import { COLD, MIN_PLAYERS } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { binOf } from './characters/ejection.js';
+import { icon } from './icons.js';
 import { createInvitation } from './invitation.js';
 import { connect } from './net.js';
 import { createStamps, loadImages } from './stamps.js';
@@ -123,7 +124,7 @@ function showVerdict(verdict) {
 }
 
 function refresh() {
-  const { phase, sabotage, moulds } = overview;
+  const { phase, sabotage, moulds, unseen } = overview;
   if (phase === 'meeting' || phase === 'verdict') {
     if (document.body.dataset.screen === 'meeting') meeting.show(overview, roster, () => showVerdict(overview.meeting.verdict));
   }
@@ -131,7 +132,7 @@ function refresh() {
   document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
   document.body.toggleAttribute('data-open', sabotage?.kind === 'door');
   setText($('tv-play-title'), `Objectif : ${COLD} °C`);
-  setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. La température est relevée à chaque réunion.`);
+  setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. ${unseen ? 'Pas d’attaque devant témoin ! ' : ''}La température est relevée à chaque réunion.`);
   $('tv-alarm').hidden = !sabotage;
   if (sabotage) {
     const { alarm, places } = SABOTAGES[sabotage.kind];
@@ -149,6 +150,12 @@ function refresh() {
         }),
       );
     }
+  }
+  if ($('tv-rule').dataset.unseen !== String(unseen)) {
+    $('tv-rule').dataset.unseen = unseen;
+    const jaws = icon('bite');
+    if (unseen) jaws.append(icon('never', 'over'));
+    $('tv-rule').replaceChildren(icon('eye'), icon('go'), jaws, unseen ? 'Les moisis n’attaquent pas devant témoin.' : 'Les moisis attaquent même devant témoin.');
   }
   const missing = MIN_PLAYERS - roster.length;
   setText(

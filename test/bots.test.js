@@ -39,7 +39,7 @@ function lonely({ at, seed = 1, ...status }) {
   world.run = (seconds, until = () => false) => {
     for (const end = world.time + seconds * 1000; world.time < end && !until(); world.time += 1000 / TICK_RATE) {
       const [x, y] = [world.position.x, world.position.y].map((v) => Math.round(v * 100) / 100); // as the server does
-      bot.receive({ t: 'state', players: [[1, x, y, 1, 0, 0, 0], ...world.others], bodies: world.bodies });
+      bot.receive({ t: 'state', players: [[1, x, y, 1, 0, 0, 0], ...world.others], bodies: world.bodies, waves: world.waves });
       bot.tick();
     }
   };
@@ -258,7 +258,7 @@ test('un vote contre un moisi démasqué innocente un peu', () => {
 /** Takes a bot to a meeting about the body of 6, and lets it speak and vote. */
 function summon(world, lines = [], speak = {}) {
   world.run(1);
-  const meeting = { caller: 'Bot 2', body: { name: 'Bot 6', character: 'c6' }, dead: [6], repairs: [], voted: [], mine: null, verdict: null };
+  const meeting = { caller: { name: 'Bot 2', character: 'c2' }, body: { name: 'Bot 6', character: 'c6' }, dead: [6], repairs: [], voted: [], mine: null, verdict: null };
   const said = lines.map((line) => ({ yes: [], no: [], ...line }));
   world.tell({ phase: 'meeting', meeting: { ...meeting, lines: said, speak: { left: 5, wait: 0, asked: false, body: false, ...speak } } });
   world.run(75, () => world.asked('vote').length);
@@ -320,6 +320,36 @@ test('un moisi n’attaque pas devant témoin, sauf si c’est le coup gagnant',
     world.run(8, () => world.asked('kill').length);
     assert.equal(world.asked('kill').length, 1, `graine ${seed} : n’ose pas finir`);
   }
+});
+
+test('règle « sans témoin » : un moisi se retient même pour le coup gagnant', () => {
+  const { x, y } = roomCentre('oeufs');
+  const world = lonely({ at: { x, y }, ...ALONE, unseen: true, cooldown: 0 });
+  world.others = [2, 3].map((id) => [id, x + 30 * id, y, 1, 0, LOOK.normal, 0]);
+  world.tell({ phase: 'meeting', meeting: { dead: [4, 5, 6], body: null, lines: [], speak: null, mine: BLANK } });
+  world.tell({ phase: 'play', meeting: null });
+  world.run(10);
+  assert.equal(world.asked('kill').length, 0);
+});
+
+test('un bot répond au coucou, une fois, et ne commence jamais', () => {
+  const { x, y } = roomCentre('oeufs');
+  let replies = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const world = lonely({ at: { x, y }, seed });
+    world.others = [[2, x + 30, y, 1, 0, LOOK.normal, 0], [3, x - 30, y, 1, 0, LOOK.normal, 0]];
+    world.run(2);
+    assert.equal(world.asked('wave').length, 0, 'personne ne l’a salué');
+    world.waves = [[3, 2], [2, 0]];
+    world.run(1);
+    assert.equal(world.asked('wave').length, 0, 'ce n’était pas pour lui');
+    world.waves = [[2, 1]];
+    world.run(3);
+    assert.ok(world.asked('wave').length <= 1);
+    assert.ok(world.asked('wave').every(({ id }) => id === 2));
+    replies += world.asked('wave').length;
+  }
+  assert.ok(replies > 10, `${replies} réponses sur 20`);
 });
 
 /** A mould attacks by the eggs, walks for a while, then goes to a meeting where someone says they saw it there. */
