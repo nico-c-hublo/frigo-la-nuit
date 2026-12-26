@@ -2,6 +2,20 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : une place pour d'autres modes de jeu
+
+**But** : pouvoir essayer un mode contamination à côté du mode classique, sans mélanger leurs règles.
+
+**Fait**
+
+- Ce qui est propre au mode classique est sorti de `game.js` vers `modes/classic.js`. Les règles n'ont pas changé : 800 parties de bots donnent les mêmes chiffres avant et après.
+- Un test de plus.
+
+**Choix**
+
+- Des modes complets, un fichier chacun, plutôt que des options à combiner : chaque mélange serait à équilibrer et à tester.
+- Une maquette de la contamination a été essayée d'abord. Ce qu'elle a montré est dans [ameliorations.md](ameliorations.md).
+
 ## 25 décembre 2026 : un QR code pour rejoindre la partie
 
 **But** : sur téléphone, il fallait recopier une adresse à la main, et l'ordinateur en annonçait parfois deux.

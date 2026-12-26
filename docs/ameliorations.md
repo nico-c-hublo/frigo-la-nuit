@@ -50,10 +50,23 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
 ## Prochaines étapes du jeu
 
+- **Un écran TV**, pour jouer en famille dans le salon : le jeu tourne sur un ordinateur branché à la télé, qui montre le QR code, les alarmes, la réunion, puis le film de la partie. C'est un écran en plus, pas un mode : il doit servir à toutes les règles. Il ne montre que ce qu'un moisi peut voir aussi.
+- **Un mode contamination**, à côté du mode classique : voir plus bas.
 - Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640) à dix, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.
+
+## Le mode contamination, à l'essai
+
+Proposition du 26 décembre 2026, essayée avec une maquette et des bots. Rien n'est dans le jeu.
+
+- **Les règles** : une seule souche, la même toute la partie, contamine en restant près de quelqu'un. La victime l'apprend 20 à 50 s plus tard, sans savoir par qui, et change de camp après la réunion suivante. Le vote envoie au congélateur pour une nuit. Les sains gagnent en y envoyant la souche, ou si le frigo est froid au bout de quatre nuits de 60 s.
+- **Remplacer simplement « éliminer » par « contaminer » ne marche pas** : les moisis gagnent presque toujours.
+- **Avec ces règles, un équilibre existe** : 37, 28, 61, 54, 61 et 70 % de victoires des moisis à 4, 5, 6, 7, 8 et 10 joueurs (120 parties par case, marge de 9 points environ). Il reste un saut entre 5 et 6 joueurs.
+- **Se faire soigner par un autre joueur casse la tension** si c'est sans limite : moins de 20 %. Avec un soin par nuit pour toute la table : 14, 35 et 28 % à 5, 7 et 10 joueurs.
+- **La foule protège la souche**, alors que le moisi du mode classique cherche les joueurs isolés.
+- **À prendre avec prudence** : les bots oublient un contact sur trois, se taisent parfois et mentent souvent. Ce sont des suppositions, et l'équilibre en dépend beaucoup.
 
 ## Outils
 
