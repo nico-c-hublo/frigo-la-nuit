@@ -12,7 +12,10 @@ const until = async (isTrue, what) => {
   assert.fail(what);
 };
 
-/** A server for one test. `connect` opens a page, whose `last` keeps the latest message of each kind. */
+/**
+ * A server for one test. `connect` opens a page, whose `last` keeps the latest message of each kind: it may be a little
+ * late on the server, so what it should say is waited for, never read at once.
+ */
 async function evening(t, options) {
   const server = await startServer({ port: 0, host: '127.0.0.1', ...options });
   t.after(() => server.close());
@@ -30,7 +33,7 @@ async function evening(t, options) {
   async function openTv(from) {
     const tv = await connect(from);
     tv.send('watch');
-    await until(() => tv.last.overview, 'la télé est branchée');
+    await until(() => tv.last.overview && (from || tv.last.lead), 'la télé est branchée'); // without `from`, it leads
     return tv;
   }
   return { game, port, connect, openTv, count: () => game.players.size };
@@ -43,10 +46,9 @@ test('la télé de l’ordinateur invite des bots, choisit la règle et lance la
   assert.deepEqual(tv.last.lead, { t: 'lead', bots: 0, most: 9, canQuit: true });
   tv.send('start');
   tv.send('bots', 5);
-  await until(() => count() === 5, 'cinq bots arrivent');
+  await until(() => count() === 5 && tv.last.lead.bots === 5, 'cinq bots arrivent');
   assert.equal(game.phase, 'lobby', 'personne n’était là : la partie n’a pas commencé');
   assert.equal(new Set([...game.players.values()].map((p) => p.name)).size, 5, 'chacun son nom');
-  assert.equal(tv.last.lead.bots, 5);
   tv.send('bots', 4);
   await until(() => count() === 4, 'un bot s’en va');
   tv.send('mode', 'contamination');
@@ -75,8 +77,9 @@ test('les bots laissent leur place à ceux qui arrivent', async (t) => {
     const phone = await connect();
     phone.send('join', null, { character: free.id });
     await until(() => phone.last.welcome, 'il reste toujours un personnage à prendre');
-    await until(() => count() === 9 && tv.last.lead.bots === 9 - people, 'un bot est parti');
-    assert.equal(tv.last.lead.most, 9 - people);
+    // A bot on its way out still has its seat: until it has left, the TV is told of one place too few.
+    const isTold = ({ bots, most }) => bots === 9 - people && most === 9 - people;
+    await until(() => count() === 9 && isTold(tv.last.lead), 'un bot est parti, un seul, et la télé le sait');
   }
 });
 
