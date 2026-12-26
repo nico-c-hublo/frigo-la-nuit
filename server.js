@@ -5,6 +5,7 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { Film } from './film.js';
 import { Game } from './game.js';
 import { Recorder } from './observer/recorder.js';
 import { startDashboard } from './observer/server.js';
@@ -58,6 +59,7 @@ export async function loadFiles(root = HERE, folders = GAME_FOLDERS) {
   for (const [url, { body }] of files) hash.update(url).update(body);
   files.set('/', files.get('/index.html'));
   files.set('/qr', files.get('/invite.html')); // short enough to be typed
+  files.set('/tv', files.get('/tv.html'));
   return { files, version: hash.digest('hex').slice(0, 12) };
 }
 
@@ -96,18 +98,31 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   const sockets = new WebSocketServer({ server, maxPayload: 2048 });
   sockets.on('error', () => {}); // repeats the HTTP server's errors, already handled at listen()
   const seats = new Map(); // socket -> player
+  const screens = new Set(); // sockets of the TVs: they are told what everyone may know, and nothing else
 
   const send = (socket, message) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
   };
-  const rosterMessage = () => ({ t: 'roster', phase: game.phase, players: game.roster() });
+  /** The list of players, for every page. `tv`: a screen is there for all to see. */
+  const tellRoster = () => {
+    const message = rosterMessage();
+    for (const socket of sockets.clients) send(socket, message);
+  };
+  const rosterMessage = () => ({ t: 'roster', phase: game.phase, players: game.roster(), tv: screens.size > 0 });
+  const overviewMessage = () => ({ t: 'overview', ...game.overview() });
+  const filmMessage = () => ({ t: 'film', ...film.last });
   const game = new Game({
     onRoster() {
-      const message = rosterMessage();
-      for (const socket of sockets.clients) send(socket, message);
+      tellRoster();
+      for (const socket of screens) send(socket, overviewMessage());
     },
-    onEvent: (kind, data) => recorder?.event(kind, data),
+    onEvent(kind, data) {
+      recorder?.event(kind, data);
+      film.event(kind, data);
+      if (kind === 'end') for (const socket of screens) send(socket, filmMessage());
+    },
   });
+  const film = new Film({ game, tickMs: 1000 / SNAPSHOT_RATE });
   recorder?.watch(game);
 
   function join(socket, message) {
@@ -120,6 +135,15 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     // The same player on a new connection: the old one no longer speaks for them.
     for (const [other, seated] of seats) if (seated === player) seats.delete(other);
     seats.set(socket, player);
+  }
+
+  /** A page that shows the round to the whole room, without playing. */
+  function watch(socket) {
+    if (seats.has(socket) || screens.has(socket)) return;
+    screens.add(socket);
+    if (film.last) send(socket, filmMessage());
+    send(socket, overviewMessage());
+    tellRoster();
   }
 
   sockets.on('connection', (socket, request) => {
@@ -137,6 +161,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     socket.on('close', (code) => {
       const player = seats.get(socket);
       seats.delete(socket);
+      if (screens.delete(socket)) tellRoster();
       recorder?.log(`Connexion fermée${player ? ` : ${player.name}` : ''} (code ${code}).`, code === ABRUPT_CLOSE ? 'warn' : 'info');
       if (player) game.disconnect(player, code === ABRUPT_CLOSE);
     });
@@ -150,6 +175,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       }
       const player = seats.get(socket);
       if (message?.t === 'join') join(socket, message);
+      else if (message?.t === 'watch') watch(socket);
       else if (message?.t === 'ping') send(socket, { t: 'pong', at: message.at });
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
@@ -172,6 +198,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   const snapshots = setInterval(() => {
     game.tick();
     recorder?.frame();
+    film.frame();
     for (const [socket, player] of seats) send(socket, game.snapshot(player));
   }, 1000 / SNAPSHOT_RATE);
 
@@ -210,6 +237,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
     console.log(`  QR code à scanner  : http://localhost:${port}/qr`);
+    console.log(`  Écran pour la télé : http://localhost:${port}/tv`);
     if (watched) {
       const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });
       console.log(`  Tableau de bord    : http://localhost:${dashboard.port} (sur cet ordinateur seulement)`);

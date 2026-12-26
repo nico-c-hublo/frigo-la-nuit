@@ -167,29 +167,40 @@ export class Game {
 
   // --- What each player is allowed to know
 
+  /** What everyone may know, moulds included: all that a screen in the middle of the room ever gets. */
+  overview() {
+    return {
+      phase: this.phase,
+      left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - this.now())),
+      moulds: this.#moulds().length,
+      sabotage: this.#alarm(),
+      ...(this.phase !== 'lobby' && { temperature: this.#temperature }),
+      ...(this.meeting && { meeting: this.#openMeeting() }),
+      ...(this.phase === 'over' && { result: this.result }),
+    };
+  }
+
   #sendStatus(player) {
     const now = this.now();
+    const shared = this.overview();
     player.send({
       t: 'status',
-      phase: this.phase,
-      left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - now)),
+      ...shared,
       ghost: player.ghost,
       mould: player.mould,
-      moulds: this.players.size ? this.#moulds().length : 0,
       ...(player.mould && {
         mates: this.#moulds().filter((p) => p !== player).map((p) => p.id),
         cooldown: Math.max(0, Math.round(player.readyAt - now)),
         sabotageWait: Math.max(0, Math.round(this.#sabotageAt - now)),
       }),
-      sabotage: this.#alarm(),
       ...(this.phase === 'play' && {
         bell: { left: player.bells, wait: Math.max(0, Math.round(this.#bellAt - now)) },
         tasks: [...player.tasks],
         ice: Math.max(0, Math.round(player.iceUntil - now)),
       }),
-      ...(this.phase !== 'lobby' && { temperature: this.#temperature }),
-      ...(this.meeting && { meeting: this.#meetingFor(player) }),
-      ...(this.phase === 'over' && { result: this.result }),
+      ...(this.meeting && {
+        meeting: { ...shared.meeting, speak: this.#speechOf(player), mine: this.meeting.votes.get(player.id) ?? null },
+      }),
     });
   }
 
@@ -203,7 +214,7 @@ export class Game {
   }
 
   /** Who has voted is public, for whom stays secret until the verdict. */
-  #meetingFor(player) {
+  #openMeeting() {
     const { caller, body, lines, votes, verdict } = this.meeting;
     return {
       caller: caller.name,
@@ -211,9 +222,7 @@ export class Game {
       dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
       repairs: this.#repairs,
       lines,
-      speak: this.#speechOf(player),
       voted: [...votes.keys()],
-      mine: votes.get(player.id) ?? null,
       verdict,
     };
   }

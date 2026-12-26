@@ -1,6 +1,5 @@
 // The fridge seen from above, with everything the players must not know.
 import { TITLE_FONT, box, drawFloor } from '/floor.js';
-import { CHARACTERS } from '/shared/characters.js';
 import { DECOR, SPAWNS, WORLD } from '/shared/map.js';
 import { BLANK, COOLDOWN_MS, LOOK, VISION } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
@@ -13,7 +12,6 @@ const YOLK = '#FFB703';
 const COLD = '#338CED';
 const DANGER = '#E63B30';
 const MOULD = '#1F9D62';
-const POSES = ['idle', 'walk', 'walk2', 'mould', 'ghost', 'dead'];
 
 const FACE_PX = 42; // characters never get smaller than this, however far the camera is
 const FACE = 38; // their height in the fridge
@@ -32,44 +30,6 @@ const seats = {
   y2: Math.max(...SPAWNS.map((s) => s.y)) + 40,
 };
 const SEATS = { x: seats.x1, y: seats.y1, w: seats.x2 - seats.x1, h: seats.y2 - seats.y1 };
-
-const loadImage = (name) =>
-  new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve([name, image]);
-    image.onerror = () => reject(new Error(`Image introuvable : ${name}`));
-    image.src = `/sprites/${name}.svg`;
-  });
-
-export async function loadImages() {
-  const names = [
-    ...CHARACTERS.flatMap(({ id }) => POSES.map((pose) => `${id}-${pose}`)),
-    ...DECOR.map(({ sprite }) => `decor/${sprite}`),
-  ];
-  const loaded = await Promise.all([...names.map(loadImage), document.fonts.load('600 20px Fredoka').catch(() => {})]);
-  return new Map(loaded.slice(0, names.length));
-}
-
-/** Drawing the vectors again at every frame is slow: keep a bitmap of each size in use. */
-export function createStamps(images) {
-  let cache = new Map();
-  return (ctx, name, x, y, w, h) => {
-    const image = images.get(name);
-    if (!image) return;
-    const zoom = ctx.getTransform().a;
-    const px = Math.ceil((Math.abs(h * zoom)) / 16) * 16;
-    const key = `${name} ${px}`;
-    if (!cache.has(key)) {
-      if (cache.size > 400) cache = new Map();
-      const copy = document.createElement('canvas');
-      copy.height = px;
-      copy.width = Math.ceil((px * w) / h);
-      copy.getContext('2d').drawImage(image, 0, 0, copy.width, copy.height);
-      cache.set(key, copy);
-    }
-    ctx.drawImage(cache.get(key), x, y, w, h);
-  };
-}
 
 export function createMap(canvas, stamp, onSelect) {
   const ctx = canvas.getContext('2d');
