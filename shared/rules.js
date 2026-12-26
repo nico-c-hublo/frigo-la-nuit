@@ -9,6 +9,8 @@ export const FIRST_COOLDOWN_MS = 10_000;
 export const COOLDOWN_MS = 20_000;
 export const REVEAL_MS = 900; // how long the mould shows its true face after an attack
 
+export const REST_MS = 1_000; // after an attack, their button does nothing: a second tap would raise the alarm on their own victim
+
 // The contamination mode
 export const NIGHTS = 4;
 export const NIGHT_MS = 60_000; // then the egg timer calls everyone

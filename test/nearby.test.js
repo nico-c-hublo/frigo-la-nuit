@@ -37,6 +37,13 @@ test('un moisi prêt et sans témoin élimine ; sinon il fait coucou comme les a
   assert.deepEqual(person(HUNTS, [at(2, 30), at(9, -30)]).watchers, [], 'un complice n’est pas un témoin');
 });
 
+test('juste après une attaque, le bouton se repose : un double appui ne donne pas l’alerte sur sa propre victime', () => {
+  const victim = [{ id: 7, x: me.x + 20, y: me.y }];
+  const after = { ...HUNTS, readyAt: 21_000, restUntil: 1500 };
+  assert.equal(person(after, [at(2, 30)], victim), null);
+  assert.equal(person({ ...after, restUntil: 1000 }, [], victim).does, 'alarm', 'ensuite, le moisi peut se couvrir');
+});
+
 test('devant témoin, le moisi est prévenu ; avec la règle « sans témoin », il ne peut que saluer', () => {
   const crowd = [at(2, 30), at(3, -60)];
   assert.deepEqual(person(HUNTS, crowd), { does: 'bite', id: 2, watchers: [3] });

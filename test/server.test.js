@@ -142,3 +142,24 @@ test('l’adresse à donner aux autres est d’abord celle du vrai réseau', () 
 test('un port déjà pris donne une erreur claire au lieu d’un plantage', async () => {
   await assert.rejects(startServer({ port: game.port, host: '127.0.0.1' }), { code: 'EADDRINUSE' });
 });
+
+test('un écran agrandi est noté dans le journal, et rien d’autre ne passe par là', async () => {
+  const notes = [];
+  const recorder = { watch() {}, event() {}, attempt() {}, frame() {}, latency() {}, log: (text) => notes.push(text) };
+  const watched = await startServer({ port: 0, host: '127.0.0.1', recorder });
+  const socket = new WebSocket(`ws://127.0.0.1:${watched.port}`);
+  const say = (message) => socket.send(JSON.stringify(message));
+  try {
+    await new Promise((resolve) => socket.once('open', resolve));
+    say({ t: 'zoom', scale: 2 }); // not a player yet
+    const joined = new Promise((resolve) => socket.on('message', (data) => JSON.parse(data).t === 'welcome' && resolve()));
+    say({ t: 'join', character: 'maki', name: 'Bo' });
+    await joined;
+    for (const scale of ['<b>', null, 1e9, 1.8, 1]) say({ t: 'zoom', scale });
+    await new Promise((resolve) => (socket.once('pong', resolve), socket.ping()));
+    assert.deepEqual(notes.filter((text) => text.includes('agrandi')), ['L’écran de Bo est agrandi : × 1.8.', 'L’écran de Bo n’est plus agrandi.']);
+  } finally {
+    socket.terminate();
+    await watched.close();
+  }
+});

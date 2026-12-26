@@ -6,6 +6,9 @@
   --title: Fredoka, ui-rounded, "Trebuchet MS", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+/* Fingers scroll but never zoom, see still.js. The fridge, the mini-games and the two buttons say `none`. */
+html, body, body * { touch-action: pan-x pan-y; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); }
 body {
@@ -34,6 +37,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 }
 #task-close { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; color: var(--ink); background: #fff; }
 #task-game { grid-column: 1 / -1; width: var(--side); height: var(--side); touch-action: none; cursor: grab; overflow: visible; }
+#task-game * { touch-action: none; }
 #task-game:active { cursor: grabbing; }
 #task[data-done] #task-game { opacity: 0.55; }
 #task-game text { font-family: var(--title); font-weight: 600; text-anchor: middle; fill: var(--ink); stroke: none; }
@@ -129,8 +133,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yolk); outl
 .votes img, .candidate .votes img { width: 30px; height: 31px; }
 #meeting footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 #meeting footer button { min-height: 52px; padding: 0 20px; color: var(--ink); background: #fff; }
-#meeting footer #vote { background: var(--yolk); }
-#meeting footer button:disabled { opacity: 0.45; cursor: default; }
 /* On a phone held upright, faces over names: ten of them in two rows. */
 @media (max-width: 480px) {
   #meeting { gap: 8px; }

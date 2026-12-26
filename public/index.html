@@ -75,8 +75,12 @@
     <div id="meeting-note" role="status"></div>
     <div id="blank-votes" class="votes"></div>
     <button id="vote-blank" type="button"></button>
-    <button id="vote" type="button" disabled></button>
   </footer>
+  <div id="sure" role="dialog" aria-modal="true" aria-labelledby="sure-question" hidden>
+    <div id="sure-question"></div>
+    <button id="vote-back" type="button"></button>
+    <button id="vote" type="button"></button>
+  </div>
 </section>
 
 <section id="notice" role="status" hidden>
