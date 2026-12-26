@@ -111,7 +111,7 @@ test('seuls les fichiers du jeu sont servis', async () => {
   for (const bad of refused) assert.equal((await get(bad)).status, 404, bad);
   assert.match((await get('/')).body, /Frigo la nuit/);
   assert.match((await get('/qr')).body, /Rejoins le frigo/);
-  for (const good of ['/main.js?x=1', '/shared/map.js', '/sprites/decor/minuteur.svg']) {
+  for (const good of ['/main.js?x=1', '/shared/map.js', '/sprites/decor/minuteur.svg', '/sounds/kenney/twoTone1.mp3']) {
     assert.equal((await get(good)).status, 200, good);
   }
 });

@@ -7,8 +7,10 @@ import { binOf } from './characters/ejection.js';
 import { icon } from './icons.js';
 import { createInvitation } from './invitation.js';
 import { connect } from './net.js';
+import { createPlayer } from './sounds/player.js';
 import { createStamps, loadImages } from './stamps.js';
 import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
+import { createEars } from './tv/ears.js';
 import { createFilm } from './tv/film.js';
 import { createMeeting } from './tv/meeting.js';
 
@@ -20,6 +22,8 @@ const setText = (node, text) => node.textContent !== text && (node.textContent =
 
 const invitation = createInvitation();
 const meeting = createMeeting();
+const player = createPlayer({ onChange: soundChanged });
+const ears = createEars(player);
 let overview = { phase: 'lobby', sabotage: null };
 let roster = [];
 let version = null; // of the server this page came from
@@ -55,7 +59,8 @@ function showNotice({ art, title, text, tone }) {
 const film = createFilm({
   canvas: $('tv-map'),
   stamp: createStamps(await loadImages()),
-  onTell({ text, tone, faces }) {
+  onTell({ text, tone, faces, kind }) {
+    ears.film(kind);
     const item = document.createElement('li');
     item.dataset.tone = tone;
     item.append(...faces.filter(Boolean).map((name) => picture(name)), text);
@@ -119,14 +124,17 @@ function changePhase(before) {
   } else if (phase === 'lobby' && !isFilmOn()) show('lobby');
 }
 
-function showVerdict(verdict) {
+function showVerdict(verdict, isLate) {
+  if (!isLate) ears.verdict(verdict);
   showNotice({ art: verdict.ejected === null ? [] : [binOf(verdict.character)], ...tellVerdict(verdict) });
 }
 
 function refresh() {
   const { phase, sabotage, moulds, unseen } = overview;
   if (phase === 'meeting' || phase === 'verdict') {
-    if (document.body.dataset.screen === 'meeting') meeting.show(overview, roster, () => showVerdict(overview.meeting.verdict));
+    if (document.body.dataset.screen === 'meeting') {
+      meeting.show(overview, roster, { onVote: ears.vote, onVerdict: (isLate) => showVerdict(overview.meeting.verdict, isLate) });
+    }
   }
   // The fridge from the outside: what everyone hears about anyway.
   document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
@@ -167,6 +175,7 @@ function refresh() {
 function tick() {
   const now = performance.now();
   const { phase } = overview;
+  ears.tick({ warms: overview.sabotage && warmsAt !== null ? warmsAt - now : null, left: phase === 'meeting' ? endsAt - now : null });
   setText($('tv-clock'), phase === 'meeting' ? `${Math.max(0, Math.ceil((endsAt - now) / 1000))} s` : '');
   const warning = overview.sabotage && warmsAt !== null ? `Mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s` : '';
   setText($('tv-alarm').querySelector('p'), warning);
@@ -190,6 +199,7 @@ const send = connect({
   },
   roster(message) {
     roster = message.players;
+    ears.roster(message);
     invitation.showPlayers(message);
     refresh();
   },
@@ -198,6 +208,7 @@ const send = connect({
     overview = message;
     endsAt = performance.now() + message.left;
     warmsAt = message.sabotage?.warms != null ? performance.now() + message.sabotage.warms : null;
+    ears.overview(message);
     if (message.phase !== before) changePhase(before);
     refresh();
     tick();
@@ -205,7 +216,47 @@ const send = connect({
   film(message) {
     reel = message;
   },
-  lost: () => ($('lost').hidden = false),
+  lost() {
+    $('lost').hidden = false;
+    ears.forget();
+  },
+});
+
+// --- The sound
+
+const MUTED = 'frigo-tv-muet'; // remembered by this computer
+const SOUND = { locked: 'Activer le son', on: 'Couper le son', muted: 'Remettre le son' };
+let isMuted = false;
+try {
+  isMuted = localStorage.getItem(MUTED) === 'oui';
+} catch {} // no storage: the sound is on
+
+/** 'locked': the browser refuses any sound until someone has touched the page. The button then stays in sight. */
+const soundState = () => (isMuted ? 'muted' : player.isOpen ? 'on' : 'locked');
+function showSound() {
+  document.body.dataset.sound = soundState();
+  setText($('tv-sound'), SOUND[soundState()]);
+}
+function soundChanged() {
+  showSound();
+  if (player.isOpen) ears.wake();
+}
+function toggleSound() {
+  isMuted = !isMuted;
+  player.mute(isMuted);
+  try {
+    localStorage.setItem(MUTED, isMuted ? 'oui' : 'non');
+  } catch {}
+  showSound();
+}
+player.mute(isMuted);
+showSound();
+// Any click or key will do, and must not cut the sound it has just allowed.
+$('tv-sound').addEventListener('click', () => soundState() !== 'locked' && toggleSound());
+document.addEventListener('click', () => player.isOpen || player.open());
+document.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() === 'm' && !event.repeat && soundState() !== 'locked') toggleSound();
+  if (!player.isOpen && event.target !== $('tv-sound')) player.open(); // on the button, a click follows
 });
 
 // --- The computer behind the TV

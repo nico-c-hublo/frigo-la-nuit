@@ -1,0 +1,75 @@
+:root {
+  color-scheme: dark;
+  --night: #0c1c25; --panel: #143040; --line: #2b5163; --light: #c4dce5; --yolk: #ffb703; --ink: #10242e;
+  --title: Fredoka, ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: #fff; font: 500 16px/1.5 Nunito, system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+h1, h2, h3, dt { font-family: var(--title); font-weight: 600; line-height: 1.12; text-wrap: balance; }
+a { color: var(--yolk); text-underline-offset: 3px; }
+button { min-height: 44px; border: 0; border-radius: 14px; padding: 10px 18px; font: 600 17px/1.2 var(--title); color: var(--ink); background: #fff; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--yolk); outline-offset: 3px; }
+
+/* --- The fridge */
+header { position: relative; height: clamp(430px, 62vh, 640px); overflow: hidden; }
+#kitchen { position: absolute; inset: 0; width: 100%; height: 100%; }
+#top { position: absolute; left: max(16px, 5vw); bottom: 28px; width: min(400px, 100% - 32px); display: grid; gap: 12px; justify-items: start; padding: 22px 24px; border-radius: 22px; background: rgb(12 28 37 / 0.9); }
+h1 { font-size: clamp(32px, 5vw, 44px); }
+#round { background: var(--yolk); min-width: 190px; }
+#caption { min-height: 1.5em; font-weight: 700; color: var(--yolk); }
+#kitchen #door { transform-origin: 600px 0; transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+[data-open] #kitchen #door { transform: skewY(-9deg) scaleX(-0.42); }
+#kitchen #light-spill, #kitchen #mist { opacity: 0; transition: opacity 0.9s; }
+[data-open] #kitchen #light-spill { opacity: 1; }
+[data-open] #kitchen #mist { opacity: 0.35; }
+#kitchen #dark { opacity: 0; transition: opacity 0.3s; }
+[data-dark] #kitchen #dark { opacity: 0.66; }
+[data-dark] #kitchen #halo { display: none; }
+[data-dark] #kitchen #seal { stroke: #0a1820; }
+
+/* --- The list */
+section { max-width: 1240px; margin: auto; padding: clamp(32px, 5vw, 60px) max(16px, 5vw) 0; }
+section:last-child { padding-bottom: 64px; }
+h2 { font-size: clamp(26px, 3.4vw, 34px); }
+.intro { max-width: 68ch; margin-top: 10px; color: var(--light); }
+#cues { display: grid; margin-top: 24px; gap: 8px; list-style: none; }
+#cues li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: center; padding: 14px 18px; border-radius: 16px; background: var(--panel); }
+#cues li[data-on] { background: #265368; }
+.what h3 { font-size: 19px; }
+.what p { font-size: 15px; line-height: 1.35; color: var(--light); }
+.option { display: grid; gap: 4px; align-content: start; justify-items: start; }
+.option button { display: inline-flex; align-items: center; gap: 9px; }
+.option i { border: 7px solid transparent; border-left: 11px solid var(--ink); border-right: 0; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 44px; font-weight: 700; font-size: 15px; line-height: 1.3; }
+.links a { padding: 5px 0; }
+.none { color: var(--light); font-size: 15px; }
+.keep { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; color: var(--light); cursor: pointer; }
+.keep input { width: 20px; height: 20px; margin: 0; accent-color: var(--yolk); }
+.keep:has(:checked) { color: var(--yolk); font-weight: 700; }
+#send { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 20px; }
+#plain { width: 100%; margin: 0; white-space: pre-wrap; user-select: all; }
+
+/* --- Banks and questions */
+.banks { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 22px; }
+.banks > div { padding: 22px 24px; border-radius: 18px; background: var(--panel); }
+.banks > div:first-child { color: var(--ink); background: var(--light); }
+.banks > div:first-child a { color: inherit; }
+.banks h3 { font-size: 20px; }
+dt { margin-top: 16px; font-size: 18px; }
+.ask { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; margin-top: 22px; }
+.ask dt { margin: 0 0 4px; color: var(--yolk); }
+.ask { grid-template-columns: minmax(0, 11em) minmax(0, 60ch); gap: 18px 24px; }
+
+@media (max-width: 860px) {
+  #cues li { grid-template-columns: 1fr 1fr; }
+  .what, .option:last-child { grid-column: 1 / -1; }
+  .banks { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  #top { bottom: 16px; }
+  .ask { grid-template-columns: 1fr; gap: 4px; }
+  .ask dt { margin-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { #kitchen * { transition: none !important; } }

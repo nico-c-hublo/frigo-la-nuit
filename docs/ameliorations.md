@@ -55,7 +55,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 - **Ensuite, si la soirée est bonne** : une caméra du frigo qui montre une pièce de temps en temps, et des indices à la télé. Les deux changent l'équilibre, puisque les moisis les voient aussi.
 - **L'interface en dessins, à essayer avec un enfant de 6 ans.** Elle n'a été vue que par nous. À regarder sans rien lui expliquer : trouve-t-il les deux boutons, suit-il la flèche, comprend-il chaque mini-jeu avec la seule main qui montre, se sert-il des dessins en réunion ?
 - **La règle « sans témoin », à comparer sur de vraies parties** : jouer plusieurs soirées de chaque façon avec `npm run dashboard`, puis lire `npm run stats`, qui les compte à part. Entre bots, elle ne change presque rien (voir plus haut), parce qu'ils attaquent déjà rarement devant quelqu'un.
-- **Les sons, dans une session à part** : le jeu est muet, et l'alarme ou le début d'une réunion se remarquent mal quand chacun regarde son téléphone. Ce qui manque, les pièges et les choix à faire : [sons.md](sons.md).
+- **Les sons de la télé, à essayer en jouant** : ils ont été choisis sur une page d'écoute, pas pendant une partie. Quoi écouter, et comment les changer : [sons.md](sons.md). Ensuite, peut-être une voix pour ceux qui ne lisent pas encore.
 - **Un mode contamination**, à côté du mode classique : voir plus bas.
 - Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640), pendant qu'on choisit une pièce, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).

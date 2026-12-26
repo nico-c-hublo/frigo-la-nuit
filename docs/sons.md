@@ -1,55 +1,96 @@
 # Les sons
 
-Le jeu est muet : aucun son, aucune vibration, ni sur les téléphones ni sur la télé. Ce document prépare une session consacrée au sujet. **Rien n'est décidé ni codé.**
+La télé joue des sons depuis le 26 décembre 2026. Les téléphones restent muets. **Rien n'a encore été entendu pendant une partie entre humains** : les choix sont faits pour être ajustés.
 
 ## Pourquoi
 
-Sur la télé, l'alarme et le début d'une réunion ne se voient que si l'on regarde l'écran. Or, pendant la partie, chacun regarde son téléphone. Le son est ce qui ferait lever les yeux.
+Pendant la partie, chacun regarde son téléphone. Le son est ce qui fait lever les yeux vers la télé.
 
 ## Le piège : un son trahit
 
 Dans un salon, tout le monde entend tout. Un téléphone qui fait un bruit d'attaque désigne le moisi, et celui qui reste muet pendant une mission désigne celui qui fait semblant.
 
-- **La télé** ne joue que ce que tout le monde sait déjà : ce qui est dans `overview()`, comme pour l'image. Jamais une élimination, une mission finie ou une réparation en cours.
-- **Les téléphones** se taisent quand une télé est branchée. Ils le savent déjà : c'est `tv`, dans le message `roster`.
-- **À distance**, sans télé, un téléphone pourrait jouer des sons privés. C'est un autre sujet, à garder pour après.
+- **La télé** ne joue que ce que tout le monde sait déjà. `public/tv/ears.js` ne connaît que les messages envoyés à la télé, et un test vérifie qu'une élimination ne s'entend pas.
+- **Les téléphones** se taisent. À distance, sans télé, ils pourraient jouer des sons privés : c'est un autre sujet, à garder pour après.
 
-## Ce qui manque, par ordre d'utilité
+## Ce qu'on entend
 
-| Moment | Où | Ce que le son doit faire | Branchement |
-|---|---|---|---|
-| Porte ouverte, lumière coupée | télé | Faire lever les yeux. Deux alarmes qu'on distingue sans regarder. | `overview.sabotage` apparaît, dans `refresh` de `public/tv.js` |
-| Corps signalé, minuteur | télé | Arrêter tout le monde. Deux sons différents : la mauvaise nouvelle et la convocation. | la phase devient `meeting`, dans `changePhase` ; `meeting.body` dit lequel |
-| Votes révélés un par un | télé | Le suspense : un petit son par vote. | `showVote` dans `public/tv/meeting.js` |
-| Verdict | télé | La poubelle, puis moisi ou aliment sain. Un troisième si personne ne sort. | `showVerdict` dans `public/tv.js` |
-| Fin de partie | télé | Deux airs courts : frigo sauvé, moisi gagnant. | la phase devient `over`, dans `changePhase` |
-| Réparation finie | télé | Rassurer. | `overview.sabotage` disparaît, sauf si une réunion commence |
-| Porte ouverte, dernières secondes | télé | Presser : une mission va être perdue. | `warmsAt`, dans `tick` |
-| Dernières secondes du vote | télé | Presser ceux qui n'ont pas voté. | `endsAt`, dans `tick` |
-| Début de partie | télé | « Regardez vos téléphones, sans les montrer. » | la phase passe de `lobby` à `play` |
-| Film | télé | Souligner les éliminations. Plus rien n'est secret. | `onTell` et `onHalt` dans `public/tv.js` |
-| Arrivée d'un joueur | télé | Confirmer que le QR code a marché. | `roster` |
-| Ambiance | télé | Le ronron du frigo, qui s'arrête quand la lumière est coupée. À essayer : il peut vite lasser. | en continu pendant `play` |
+| Moment | Son | Quand |
+|---|---|---|
+| Porte ouverte | Kenney | l'alarme apparaît |
+| Lumière coupée | Kenney | l'alarme apparaît, et le ronron s'arrête |
+| Corps signalé, minuteur | Kenney | la réunion s'ouvre |
+| Un vote tombe | calculé | à chaque vote révélé, un ton plus haut |
+| La poubelle | calculé | le choc tombe quand l'aliment touche le fond, 2,25 s après l'annonce |
+| Moisi, aliment sain | calculé | une seconde après la poubelle |
+| Personne ne sort | calculé | à l'annonce |
+| Frigo sauvé, moisi gagnant | calculé | à la fin de la partie |
+| Réparation finie | calculé | l'alarme disparaît, sauf si une réunion commence |
+| Une mission va être perdue | calculé | 3,4 s avant ; coupé si la porte est refermée |
+| Fin du vote | calculé | 5 s avant ; coupé si tout le monde a voté |
+| La partie commence | calculé | en quittant le salon |
+| Le film : une élimination | calculé | à chaque élimination du film |
+| Un joueur arrive | calculé | quand un nouveau nom apparaît |
+| Le ronron du frigo | Kenney | en boucle pendant la partie, hors réunions |
 
-Les quatre premières lignes suffiraient pour une première soirée.
+Une télé branchée en cours de partie ne rejoue pas ce qu'elle a manqué. Elle reprend seulement le ronron.
+
+## Changer un son
+
+1. **Choisir à l'oreille** sur la page d'écoute, `maquettes/sons/` : `node maquettes/sons/build.js`, puis `python3 -m http.server 4173 --directory maquettes/sons/dist`.
+2. **Reporter le choix** dans `public/sounds/chosen.js`, une ligne par moment : `calcule` ou `kenney`.
+3. **Relancer le serveur.**
+
+| Quoi | Où |
+|---|---|
+| Le son joué à chaque moment | `public/sounds/chosen.js` |
+| Les fichiers de Kenney derrière chaque moment, leur vitesse et leur volume | `public/sounds/cues.js` |
+| Les sons calculés | `public/sounds/synth.js` |
+| Le volume des sons calculés, la boucle du ronron | `public/sounds/player.js` |
+| Quand un son part, et quand il s'arrête | `public/tv/ears.js` |
 
 ## Contraintes techniques
 
-- **Un navigateur refuse de jouer un son tant que personne n'a touché la page.** Essayé dans Chrome sur `/tv` : bloqué au chargement, débloqué par un clic sur « Plein écran ». Il faut donc demander ce clic, et montrer que le son est coupé tant qu'il n'a pas eu lieu. Attention : la page se recharge seule quand le serveur est mis à jour, et le blocage peut revenir.
+- **Un navigateur refuse de jouer un son tant que personne n'a touché la page.** Un bouton jaune « Activer le son » reste affiché jusque-là ; n'importe quel clic ou touche suffit. La page se recharge seule quand le serveur est mis à jour : le bouton peut alors revenir.
+- **Couper le son** : le bouton, ou la touche M. L'ordinateur s'en souvient.
 - **La vibration ne marche pas sur iPhone** : Safari ne la propose pas, d'après [Can I Use](https://caniuse.com/mdn-api_navigator_vibrate). Elle ne peut être qu'un bonus.
-- **Sur iPhone, l'interrupteur silencieux couperait aussi les sons du jeu**, d'après un [commentaire sur le suivi de WebKit](https://bugs.webkit.org/show_bug.cgi?id=237322). À vérifier sur un vrai téléphone.
-- **Le serveur ne sert pas encore de fichiers audio** : il faudrait ajouter leur extension à `TYPES`, dans `server.js`.
-- **La télé peut se brancher en cours de partie.** Elle ne doit pas rejouer d'un coup ce qui s'est passé avant.
+- **Sur iPhone, l'interrupteur silencieux couperait aussi les sons du jeu**, d'après un [commentaire sur le suivi de WebKit](https://bugs.webkit.org/show_bug.cgi?id=237322). Piste : `navigator.audioSession.type = "playback"`, que seul Safari propose. À vérifier sur un vrai téléphone, si un jour ils jouent des sons.
 
-## À décider
+## Où trouver des sons
 
-1. **Fabriqués ou enregistrés ?** Des sons calculés par le navigateur (Web Audio) ne pèsent rien, ne posent aucune question de droits et se règlent dans le code, mais sonnent vite « électronique ». Des enregistrements sont plus savoureux : claquement de porte, ronron, bocal. Il faut alors noter leur licence.
-2. **Le ton** : comique, comme les dessins, ou inquiétant, comme la nuit ?
-3. **Une voix** pour annoncer les réunions, ou seulement des bruits ?
-4. **Le réglage** : un bouton muet sur la page de la télé, ou seulement le volume de la télé ?
+Le dépôt est public : y ranger un son, c'est le redistribuer. Il faut donc une licence qui le permette, et « gratuit » ne suffit pas. Vérifié le 26 décembre 2026.
 
-## Comment vérifier
+| Banque | Licence | Pour ce jeu |
+|---|---|---|
+| [LaSonothèque](https://lasonotheque.org/licences.html) | CC0 pour les sons marqués « Gratuit et Libre de droits » | **Les vrais bruits de cuisine** : porte de frigo, ampoule qui éclate, poubelle à pied, carotte croquée. |
+| [Kenney](https://kenney.nl/support) | CC0 | **Les airs courts** : 17 mélodies sur 5 instruments. Bruits d'interface et chocs. Les voix sont en anglais. |
+| [Freesound](https://freesound.org/help/faq/) | Au choix de chaque auteur : filtrer sur « Creative Commons 0 » | En dépannage. Il faut un compte. |
+| Pixabay, Mixkit, Sonniss | Usage gratuit, mais pas de fichier redistribué tel quel. Lu dans des résumés, pas dans les licences elles-mêmes. | À éviter dans un dépôt public. |
 
-- Une page d'essai qui joue chaque son d'un clic, pour choisir à l'oreille avant de brancher quoi que ce soit.
-- Un test qui vérifie qu'aucun son de la télé ne dépend d'autre chose que de `overview()` et du film.
-- Une partie de bots (`npm run bots -- 7 --auto`) en tournant le dos à l'écran : doit-on deviner ce qui se passe ?
+- **Ces sites refusent les robots.** LaSonothèque demande aux assistants IA de ne pas télécharger ses sons ([ai.txt](https://lasonotheque.org/ai.txt)), Freesound leur ferme sa recherche, Kenney son site. Les télécharger à la main. Sur LaSonothèque, un compte gratuit donne tous ses favoris en un seul zip.
+- **Les sons de Kenney du jeu** viennent de copies sur GitHub ([1](https://github.com/zuujis-cc0/opengameart-kenney-sound-effect), [2](https://github.com/mge372585-png/kenney-audio-packs)), avec leurs fichiers de licence CC0. Ils ont été mis au même volume et convertis en MP3.
+
+Enregistrements repérés sur LaSonothèque, tous CC0 d'après leur fiche. Aucun n'est dans le jeu. L'adresse est `https://lasonotheque.org/s1158.html`, avec le numéro voulu.
+
+| Moment | Numéros |
+|---|---|
+| Porte ouverte, début de partie | 1158 |
+| Lumière coupée | 2039, 2143 |
+| Corps signalé | 1483, 2452 |
+| Minuteur | 0056, 1631 |
+| Votes | 2123 |
+| Poubelle | 1266, 2401 |
+| Verdict | 0019, 0433 |
+| Frigo sauvé | 2079 |
+| Réparation finie | 0446 |
+| Dernières secondes | 0082, 2816 |
+| Film | 1594, 1598 |
+| Arrivée d'un joueur | 1074 |
+| Ambiance | 1157 |
+
+## À écouter pendant une partie
+
+- Sait-on, sans lever les yeux, si c'est la porte ou la lumière ? Un corps ou le minuteur ?
+- Le ronron lasse-t-il ? Remarque-t-on quand il s'arrête ?
+- Peut-on encore se parler pendant une réunion ?
+- **Une voix** manque-t-elle, pour dire « Réunion ! » à ceux qui ne lisent pas encore ? Elle pourrait être enregistrée en famille.
