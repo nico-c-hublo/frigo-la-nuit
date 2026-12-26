@@ -11,3 +11,4 @@ cp -R $root/public/characters/ dist/characters/
 cp $root/public/sprites/*.svg dist/sprites/
 sed -i '' "s#'/shared/#'./shared/#" dist/scenery.js
 sed -i '' "s#'/shared/#'../shared/#" dist/scenery/*.js dist/characters/*.js
+sed -i '' "s#'/shared/#'../../shared/#" dist/characters/contamination/*.js

@@ -1,23 +1,50 @@
-// How the film of a round unrolls: fast, slower around each attack, and with a halt at each meeting. No drawing
+// How the film of a round unrolls: fast, slower around each attack or contamination, and with a halt at each meeting. No drawing
 // here, and nothing of the page.
+import { CONTACT_MS } from '../../shared/rules.js'; // the same address for the page, and the tests can follow it too
+
 const LASTS_MS = 35_000; // slow motion and halts aside
 const SLOWEST = 3; // times faster than the round
 const FASTEST = 16;
 export const NEAR_KILL = { before: 1600, after: 1100, speed: 1.3 }; // in the time of the round
+const LANDS_MS = 700; // the end of the animation, once they are contaminated
 const HALT_MS = 3200;
 const JUMP = 60; // farther than this between two pictures, someone was moved, not walking
+
+export const isMeeting = ({ kind }) => kind === 'report' || kind === 'bell' || kind === 'ring';
 
 /** `film` comes from the server, see film.js. */
 export function createReel({ step, frames, events }) {
   const end = Math.max(0, frames.length - 1) * step;
   const cruise = Math.min(FASTEST, Math.max(SLOWEST, end / LASTS_MS));
   const timeOf = ({ n }) => Math.min(end, n * step);
-  const kills = events.filter((event) => event.kind === 'kill');
+  const kills = events.filter(({ kind }) => kind === 'kill' || kind === 'infect');
   let at = 0;
   let next = 0; // index of the first event not told yet
   let halt = 0; // ms left before going on
 
-  const killNear = () => kills.find((kill) => at >= timeOf(kill) - NEAR_KILL.before && at < timeOf(kill) + NEAR_KILL.after) ?? null;
+  const before = ({ kind }) => (kind === 'infect' ? CONTACT_MS : NEAR_KILL.before);
+  const killNear = () => kills.find((kill) => at >= timeOf(kill) - before(kill) && at < timeOf(kill) + NEAR_KILL.after) ?? null;
+
+  /** In the contamination mode, who has what: {marked: id -> ms since then, turned: Set of ids}. The cold cures the first. */
+  function germs() {
+    const [marked, turned] = [new Map(), new Set()];
+    for (const event of events) {
+      if (timeOf(event) > at) break;
+      if (event.kind === 'infect') marked.set(event.target, at - timeOf(event));
+      else if (event.kind === 'turn') turned.add(event.who);
+      if (event.kind === 'turn') marked.delete(event.who);
+      else if (event.kind === 'verdict') marked.delete(event.ejected);
+    }
+    return { marked, turned };
+  }
+
+  /** The contamination under way: {who, target, u, after}, see characters/moments.js, or null. */
+  function spread() {
+    const kill = killNear();
+    if (kill?.kind !== 'infect') return null;
+    const late = at - timeOf(kill);
+    return late < LANDS_MS ? { ...kill, u: Math.min(1, 1 + late / CONTACT_MS), after: Math.max(0, late / 1000) } : null;
+  }
 
   /** The bodies lying there: a meeting clears them. */
   function bodies() {
@@ -25,7 +52,7 @@ export function createReel({ step, frames, events }) {
     for (const event of events) {
       if (timeOf(event) > at) break;
       if (event.kind === 'kill') lying.push(event);
-      else if (event.kind === 'report' || event.kind === 'bell') lying = [];
+      else if (isMeeting(event)) lying = [];
     }
     return lying.map(({ target, x, y }) => ({ id: target, x, y }));
   }
@@ -42,7 +69,7 @@ export function createReel({ step, frames, events }) {
       while (next < events.length && timeOf(events[next]) <= at) {
         const event = events[next++];
         told.push(event);
-        if (event.kind !== 'report' && event.kind !== 'bell') continue;
+        if (!isMeeting(event)) continue;
         // What was decided belongs to it.
         while (events[next]?.kind === 'verdict') told.push(events[next++]);
         at = timeOf(event);
@@ -62,6 +89,8 @@ export function createReel({ step, frames, events }) {
     },
     killNear,
     bodies,
+    germs,
+    spread,
     /** {sabotage, players}: between two pictures, everyone walks straight. */
     state() {
       const i = Math.min(frames.length - 1, Math.floor(at / step));

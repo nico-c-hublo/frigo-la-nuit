@@ -1,9 +1,10 @@
 // The screen for the whole room: how to come in, the fridge from the outside while a round is on, the meetings,
 // then the film. It is only told what everyone may know, moulds included; the film comes once the round is over.
 import { shortName } from '/shared/map.js';
+import { MODES } from '/shared/modes.js';
 import { COLD, MIN_PLAYERS } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
-import { binOf } from './characters/ejection.js';
+import { binOf, freezerOf } from './characters/ejection.js';
 import { icon } from './icons.js';
 import { createInvitation } from './invitation.js';
 import { connect } from './net.js';
@@ -28,10 +29,11 @@ const meeting = createMeeting();
 const player = createPlayer({ onChange: soundChanged });
 const ears = createEars(player);
 const lead = createLead({ send: (message) => send(message), onFilm: playFilm });
-let overview = { phase: 'lobby', sabotage: null };
+let overview = { phase: 'lobby', mode: 'classic', sabotage: null };
 let roster = [];
 let version = null; // of the server this page came from
 let endsAt = 0; // of the meeting
+let nightEndsAt = 0; // in the contamination mode
 let warmsAt = null; // when the open door undoes a task
 let reel = null; // the last film received
 let filmTimer = null; // set while the result is shown
@@ -91,11 +93,12 @@ function playFilm() {
   filmTimer = null;
   if (!reel) return leaveFilm();
   const moulds = reel.players.filter((p) => p.mould);
+  const isSpreading = reel.mode === 'contamination';
   $('tv-story').replaceChildren();
   $('tv-card').hidden = true;
   $('tv-cast').replaceChildren(
     ...moulds.map((p) => picture(`${p.character}-mould`)),
-    `${moulds.length > 1 ? 'Les moisis' : 'Le moisi'} : ${names(moulds.map((p) => p.name))}`,
+    `${isSpreading ? 'La souche' : moulds.length > 1 ? 'Les moisis' : 'Le moisi'} : ${names(moulds.map((p) => p.name))}`,
   );
   show('film');
   film.play(reel);
@@ -130,11 +133,12 @@ function changePhase(before) {
 
 function showVerdict(verdict, isLate) {
   if (!isLate) ears.verdict(verdict);
-  showNotice({ art: verdict.ejected === null ? [] : [binOf(verdict.character)], ...tellVerdict(verdict) });
+  const scene = verdict.isFrozen ? freezerOf : binOf;
+  showNotice({ art: verdict.ejected === null ? [] : [scene(verdict.character)], ...tellVerdict(verdict) });
 }
 
 function refresh() {
-  const { phase, sabotage, moulds, unseen } = overview;
+  const { phase, mode, night, sabotage, moulds, unseen } = overview;
   if (phase === 'meeting' || phase === 'verdict') {
     if (document.body.dataset.screen === 'meeting') {
       meeting.show(overview, roster, { onVote: ears.vote, onVerdict: (isLate) => showVerdict(overview.meeting.verdict, isLate) });
@@ -143,8 +147,12 @@ function refresh() {
   // The fridge from the outside: what everyone hears about anyway.
   document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
   document.body.toggleAttribute('data-open', sabotage?.kind === 'door');
-  setText($('tv-play-title'), `Objectif : ${COLD} °C`);
-  setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. ${unseen ? 'Pas d’attaque devant témoin ! ' : ''}La température est relevée à chaque réunion.`);
+  if (night) {
+    setText($('tv-play-text'), `Une souche contamine ceux qui restent près d’elle. Envoyez-la au congélateur, ou refroidissez le frigo : ${COLD} °C au matin. La température est relevée à chaque réunion.`);
+  } else {
+    setText($('tv-play-title'), `Objectif : ${COLD} °C`);
+    setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. ${unseen ? 'Pas d’attaque devant témoin ! ' : ''}La température est relevée à chaque réunion.`);
+  }
   $('tv-alarm').hidden = !sabotage;
   if (sabotage) {
     const { alarm, places } = SABOTAGES[sabotage.kind];
@@ -163,24 +171,33 @@ function refresh() {
       );
     }
   }
-  if ($('tv-rule').dataset.unseen !== String(unseen)) {
-    $('tv-rule').dataset.unseen = unseen;
+  const rule = MODES[mode]?.isSilent ? mode : `unseen ${unseen}`;
+  if ($('tv-rule').dataset.rule !== rule) {
+    $('tv-rule').dataset.rule = rule;
     const jaws = icon('bite');
     if (unseen) jaws.append(icon('never', 'over'));
-    $('tv-rule').replaceChildren(icon('eye'), icon('go'), jaws, unseen ? 'Les moisis n’attaquent pas devant témoin.' : 'Les moisis attaquent même devant témoin.');
+    $('tv-rule').replaceChildren(
+      ...(rule === mode
+        ? [icon('sick'), Object.assign(document.createElement('span'), { textContent: MODES[mode].told })]
+        : [icon('eye'), icon('go'), jaws, unseen ? 'Les moisis n’attaquent pas devant témoin.' : 'Les moisis attaquent même devant témoin.']),
+    );
   }
   const missing = Math.max(0, MIN_PLAYERS - roster.length);
   setText(
     $('tv-ready'),
     missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.` : `Tout le monde est là ? Lancez la partie${lead.isOn ? '' : ' depuis un téléphone'}.`,
   );
-  lead.refresh({ unseen, missing, hasFilm: Boolean(reel) });
+  lead.refresh({ mode, unseen, missing, hasFilm: Boolean(reel) });
 }
 
 function tick() {
   const now = performance.now();
   const { phase } = overview;
-  ears.tick({ warms: overview.sabotage && warmsAt !== null ? warmsAt - now : null, left: phase === 'meeting' ? endsAt - now : null });
+  ears.tick({ warms: overview.sabotage && warmsAt !== null ? warmsAt - now : null, left: phase === 'meeting' ? endsAt - now : phase === 'play' && overview.night ? nightEndsAt - now : null });
+  if (phase === 'play' && overview.night) {
+    const { number, of } = overview.night;
+    setText($('tv-play-title'), `Nuit ${number} sur ${of} : ${Math.max(0, Math.ceil((nightEndsAt - now) / 1000))} s`);
+  }
   setText($('tv-clock'), phase === 'meeting' ? `${Math.max(0, Math.ceil((endsAt - now) / 1000))} s` : '');
   const warning = overview.sabotage && warmsAt !== null ? `Mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s` : '';
   setText($('tv-alarm').querySelector('p'), warning);
@@ -212,6 +229,7 @@ const send = connect({
     const before = overview.phase;
     overview = message;
     endsAt = performance.now() + message.left;
+    nightEndsAt = performance.now() + (message.night?.left ?? 0);
     warmsAt = message.sabotage?.warms != null ? performance.now() + message.sabotage.warms : null;
     ears.overview(message);
     if (message.phase !== before) changePhase(before);

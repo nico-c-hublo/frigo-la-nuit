@@ -23,9 +23,11 @@
   gap: var(--gap);
 }
 #top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#me { flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); border: 3px solid var(--ink); border-radius: 50%; background: var(--light); }
+#me { position: relative; flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); border: 3px solid var(--ink); border-radius: 50%; background: var(--light); }
 #me[data-pose="mould"] { background: #2f9e6b; }
 #me[data-pose="ghost"] { background: #9fd3e8; }
+#me[data-pose="frozen"] { background: #a9d8ea; }
+#me .sign { position: absolute; right: -10px; bottom: -8px; width: 34px; height: 34px; }
 #me img { width: 78%; height: 82%; object-fit: contain; }
 #map-button { position: relative; flex: none; width: var(--round); height: var(--round); padding: 4px; pointer-events: auto; color: var(--ink); background: #fff; }
 #map-button[aria-pressed="true"] { background: var(--yolk); }
@@ -38,6 +40,13 @@
 
 #crew { display: flex; gap: 4px; padding: 5px 8px; border-radius: 16px; background: rgb(12 28 37 / 0.85); }
 #crew > * { flex: 0 1 44px; width: 44px; min-width: 0; height: 46px; object-fit: contain; }
+
+/* The nights go by, up to the morning. */
+#night { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 3px solid var(--ink); border-radius: 14px; background: #29424e; }
+#night .icon { width: 26px; height: 26px; }
+#night i { flex: 1; height: 12px; border: 2px solid var(--ink); border-radius: 6px; background: rgb(12 28 37 / 0.6); }
+#night [data-past] { background: #ffe08a; }
+#night [data-now] { background: linear-gradient(#ffe08a, #ffe08a) 0 / calc(100% * var(--gone, 0)) no-repeat rgb(12 28 37 / 0.6); box-shadow: 0 0 0 2px var(--light); }
 
 #todo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
 #todo li { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: var(--tile); border: 3px solid var(--ink); border-radius: 14px; background: #fff; }
@@ -90,9 +99,9 @@
 #start { min-height: 72px; gap: 8px; font-size: 24px; background: var(--yolk); }
 #start .icon { width: 44px; height: 44px; }
 #start:disabled { cursor: default; background: rgb(41 66 78 / 0.9); }
-#rule { gap: 2px 4px; padding: 6px; font-size: 14px; background: #fff; }
+#mode, #rule { gap: 2px 4px; padding: 6px; font-size: 14px; background: #fff; }
 #rule[aria-pressed="true"] { background: var(--light); }
-#rule .icon { position: relative; width: 38px; height: 38px; }
+#mode .icon, #rule .icon { position: relative; width: 38px; height: 38px; }
 #rule .over { position: absolute; inset: -5px; width: 48px; height: 48px; }
 #rule .over svg { opacity: 0.92; }
 #rule[aria-pressed="true"] .icon:last-of-type { margin-inline: 4px 10px; }
@@ -106,7 +115,7 @@
 }
 #person, #thing { position: relative; width: var(--button); height: var(--button); padding: 0; border-width: 4px; border-radius: 50%; pointer-events: auto; touch-action: none; background: var(--light); }
 #thing { background: var(--yolk); }
-#person[data-does="bite"] { background: #2f9e6b; }
+#person[data-does="bite"], #person[data-does="stay"] { background: #2f9e6b; }
 #person[data-does="alarm"] { background: #ff8d80; }
 #person[data-does="none"], #thing[data-does="none"], #thing[data-does="locked"] { cursor: default; background: rgb(41 66 78 / 0.9); }
 #thing[data-does="hold"] { background: #a9e3c5; }

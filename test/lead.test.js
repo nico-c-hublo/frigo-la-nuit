@@ -49,6 +49,9 @@ test('la télé de l’ordinateur invite des bots, choisit la règle et lance la
   assert.equal(tv.last.lead.bots, 5);
   tv.send('bots', 4);
   await until(() => count() === 4, 'un bot s’en va');
+  tv.send('mode', 'contamination');
+  await until(() => tv.last.overview.mode === 'contamination', 'la télé choisit le mode');
+  tv.send('mode', 'classic');
   tv.send('unseen', true);
   tv.send('start');
   await until(() => game.phase === 'play', 'la partie commence');

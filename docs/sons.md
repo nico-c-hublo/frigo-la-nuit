@@ -29,9 +29,11 @@ Dans un salon, tout le monde entend tout. Un téléphone qui fait un bruit d'att
 | Une mission va être perdue | calculé | 3,4 s avant ; coupé si la porte est refermée |
 | Fin du vote | calculé | 5 s avant ; coupé si tout le monde a voté |
 | La partie commence | calculé | en quittant le salon |
-| Le film : une élimination | calculé | à chaque élimination du film |
+| Le film : une élimination, une contamination | calculé | à chacune, dans le film |
 | Un joueur arrive | calculé | quand un nouveau nom apparaît |
 | Le ronron du frigo | Kenney | en boucle pendant la partie, hors réunions |
+
+Le mode Contamination n'a pas de son à lui. La porte du congélateur reprend le choc de la poubelle, 1,95 s après l'annonce, et la fin d'une nuit le tic-tac de la fin du vote. **Une contamination ne s'entend pas** : elle dirait à toute la pièce que la souche vient d'agir. Ces reprises n'ont pas été choisies à l'oreille.
 
 Une télé branchée en cours de partie ne rejoue pas ce qu'elle a manqué. Elle reprend seulement le ronron.
 

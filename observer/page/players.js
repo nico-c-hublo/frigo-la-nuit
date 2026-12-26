@@ -58,11 +58,14 @@ export function createCards(list, onSelect) {
         card.toggleAttribute('data-ghost', player.ghost);
         card.toggleAttribute('data-mould', player.mould);
         setText(name, player.name);
-        const camp = state.phase === 'lobby' ? [] : [player.mould ? 'moisi' : 'sain'];
-        setText(role, [...camp, ...(player.ghost ? ['éliminé'] : []), ...(player.bot ? [] : ['humain'])].join(', '));
-        const hunter = player.mould && !player.ghost && state.phase === 'play';
+        const isSource = state.mode === 'contamination' && player.spreads;
+        const camp = state.phase === 'lobby' ? [] : [isSource ? 'souche' : player.mould ? 'moisi' : 'sain'];
+        if (player.sick) camp.push('contaminé');
+        setText(role, [...camp, ...(player.ghost ? ['éliminé'] : player.frozen ? ['au congélateur'] : []), ...(player.bot ? [] : ['humain'])].join(', '));
+        const hunter = player.mould && player.spreads && !player.ghost && !player.frozen && state.phase === 'play';
         const wait = player.ping ? `${player.ping} ms` : '';
-        setText(side, hunter ? (player.cooldown ? `attaque dans ${Math.ceil(player.cooldown / 1000)} s` : 'attaque prête') : player.bot ? '' : wait);
+        const attack = isSource ? 'contamine' : 'attaque';
+        setText(side, hunter ? (player.cooldown ? `${attack} dans ${Math.ceil(player.cooldown / 1000)} s` : isSource ? 'prête à contaminer' : 'attaque prête') : player.bot ? '' : wait);
         side.toggleAttribute('data-hot', hunter && !player.cooldown);
         const doing = whatTheyDo(player, state, players);
         setText(plan, doing);

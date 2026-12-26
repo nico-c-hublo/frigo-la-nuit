@@ -20,10 +20,10 @@ export function seeded(seed) {
 }
 
 /**
- * `unseen` is the rule of the lobby of that name. `onEvent(kind, data)` hears what the game announces, `onIgnored(player, action, id)` what a bot asks for
+ * `mode` and `unseen` are those of the lobby. `onEvent(kind, data)` hears what the game announces, `onIgnored(player, action, id)` what a bot asks for
  * in vain, `onThought(player, message)` what it says of itself, and `onTick()` comes after each tick of the game.
  */
-export function createWorld({ count, seed, unseen = false, onEvent = () => {}, onIgnored = () => {}, onThought = () => {}, onTick = () => {} }) {
+export function createWorld({ count, seed, mode = 'classic', unseen = false, onEvent = () => {}, onIgnored = () => {}, onThought = () => {}, onTick = () => {} }) {
   const random = seeded(seed);
   let steps = 0;
   let events = 0;
@@ -41,6 +41,7 @@ export function createWorld({ count, seed, unseen = false, onEvent = () => {}, o
     },
   });
 
+  game.setMode(null, mode);
   game.unseen = unseen;
 
   /** Like the server: what a bot sends is obeyed at once, what it is told arrives at the next step. */

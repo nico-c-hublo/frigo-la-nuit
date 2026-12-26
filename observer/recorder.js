@@ -135,7 +135,7 @@ export class Recorder {
       ...(isId(target) && { target }),
       phase: this.#game.phase,
       ...(goal && { tiles: Math.round((Math.hypot(goal.x - player.position.x, goal.y - player.position.y) / TILE) * 10) / 10 }),
-      ...(action === 'kill' && { cooldown: Math.max(0, Math.round(player.readyAt - this.#game.now())) }),
+      ...(action === 'kill' && player.readyAt !== Infinity && { cooldown: Math.max(0, Math.round(player.readyAt - this.#game.now())) }),
     });
   }
 
@@ -186,7 +186,7 @@ export class Recorder {
         name: p.name,
         character: p.character,
         bot: this.#bots.has(p.id),
-        mould: p.mould,
+        mould: this.#known.get(p.id)?.mould ?? p.mould, // at the start: « turn » says who changes side on the way
         tasks: [...p.tasks.keys()],
       });
     }

@@ -8,7 +8,7 @@ import { ICE, TASKS } from '../shared/tasks.js';
 
 const me = roomCentre('oeufs');
 const at = (id, dx, dy = 0, look = LOOK.normal) => ({ id, x: me.x + dx, y: me.y + dy, look });
-const PLAY = { phase: 'play', ghost: false, mould: false, mates: [], unseen: false, sabotage: null, readyAt: 0, tasks: [], iceUntil: 0 };
+const PLAY = { phase: 'play', mode: 'classic', ghost: false, mould: false, mates: [], marked: [], unseen: false, sabotage: null, readyAt: 0, tasks: [], iceUntil: 0 };
 const person = (status, players, bodies = []) => findPerson({ me, status: { ...PLAY, ...status }, players, bodies, now: 1000 });
 const HUNTS = { mould: true, mates: [9] };
 

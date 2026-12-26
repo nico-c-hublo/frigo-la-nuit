@@ -5,7 +5,7 @@ import { LOOK } from '/shared/rules.js';
 const LOBBY_FRAMES = 900; // same idea as on the server: the lobby may last for hours
 const JUMP = 60; // farther than this between two frames, someone was moved, not walking
 const SETTLE_MS = 300; // someone who has just stopped still counts as moving for a moment
-const REMARKS = new Set(['hold', 'suspect', 'sabotage', 'lie']); // what a bot notices or does, without changing its plan
+const REMARKS = new Set(['hold', 'suspect', 'sabotage', 'lie', 'near']); // what a bot notices or does, without changing its plan
 export const CELL = 20; // of the map of footsteps
 
 export const ACTIVITY = { still: 0, walk: 1, work: 2, hunt: 3 };
@@ -23,13 +23,14 @@ export function lastBefore(list, at) {
 }
 const latest = (list, at) => list[lastBefore(list, at)] ?? null;
 
-const track = () => ({ plans: [], suspicions: [], work: [], votes: [], done: new Map(), diedAt: Infinity, spans: [] });
+const track = () => ({ plans: [], suspicions: [], work: [], votes: [], done: new Map(), diedAt: Infinity, turnedAt: Infinity, germs: [], spans: [] });
 
 export class Recording {
   id = '';
   kind = 'lobby';
+  mode = 'classic';
   started = 0;
-  players = new Map(); // id -> {id, name, character, bot, mould, tasks}
+  players = new Map(); // id -> {id, name, character, bot, mould: from the start, tasks}
   frames = [];
   entries = [];
   tracks = new Map(); // id -> what one player did, see track()
@@ -70,10 +71,26 @@ export class Recording {
     return this.tracks.get(id);
   }
 
+  /** In the contamination mode, some turn mouldy on the way. */
+  isMould(id, at) {
+    return Boolean(this.players.get(id)?.mould) || this.trackOf(id).turnedAt <= at;
+  }
+
+  /** `germs`: when each player was contaminated without being mouldy yet, {at, to}. */
+  #followGerms({ kind, at, who, target, ejected }) {
+    if (kind === 'infect') this.trackOf(target).germs.push({ at, to: Infinity });
+    if (kind === 'turn') this.trackOf(who).turnedAt = at;
+    const [cured] = kind === 'turn' ? [who] : kind === 'verdict' ? [ejected] : [];
+    const last = cured && this.trackOf(cured).germs.at(-1);
+    if (last) last.to = Math.min(last.to, at);
+  }
+
   #addEntry(entry) {
     this.entries.push(entry);
     if (entry.source === 'game') {
       this.events.push(entry);
+      if (entry.kind === 'start') this.mode = entry.mode ?? 'classic';
+      this.#followGerms(entry);
       this.#followSabotage(entry);
     }
     if (entry.who === undefined) return;
@@ -98,7 +115,7 @@ export class Recording {
 
   #followSabotage({ kind, at, what, undone }) {
     if (kind === 'sabotage') this.sabotages.push({ at, to: Infinity, kind: what });
-    else if (['repaired', 'shut', 'report', 'bell', 'end'].includes(kind)) {
+    else if (['repaired', 'shut', 'report', 'bell', 'ring', 'end'].includes(kind)) {
       const last = this.sabotages.at(-1);
       if (last) last.to = Math.min(last.to, at);
     } else if (kind === 'warm') for (const [id, task] of undone) this.#setDone(id, task, at, false);
@@ -109,9 +126,11 @@ export class Recording {
     if (work) work.to = Math.min(work.to, at);
   }
 
-  /** The hunt is over once the prey is dead, even if the bot has nothing else in mind yet. */
+  /** The hunt is over once the prey is dead, or contaminated, even if the bot has nothing else in mind yet. */
   #isOver(plan, at) {
-    return plan?.kind === 'hunt' && this.trackOf(plan.target).diedAt <= at;
+    if (plan?.kind !== 'hunt') return false;
+    const { diedAt, germs } = this.trackOf(plan.target);
+    return diedAt <= at || germs.some((g) => g.at > plan.at && g.at <= at);
   }
 
   #addFrame(frame) {
@@ -174,6 +193,10 @@ export class Recording {
       const vote = voting ? latest(own.votes, at) : null;
       return {
         ...who,
+        mould: this.isMould(id, at),
+        spreads: who.mould, // or attacks: those who have turned do not
+        sick: own.germs.some((g) => g.at <= at && at < g.to),
+        frozen: look === LOOK.frozen,
         x,
         y,
         facing,
@@ -197,6 +220,7 @@ export class Recording {
     return {
       ...frame,
       at,
+      mode: this.mode,
       players,
       moulds: alive.filter((p) => p.mould).length,
       healthy: alive.filter((p) => !p.mould).length,

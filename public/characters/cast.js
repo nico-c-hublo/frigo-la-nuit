@@ -1,5 +1,6 @@
 // Who is doing what: remembers each character from one picture to the next, and plays the right animation.
-// It only knows what the server sent: nothing here can tell a mould from the others, outside of its attacks.
+// It only knows what the server sent: nothing here can tell a mould from the others, outside of its attacks. What the
+// source alone may see, in the contamination mode, comes from main.js, or from the film once the round is over.
 import { SPEED } from '/shared/movement.js';
 import { KILL_RANGE, LOOK } from '/shared/rules.js';
 import { Actor } from './actor.js';
@@ -123,6 +124,7 @@ export function createCast() {
       const own = people.get(player.id);
       const { actor, strikes, isGhost, risesAt } = own;
       const paint = (to) => {
+        if (player.look === LOOK.frozen) return moments().frozen(to, actor);
         if (strikes !== null) return drawStrike(to, own, player, size, also);
         if (!isGhost) return moments().live(to, actor, also);
         const { food, t, turn } = actor;
@@ -131,6 +133,16 @@ export function createCast() {
       ctx.save();
       place(ctx, player, size);
       asOne(ctx, paint, { alpha: alpha * clamp((clock - risesAt) / FADE), reflection: isGhost ? 0 : reflection });
+      ctx.restore();
+    },
+
+    /** What goes from the source to whoever it stays close to: see `spread` in moments.js. */
+    drawSpread(ctx, source, victim, { u, after }, size = SCALE) {
+      const { food, t } = people.get(source.id).actor;
+      const b = { x: 100 + (victim.x - source.x) / size, y: GROUND + (victim.y - source.y) / size };
+      ctx.save();
+      place(ctx, source, size);
+      moments().spread(ctx, food, FOODS[victim.character], { u, after, a: { x: 100, y: GROUND }, b, t });
       ctx.restore();
     },
 

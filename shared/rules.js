@@ -9,6 +9,14 @@ export const FIRST_COOLDOWN_MS = 10_000;
 export const COOLDOWN_MS = 20_000;
 export const REVEAL_MS = 900; // how long the mould shows its true face after an attack
 
+// The contamination mode
+export const NIGHTS = 4;
+export const NIGHT_MS = 60_000; // then the egg timer calls everyone
+export const CONTACT_MS = 3_000; // how long the source has to stay close
+export const SPREAD_COOLDOWN_MS = 12_000; // after each contamination
+export const LEARN_MS = [20_000, 50_000]; // when one learns to be contaminated, at the earliest and at the latest
+export const COLD_SHARE = 0.95; // of the tasks of all but the source: enough to reach 4 °C
+
 export const WAVE_RANGE = KILL_RANGE; // the same button does both: it must not give away which one
 export const WAVE_MS = 1_500; // how long the hand stays up
 
@@ -44,4 +52,4 @@ export const LIVE_TEMPERATURE = false; // false: it is only read at each meeting
 export const RESULT_MS = 9_000;
 
 // Appearance of a player in a snapshot
-export const LOOK = { normal: 0, attacking: 1, ghost: 2 };
+export const LOOK = { normal: 0, attacking: 1, ghost: 2, frozen: 3 };

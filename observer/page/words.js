@@ -1,5 +1,6 @@
 // Every line of the recording, told in French, with the pictures that go with it.
 import { ROOMS, placeName } from '/shared/map.js';
+import { MODES } from '/shared/modes.js';
 import { BLANK } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { tell } from '/shared/speech.js';
@@ -49,6 +50,7 @@ export function planPicture(plan, players) {
 }
 
 const REQUESTS = {
+  mode: 'Changer de mode',
   unseen: 'Changer la règle des témoins',
   start: 'Lancer la partie',
   kill: 'Attaquer',
@@ -75,7 +77,8 @@ export function describe(entry, recording) {
   const { players } = recording;
   const who = players.get(entry.who) ?? nobody;
   const target = players.get(entry.target) ?? nobody;
-  const face = portrait(who, who.mould ? 'mould' : 'idle');
+  const isMould = recording.isMould(who.id, entry.at);
+  const face = portrait(who, isMould ? 'mould' : 'idle');
   if (entry.source === 'server') return { title: entry.message, detail: '', pictures: [], tone: entry.kind === 'warn' ? 'warn' : '' };
   if (entry.source === 'bot') return describeThought(entry, recording, who, face);
 
@@ -84,11 +87,17 @@ export function describe(entry, recording) {
       const moulds = [...players.values()].filter((p) => p.mould);
       return {
         title: `La partie commence à ${players.size}`,
-        detail: `${moulds.length > 1 ? 'Moisis' : 'Moisi'} : ${list(moulds.map((p) => p.name))}${entry.unseen ? '. Règle « sans témoin »' : ''}`,
+        detail: `${entry.mode === 'contamination' ? 'Mode Contamination. Souche' : moulds.length > 1 ? 'Moisis' : 'Moisi'} : ${list(moulds.map((p) => p.name))}${entry.unseen ? '. Règle « sans témoin »' : ''}`,
         pictures: moulds.map((p) => portrait(p, 'mould')),
         big: true,
       };
     }
+    case 'mode':
+      return {
+        title: `${entry.who === null ? 'La télé' : who.name} choisit le mode ${MODES[entry.mode].title}`,
+        detail: MODES[entry.mode].told,
+        pictures: entry.who === null ? [] : [face],
+      };
     case 'rule':
       return {
         title: `${entry.who === null ? 'La télé' : who.name} ${entry.unseen ? 'choisit' : 'enlève'} la règle « sans témoin »`,
@@ -116,6 +125,20 @@ export function describe(entry, recording) {
         big: true,
       };
     }
+    case 'contact':
+      return { title: `${who.name} s’approche de ${target.name} pour le contaminer`, pictures: [face, portrait(target)], tone: 'danger' };
+    case 'missed':
+      return { title: `${target.name} s’éloigne à temps de ${who.name}`, pictures: [portrait(target), face] };
+    case 'infect':
+      return { title: `${who.name} contamine ${target.name}`, detail: placeName(entry.x, entry.y), pictures: [face, portrait(target)], tone: 'danger', big: true };
+    case 'learn':
+      return { title: `${who.name} apprend sa contamination`, detail: 'Sans savoir par qui', pictures: [face], tone: 'warn' };
+    case 'turn':
+      return { title: `${who.name} devient moisi`, detail: 'Jusqu’à la fin de la partie', pictures: [portrait(who, 'mould')], tone: 'danger', big: true };
+    case 'night':
+      return { title: `La nuit ${entry.night} commence`, pictures: [] };
+    case 'ring':
+      return { title: 'Le minuteur sonne : fin de la nuit', pictures: ['decor/minuteur'], tone: 'warn', big: true };
     case 'work':
       return { title: `${who.name} commence : ${lower(taskTitle(entry.task))}`, pictures: [face, taskPicture(entry.task)] };
     case 'ice':
@@ -125,9 +148,9 @@ export function describe(entry, recording) {
     case 'done':
       return {
         title: `${who.name} a fini : ${lower(taskTitle(entry.task))}`,
-        detail: who.mould ? 'Faux travail de moisi, ne compte pas' : '',
+        detail: isMould ? 'Faux travail de moisi, ne compte pas' : '',
         pictures: [face, taskPicture(entry.task)],
-        tone: who.mould ? '' : 'cold',
+        tone: isMould ? '' : 'cold',
       };
     case 'sabotage':
       return {
@@ -144,7 +167,7 @@ export function describe(entry, recording) {
         title: entry.what === 'door' ? 'La porte est refermée' : 'La lumière est revenue',
         detail: `Grâce à ${list(by.map((p) => p.name))}`,
         pictures: [brokenPicture(entry.what)],
-        options: by.map((p) => portrait(p, p.mould ? 'mould' : 'idle')),
+        options: by.map((p) => portrait(p, recording.isMould(p.id, entry.at) ? 'mould' : 'idle')),
         tone: 'good',
       };
     }
@@ -190,13 +213,24 @@ export function describe(entry, recording) {
       const out = players.get(entry.ejected);
       const piles = new Map();
       for (const [voter, against] of entry.votes) piles.set(against, [...(piles.get(against) ?? []), portrait(players.get(voter))]);
+      const ballots = [...piles]
+        .sort((a, b) => b[1].length - a[1].length)
+        .map(([against, voters]) => ({ against: portrait(players.get(against)), name: players.get(against)?.name ?? 'Blanc', voters }));
+      if (entry.isFrozen) {
+        return {
+          title: out ? `${out.name} passe la nuit au congélateur` : 'Personne au congélateur',
+          detail: !out ? 'Égalité, ou majorité de blancs' : entry.wasSource ? 'C’était la souche' : `Ce n’était pas la souche${entry.wasMould ? ', mais c’était un moisi' : ''}`,
+          pictures: out ? [portrait(out, entry.wasMould ? 'mould' : 'idle')] : [],
+          votes: ballots,
+          tone: entry.wasSource ? 'good' : out ? 'danger' : '',
+          big: true,
+        };
+      }
       return {
         title: out ? `${out.name} part à la poubelle` : 'Personne ne sort',
         detail: out ? (entry.wasMould ? 'C’était bien un moisi' : 'C’était un aliment sain') : 'Égalité, ou majorité de blancs',
         pictures: out ? [portrait(out, entry.wasMould ? 'mould' : 'dead')] : [],
-        votes: [...piles]
-          .sort((a, b) => b[1].length - a[1].length)
-          .map(([against, voters]) => ({ against: portrait(players.get(against)), name: players.get(against)?.name ?? 'Blanc', voters })),
+        votes: ballots,
         tone: out && !entry.wasMould ? 'danger' : 'good',
         big: true,
       };
@@ -207,7 +241,9 @@ export function describe(entry, recording) {
       return {
         title: entry.winner === 'mould' ? 'Les moisis gagnent' : 'Les aliments sains gagnent',
         detail: entry.reason,
-        pictures: [...players.values()].filter((p) => p.mould === (entry.winner === 'mould')).map((p) => portrait(p, p.mould ? 'mould' : 'idle')),
+        pictures: [...players.values()]
+          .filter((p) => recording.isMould(p.id, entry.at) === (entry.winner === 'mould'))
+          .map((p) => portrait(p, entry.winner === 'mould' ? 'mould' : 'idle')),
         tone: entry.winner === 'mould' ? 'danger' : 'good',
         big: true,
       };
@@ -252,6 +288,8 @@ function describeThought(entry, { players }, who, face) {
       return { title: `${who.name} prend ${name(entry.target)} en chasse`, detail, pictures: [face, portrait(players.get(entry.target))], tone: 'danger' };
     case 'hold':
       return { title: `${who.name} se retient d’attaquer`, detail, pictures: [face], options: people };
+    case 'near':
+      return { title: `${who.name} se demande qui était là`, detail, pictures: [face], options: people };
     case 'lie':
       return { title: `${who.name} s’apprête à mentir`, detail, pictures: [face], tone: 'danger' };
     case 'suspect':

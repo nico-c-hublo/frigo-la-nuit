@@ -2,9 +2,10 @@
 // whole room is told, never from a kill, a finished task or a repair under way. So this file only knows the
 // messages sent to the TV. No sound here: `play(id, options)` and `hush(id)` do it, see sounds/player.js.
 const PRESSING_MS = 3400; // the ticks that quicken before a task is undone
-const LAST_SECONDS_MS = 5000; // of the vote
+const LAST_SECONDS_MS = 5000; // of the vote, or of a night
 const AHEAD_MS = 400; // more than between two calls of `tick`
 const FALLS_S = 1.55; // into the bin, for the clang to come with the picture: see `bin` in characters/styles/demarche.js
+const SHUTS_S = 1.95; // the door of the freezer: see `freeze` in characters/contamination/demarche.js
 const TELLS_S = 3.2; // then, was it a mould?
 
 /** What has just happened, between two messages in a row. */
@@ -55,18 +56,18 @@ export function createEars({ play, hush }) {
       known = new Set(players.map(({ id }) => id));
       if (isNew && phase !== 'play') play('arrivee');
     },
-    /** ms before the open door undoes a task, and before the end of the vote; null when there is no such thing. */
+    /** ms before the open door undoes a task, and before the end of the vote or of the night; null when there is no such thing. */
     tick({ warms, left }) {
       pressing(before?.phase === 'play' ? warms : null);
-      lastSeconds(before?.phase === 'meeting' ? left : null);
+      lastSeconds(['meeting', 'play'].includes(before?.phase) ? left : null);
     },
     vote: (rank) => play('vote', { rank }),
-    verdict({ ejected, wasMould }) {
+    verdict({ ejected, isFrozen, wasSource, wasMould }) {
       if (ejected === null) return play('personne', { after: 0.3 });
-      play('poubelle', { after: FALLS_S });
-      play(wasMould ? 'moisi' : 'sain', { after: TELLS_S });
+      play('poubelle', { after: isFrozen ? SHUTS_S : FALLS_S });
+      play((isFrozen ? wasSource : wasMould) ? 'moisi' : 'sain', { after: TELLS_S });
     },
-    film: (kind) => kind === 'kill' && play('film'),
+    film: (kind) => (kind === 'kill' || kind === 'infect') && play('film'),
     /** The browser has just allowed the sound: only what goes on is worth starting. */
     wake: () => isHumming && play('ambiance'),
     /** The connection is lost: silence, and what comes next is not the continuation of what was known. */

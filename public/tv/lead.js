@@ -1,6 +1,8 @@
 // What only the TV of the computer that runs the game can do: prepare the round and start it, with a controller,
 // the arrows of a keyboard or a mouse. The server decides which TV that is, with its message 'lead'.
+import { MODES } from '/shared/modes.js';
 import { icon } from '../icons.js';
+import { MODE_SIGNS } from '../pictograms.js';
 
 const $ = (id) => document.getElementById(id);
 const setText = (node, text) => node.textContent !== text && (node.textContent = text);
@@ -8,18 +10,23 @@ const NUDGE = [{ translate: '-0.5vw' }, { translate: '0.4vw' }, { translate: '0'
 
 export function createLead({ send, onFilm }) {
   let powers = null; // {bots, most, canQuit}; null: this TV only watches
-  let table = { unseen: false, missing: 0, hasFilm: false };
+  let table = { mode: 'classic', unseen: false, missing: 0, hasFilm: false };
 
   const invite = (count) => {
     if (count < 0 || count > powers.most) return refuse($('lead-bots'));
     send({ t: 'bots', id: count });
   };
   const choose = (unseen) => send({ t: 'unseen', id: unseen });
+  const change = (step) => {
+    const modes = Object.keys(MODES);
+    send({ t: 'mode', id: modes[(modes.indexOf(table.mode) + step + modes.length) % modes.length] });
+  };
   const start = () => (table.missing > 0 ? refuse($('lead-start')) : send({ t: 'start' }));
 
-  // From top to bottom. A second game mode would be one more line here.
+  // From top to bottom.
   const LINES = [
     { node: $('lead-bots'), left: () => invite(powers.bots - 1), right: () => invite(powers.bots + 1), ok: () => invite(powers.bots + 1) },
+    { node: $('lead-mode'), left: () => change(-1), right: () => change(1), ok: () => change(1) },
     { node: $('lead-rule'), left: () => choose(false), right: () => choose(true), ok: () => choose(!table.unseen) },
     { node: $('lead-start'), ok: start },
     { node: $('lead-film'), ok: onFilm },
@@ -51,6 +58,11 @@ export function createLead({ send, onFilm }) {
     $('lead-bots').setAttribute('aria-valuemax', most);
     $('lead-bots').querySelector('[data-step="-1"]').toggleAttribute('data-off', bots === 0);
     $('lead-bots').querySelector('[data-step="1"]').toggleAttribute('data-off', bots >= most);
+    if ($('lead-mode').dataset.mode !== table.mode) {
+      $('lead-mode').dataset.mode = table.mode;
+      $('lead-mode').replaceChildren('Mode', icon(MODE_SIGNS[table.mode]), MODES[table.mode].title);
+    }
+    $('lead-rule').hidden = Boolean(MODES[table.mode].isSilent); // no witness can see anything there
     if ($('lead-rule').getAttribute('aria-checked') !== String(table.unseen)) {
       $('lead-rule').setAttribute('aria-checked', table.unseen);
       const jaws = icon('bite');

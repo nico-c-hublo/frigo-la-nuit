@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROOMS, atRoom, nearestRoom, roomCentre } from '../shared/map.js';
 import { createMemory } from '../shared/memory.js';
-import { PHRASES, tell } from '../shared/speech.js';
+import { PHRASES, phrasesOf, tell } from '../shared/speech.js';
 
 test('chaque phrase se dit, et chaque pièce se glisse dans une phrase', () => {
   const nameOf = (id) => ({ 7: 'Maki' })[id];
@@ -11,6 +11,7 @@ test('chaque phrase se dit, et chaque pièce se glisse dans une phrase', () => {
     'Le corps était aux œufs.',
     'Quand ça a sonné, j’étais aux œufs.',
     'J’ai vu Maki aux œufs.',
+    'J’ai été contaminé, et Maki était tout près.',
     'J’ai vu Maki attaquer !',
     'Je soupçonne Maki.',
     'Je fais confiance à Maki.',
@@ -18,6 +19,8 @@ test('chaque phrase se dit, et chaque pièce se glisse dans une phrase', () => {
     'Je n’ai rien vu.',
   ]);
   assert.equal(tell({ kind: 'nothing' }, nameOf), 'Je n’ai rien vu.');
+  assert.deepEqual(phrasesOf('classic'), Object.keys(PHRASES).filter((kind) => kind !== 'near'));
+  assert.deepEqual(phrasesOf('contamination'), Object.keys(PHRASES).filter((kind) => kind !== 'body' && kind !== 'attack'));
   for (const id of Object.keys(ROOMS)) assert.match(atRoom(id), /^(au |aux |à l’)\p{L}/u, id);
 });
 

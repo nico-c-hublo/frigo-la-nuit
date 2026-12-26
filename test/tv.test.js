@@ -32,7 +32,7 @@ function filmRound({ count = 7, seed = 3, onOverview = () => {} } = {}) {
 }
 
 test('la télé ne reçoit que ce que tout le monde peut savoir', () => {
-  const allowed = new Set(['phase', 'left', 'moulds', 'unseen', 'sabotage', 'temperature', 'meeting', 'result']);
+  const allowed = new Set(['phase', 'left', 'mode', 'moulds', 'unseen', 'sabotage', 'temperature', 'meeting', 'result']);
   const inMeeting = new Set(['caller', 'body', 'dead', 'repairs', 'lines', 'voted', 'verdict']);
   const phases = new Set();
   filmRound({
@@ -135,7 +135,7 @@ test('une télé se branche au serveur sans prendre de place, et les téléphone
     const tv = await open();
     tv.send({ t: 'watch' });
     const overview = await until(() => tv.heard.find((m) => m.t === 'overview'));
-    assert.deepEqual(overview, { t: 'overview', phase: 'lobby', left: 0, moulds: 0, unseen: false, sabotage: null });
+    assert.deepEqual(overview, { t: 'overview', phase: 'lobby', left: 0, mode: 'classic', moulds: 0, unseen: false, sabotage: null });
     const roster = await until(() => phone.heard.findLast((m) => m.t === 'roster' && m.tv));
     assert.equal(roster.players.length, 1, 'la télé n’est pas un joueur');
 

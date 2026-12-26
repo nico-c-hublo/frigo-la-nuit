@@ -16,6 +16,8 @@ const GIVE_UP_MS = 30_000; // no walk takes that long: something is wrong with t
 const TRAIL_MS = 25_000; // how long a mould remembers where it saw someone
 const AVOID_MS = 6000; // how long a mould keeps away from the body it left…
 const AVOID = 13 * TILE; // … and how far
+const GROUP = 3.2 * TILE; // two people that close: the one who is contaminated will not know which of us it was
+const PATIENCE_MS = 15_000; // after which the source settles for someone on their own
 const CLOSE_REACH = 35; // units: objects cannot be approached much closer
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -73,7 +75,7 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
 
   function findUrgent() {
     if (self.status.ghost) return null;
-    return (isMould() ? temptation() : alarm()) ?? repair();
+    return (!isMould() ? alarm() : self.isSpreading ? closeness() : temptation()) ?? repair();
   }
 
   /** The healthy: a body, or an attack they saw. */
@@ -116,6 +118,20 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     return { kind: 'hunt', target: prey.id, why, goal: prey };
   }
 
+  /** The source, in the contamination mode: someone in company, because a crowd hides it. */
+  function closeness() {
+    const { source, marked } = self.status;
+    const t = now();
+    if (source !== self.id || plan?.kind === 'hunt' || t < self.readyAt || t < weighAt) return null;
+    const seen = strangers().filter((p) => !marked.includes(p.id)).sort((a, b) => gap(a, self.me) - gap(b, self.me));
+    if (!seen.length) return null;
+    weighAt = t + 350;
+    const crowded = seen.filter((p) => self.around.some((other) => other.id !== p.id && gap(other, p) < GROUP));
+    const [prey] = crowded.length || t - self.readyAt < PATIENCE_MS ? crowded : seen;
+    if (!prey || !dice.chance(0.5 * temper.bold)) return null;
+    return { kind: 'hunt', target: prey.id, why: crowded.length ? 'dans un groupe, personne ne saura que c’est lui' : 'il n’a trouvé aucun groupe', goal: prey };
+  }
+
   /** Some go, the others carry on: nobody knows who else is going, but the closer, the likelier. */
   function repair() {
     const { sabotage, mould } = self.status;
@@ -147,7 +163,8 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
       return;
     }
     plot ??= { kind: dice.pick(Object.keys(SABOTAGES)), at: t + dice.between(1000, 9000) };
-    if (t < plot.at || (plot.kind === 'light' && self.readyAt - t > 4000)) return;
+    const isWaiting = self.readyAt !== Infinity && self.readyAt - t > 4000;
+    if (t < plot.at || (plot.kind === 'light' && isWaiting)) return;
     think('sabotage', { target: plot.kind, why: plot.kind === 'light' ? 'il va pouvoir attaquer dans le noir' : 'pour séparer les autres' });
     send({ t: 'sabotage', id: plot.kind });
     plot = null;
@@ -256,6 +273,22 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
     hands.walkTo(prey);
   }
 
+  /** In the contamination mode: catches up with them, then does not let go until it is done. */
+  function stayClose() {
+    const t = now();
+    const prey = self.around.find((p) => p.id === plan.target);
+    if (prey) plan.seenAt = t;
+    const isLost = !prey && t - (plan.seenAt ?? plan.since) > 1500;
+    const isDone = plan.askedAt && t - plan.askedAt > 400 && !self.status.contact;
+    if (isLost || isDone || t - plan.since > 12_000) return drop(300);
+    if (!prey) return;
+    if (gap(prey, self.me) > KILL_RANGE - 6 || !canSee(self.me, prey)) return hands.walkTo(prey);
+    hands.stop();
+    if (plan.askedAt) return;
+    plan.askedAt = t;
+    send({ t: 'kill', id: prey.id });
+  }
+
   /** The reason for the plan is gone. */
   function isOutdated() {
     const { sabotage, ice } = self.status;
@@ -289,7 +322,7 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
         if (!hasJustStruck() && dice.chance(0.18)) restUntil = t + dice.about(700, 0.5); // hesitates
         return;
       }
-      if (plan.kind === 'hunt') return hunt();
+      if (plan.kind === 'hunt') return self.isSpreading ? stayClose() : hunt();
       if (plan.workUntil) {
         if (t < plan.workUntil) return;
         send({ t: 'done', id: plan.target });

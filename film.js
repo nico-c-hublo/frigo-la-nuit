@@ -2,10 +2,10 @@
 // who the mould is. Meetings are left out: only what happened in the fridge, and what each meeting decided.
 const EVERY = 4; // ticks of the server: five pictures per second
 const MOST = 6000; // pictures: twenty minutes. Beyond, one out of two is dropped
-const TOLD = new Set(['kill', 'sabotage', 'repaired', 'shut', 'report', 'bell', 'verdict', 'end']);
+const TOLD = new Set(['kill', 'infect', 'turn', 'sabotage', 'repaired', 'shut', 'report', 'bell', 'ring', 'verdict', 'end']);
 
 export class Film {
-  /** The last round to have ended, or null: {step, players, frames, events}, see `event` and `frame`. */
+  /** The last round to have ended, or null: {step, mode, players, frames, events}, see `event` and `frame`. */
   last = null;
   #reel = null;
   #every = EVERY;
@@ -22,7 +22,7 @@ export class Film {
       this.#every = EVERY;
       this.#ticks = 0;
       const players = [...this.game.players.values()].map(({ id, name, character, mould }) => ({ id, name, character, mould }));
-      this.#reel = { players, frames: [], events: [] };
+      this.#reel = { mode: data.mode, players, frames: [], events: [] };
     }
     if (!this.#reel || !TOLD.has(kind)) return;
     this.#reel.events.push({ n: this.#reel.frames.length, kind, ...data });

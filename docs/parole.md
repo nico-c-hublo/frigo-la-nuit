@@ -19,6 +19,8 @@ On touche une phrase, puis un joueur ou une pièce. Sur le téléphone, chaque p
 | Où étais-tu… ? | un joueur vivant |
 | Je n'ai rien vu. | rien |
 
+En mode Contamination, « Le corps était… » et « J'ai vu… attaquer ! » disparaissent, puisqu'il n'y a ni corps ni attaque visible. Une phrase les remplace : **« J'ai été contaminé, et … était tout près. »**, à compléter par un joueur. Tout le monde peut la dire, contaminé ou non.
+
 - **Vrai ou faux** : on peut répondre « C'est vrai » ou « C'est faux » à la phrase d'un autre, sauf à une question. Le portrait s'ajoute à côté de la phrase. On peut changer d'avis.
 - **Quand** : pendant la réunion, même après avoir voté. Elle dure toujours 75 s, ou moins si tout le monde a voté.
 - **Qui** : les vivants. Les fantômes lisent.
@@ -51,7 +53,7 @@ Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md]
 - **Le moisi ment le moins possible** : seulement s'il est encore dans la pièce où il a attaqué. Il se dit alors dans une autre, si possible une où il n'a croisé personne. Si quelqu'un dit l'avoir vu là où il a attaqué, il se tait. Il ne parle ni de sa victime, ni de son complice, et accuse celui qui paraît le plus suspect.
 - Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux, ou dont ils savent quelque chose.
 - **Une phrase à la fois.** Après une phrase, d'un humain ou d'un bot, ils se taisent au moins 2,5 s, le temps de la lire. L'endroit du corps, une attaque vue et la réponse à « Où étais-tu ? » passent d'abord, puis ceux qui ont le moins parlé. Il arrive, environ deux fois sur cent, que deux bots se lancent en même temps.
-- **Ils ne répètent pas.** Celui qui allait dire la même chose répond « C'est vrai ». Pour confirmer ce que dit un autre, une seule voix suffit ; pour démentir, chacune compte.
+- **Ils ne répètent pas.** Celui qui allait dire la même chose répond « C'est vrai », sauf s'il parle de lui : où il était, ou près de qui il a été contaminé. Pour confirmer ce que dit un autre, une seule voix suffit ; pour démentir, chacune compte.
 - **Ils gardent la fin pour les soupçons**, puis votent : vers 30 s à quatre survivants, 50 s à neuf. Ce qu'ils n'ont pas eu le temps de dire est oublié.
 - **Ils écoutent.** Ils demandent où il était à celui qu'ils soupçonnent, disent qui ils soupçonnent, puis votent. Voir [bots.md](bots.md).
 
@@ -80,7 +82,7 @@ Les moisis ne gagnent ni plus ni moins souvent : chiffres dans [bots.md](bots.md
 
 ## Dans le code
 
-- `shared/speech.js` : les phrases. En ajouter une ici suffit pour qu'elle s'affiche et se dise ; il reste à décider si les bots s'en servent.
+- `shared/speech.js` : les phrases. `mode` réserve une phrase à un seul mode de jeu. En ajouter une ici suffit pour qu'elle s'affiche et se dise ; il reste à décider si les bots s'en servent.
 - `shared/memory.js` : l'aide-mémoire. Il reste chez le joueur, le serveur n'en sait rien. Les bots ont le même.
 - `game.js` : `say` et `answer`, qui font respecter les règles.
 - `shared/rules.js` : `SAY_EACH` et `SAY_GAP_MS`.

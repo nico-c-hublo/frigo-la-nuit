@@ -81,9 +81,10 @@ export async function createRenderer(canvas) {
 
   function drawCharacter(player, targeted, set) {
     if (targeted) drawRing(player.x, player.y, 15, TARGET);
+    const { marked, learning } = player;
     const over = player.ice ? (to, warp) => drawIce(to, warp, set) : undefined;
     const isGhost = player.look === LOOK.ghost;
-    cast.draw(ctx, player, { alpha: isGhost ? 0.75 * player.alpha : player.alpha, reflection: set.mirror ? REFLECTION : 0, also: { over } });
+    cast.draw(ctx, player, { alpha: isGhost ? 0.75 * player.alpha : player.alpha, reflection: set.mirror ? REFLECTION : 0, also: { over, marked, learning } });
   }
 
   /** Held against the belly: it leaps with whoever carries it. */
@@ -148,14 +149,15 @@ export async function createRenderer(canvas) {
   }
 
   /**
-   * `players` are {id, character, name, x, y, facing, moving, look, ice, alpha, self}, `bodies` {id, character, x, y},
+   * `players` are {id, character, name, x, y, facing, moving, look, ice, alpha, self, marked, learning}, `bodies` {id, character, x, y},
    * `markers` {id, at, x, y, top, near, urgent}: the tasks left to do, and the repairs.
    * `overview`: null, or {left, top, right, bottom} to show the whole map there instead.
    * `radius` is how far the camera sees, or null when nothing is hidden.
+   * `spread`: whom we are contaminating, {to: id, u, after}, or null.
    * `dark` turns the light of the fridge off, `temperature` is what its display says.
    * Returns a function that gives the pixels of a place in the fridge, on this picture.
    */
-  function draw({ players: everyone, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, dark, temperature, now }) {
+  function draw({ players: everyone, bodies, markers, camera, radius, targetId, reportId, spread, stick, reach, overview, dark, temperature, now }) {
     const players = cast.update(everyone, bodies, now / 1000);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = NIGHT;
@@ -239,6 +241,8 @@ export async function createRenderer(canvas) {
     }));
     // Lowest on screen is drawn last, so it passes in front.
     for (const thing of [...standing, ...inFront].sort((a, b) => a.y - b.y)) thing.paint();
+    const [from, to] = [players.find((p) => p.self), spread && players.find((p) => p.id === spread.to)];
+    if (from && to) cast.drawSpread(ctx, from, to, spread);
     for (const marker of markers) drawMarker(marker, now);
     for (const player of players) drawName(player, player.id === targetId);
     ctx.restore();

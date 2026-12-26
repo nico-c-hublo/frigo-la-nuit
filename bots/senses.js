@@ -28,7 +28,7 @@ export function createSenses({ now, dice, temper }) {
       return {
         me: seen.find((p) => p.id === id),
         around: seen
-          .filter((p) => p.id !== id && p.look !== LOOK.ghost && notices(`player ${p.id}`, PLAYER_MS, busy))
+          .filter((p) => p.id !== id && ![LOOK.ghost, LOOK.frozen].includes(p.look) && notices(`player ${p.id}`, PLAYER_MS, busy))
           .map((p) => ({ id: p.id, x: p.x, y: p.y, attacking: p.look === LOOK.attacking && notices(`attack ${p.id}`, ATTACK_MS, busy) })),
         bodies: bodies
           .map(([body, character, x, y]) => ({ id: body, character, x, y }))

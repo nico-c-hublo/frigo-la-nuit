@@ -58,23 +58,33 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 - **L'interface en dessins, à essayer avec un enfant de 6 ans.** Elle n'a été vue que par nous. À regarder sans rien lui expliquer : trouve-t-il les deux boutons, suit-il la flèche, comprend-il chaque mini-jeu avec la seule main qui montre, se sert-il des dessins en réunion ?
 - **La règle « sans témoin », à comparer sur de vraies parties** : jouer plusieurs soirées de chaque façon avec `npm run dashboard`, puis lire `npm run stats`, qui les compte à part. Entre bots, elle ne change presque rien (voir plus haut), parce qu'ils attaquent déjà rarement devant quelqu'un.
 - **Les sons de la télé, à essayer en jouant** : ils ont été choisis sur une page d'écoute, pas pendant une partie. Quoi écouter, et comment les changer : [sons.md](sons.md). Ensuite, peut-être une voix pour ceux qui ne lisent pas encore.
-- **Un mode contamination**, à côté du mode classique : voir plus bas.
+- **Le mode Contamination, à essayer entre humains** : voir plus bas.
 - Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. Le silence de 2,5 s que laissent les bots après chaque phrase (`READ_MS` dans `bots/meeting.js`) aussi : suffit-il à un enfant, est-il trop long pour un fantôme qui regarde ? À voir aussi : sur un petit téléphone (360 × 640), pendant qu'on choisit une pièce, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.
 
-## Le mode contamination, à l'essai
+## Le mode Contamination
 
-Proposition du 26 décembre 2026, essayée avec une maquette et des bots. Rien n'est dans le jeu.
+Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../README.md#le-mode-contamination). **Personne n'y a encore joué** : tout ce qui suit vient de parties entre bots.
 
-- **Les règles** : une seule souche, la même toute la partie, contamine en restant près de quelqu'un. La victime l'apprend 20 à 50 s plus tard, sans savoir par qui, et change de camp après la réunion suivante. Le vote envoie au congélateur pour une nuit. Les sains gagnent en y envoyant la souche, ou si le frigo est froid au bout de quatre nuits de 60 s.
-- **Remplacer simplement « éliminer » par « contaminer » ne marche pas** : les moisis gagnent presque toujours.
-- **Avec ces règles, un équilibre existe** : 37, 28, 61, 54, 61 et 70 % de victoires des moisis à 4, 5, 6, 7, 8 et 10 joueurs (120 parties par case, marge de 9 points environ). Il reste un saut entre 5 et 6 joueurs.
-- **Se faire soigner par un autre joueur casse la tension** si c'est sans limite : moins de 20 %. Avec un soin par nuit pour toute la table : 14, 35 et 28 % à 5, 7 et 10 joueurs.
-- **La foule protège la souche**, alors que le moisi du mode classique cherche les joueurs isolés.
-- **Ses animations sont prêtes**, dans les trois styles : contaminer, l'apprendre, changer de camp, passer la nuit au congélateur. Elles sont dans `maquettes/animations/contamination.js`. Elles supposent que la souche voit qui elle a déjà contaminé : à décider.
-- **À prendre avec prudence** : les bots oublient un contact sur trois, se taisent parfois et mentent souvent. Ce sont des suppositions, et l'équilibre en dépend beaucoup.
+| | 4 joueurs | 5 | 6 | 7 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| Moisis gagnants | 32 % | 27 % | 38 % | 50 % | 47 % | 53 % |
+| Contaminations par partie | 1,9 | 2,5 | 3,3 | 4,2 | 4,8 | 6,1 |
+| dont devenus moisis | 0,4 | 0,8 | 1,4 | 2,0 | 2,5 | 3,2 |
+| Votes qui congèlent la souche | 19 % | 17 % | 11 % | 7 % | 6 % | 5 % |
+| Durée d'une réunion | 33 s | 37 s | 41 s | 46 s | 50 s | 58 s |
+| Durée médiane d'une partie | 6 min 47 | 7 min 04 | 7 min 21 | 7 min 39 | 7 min 55 | 8 min 28 |
+
+300 parties par case (`npm run bench -- 4,5,6,7,8,10 --mode=contamination --rounds=300`), soit une marge de 5 à 6 points sur les victoires.
+
+- **Équilibré à partir de 7, trop dur pour la souche en dessous**, surtout à 4 et 5. Leviers, tous dans `shared/rules.js` : `CONTACT_MS`, `SPREAD_COOLDOWN_MS`, `LEARN_MS`, `NIGHTS`, `COLD_SHARE`. À décider après des parties entre humains.
+- **L'équilibre dépend beaucoup de ce que retiennent les joueurs.** Les bots oublient un contact sur trois environ, se taisent quatre fois sur dix et mentent souvent quand ils sont moisis. Ce sont des suppositions.
+- **Un contaminé sait qu'il va changer de camp.** Un humain pourrait commencer à aider les moisis avant l'heure, en se taisant ou en accusant quelqu'un d'autre. Les bots ne le font pas. À observer en premier.
+- **La foule protège la souche**, alors que le moisi du mode Classique cherche les joueurs isolés.
+- **Pistes écartées par la maquette** : remplacer simplement « éliminer » par « contaminer » (les moisis gagnent presque toujours), et se faire soigner par un autre joueur sans limite (ils gagnent moins de 20 % des parties).
+- **À regarder pendant une vraie partie** : comprend-on sans lire qu'on est contaminé, puis qu'on a changé de camp ? S'ennuie-t-on pendant une nuit au congélateur ? Quatre nuits, est-ce trop long pour un enfant ? Se penche-t-on sur l'écran du voisin quand le petit moisi apparaît ?
 
 ## Outils
 
