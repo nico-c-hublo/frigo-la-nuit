@@ -144,6 +144,10 @@
 #task-done .icon { display: block; width: 48px; height: 48px; }
 #notice-strips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #notice-strips .strip .icon:has(+ .icon) { margin: 0; }
+/* With accomplices, there is one more: they have to fit on a small phone, and so does the name below. */
+#notice-strips:has(> .strip:nth-child(4)) { gap: 6px; }
+#notice-strips:has(> .strip:nth-child(4)) .strip { padding: 3px 10px; }
+#notice-strips:has(> .strip:nth-child(4)) .strip > * { width: 34px; height: 36px; }
 
 .room-tile { display: inline-grid; flex: none; place-items: center; width: 40px; height: 36px; border: 2px solid var(--ink); border-radius: 9px; }
 .room-tile img { width: 28px; height: 28px; object-fit: contain; }
@@ -228,6 +232,7 @@
   #toast { top: 40%; }
   #notice-strips .strip { padding: 3px 10px; }
   #notice-strips .strip > * { width: 34px; height: 36px; }
+  #notice:has(#notice-strips > .strip:nth-child(4)) .scene { height: 36vh; }
   #meeting h2 img, #meeting h2 .icon { width: 34px; height: 36px; }
   #meeting-bars { order: 1; grid-template-columns: 1fr 1fr; gap: 24px; }
   #meeting-repairs { flex-basis: auto; }

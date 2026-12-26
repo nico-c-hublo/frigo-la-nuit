@@ -14,8 +14,9 @@ export const REST_MS = 1_000; // after an attack, their button does nothing: a s
 // The contamination mode
 export const NIGHTS = 4;
 export const NIGHT_MS = 60_000; // then the egg timer calls everyone
-export const CONTACT_MS = 3_000; // how long the source has to stay close
-export const SPREAD_COOLDOWN_MS = 12_000; // after each contamination
+export const CONTACT_MS = 3_000; // how long one has to stay close to contaminate
+export const SPREAD_COOLDOWN_MS = 12_000; // for the source, after each contamination
+export const TURNED_COOLDOWN_MS = 25_000; // for those it has won over, who contaminate too: also at the start of each night
 export const LEARN_MS = [20_000, 50_000]; // when one learns to be contaminated, at the earliest and at the latest
 export const COLD_SHARE = 0.95; // of the tasks of all but the source: enough to reach 4 °C
 

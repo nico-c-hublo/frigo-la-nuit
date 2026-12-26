@@ -1,7 +1,7 @@
 // What the phone shows while we walk around, without a sentence: who we are, what is left to do and which way,
 // and two buttons. What the buttons do is decided in shared/nearby.js; here they are only drawn.
 import { MODES } from '/shared/modes.js';
-import { BELL_DELAY_MS, COLD, CONTACT_MS, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, NIGHT_MS, SABOTAGE_MS, SPREAD_COOLDOWN_MS, WARM } from '/shared/rules.js';
+import { BELL_DELAY_MS, COLD, CONTACT_MS, COOLDOWN_MS, DOOR_WARMS_MS, ICE_MS, MIN_PLAYERS, NIGHT_MS, SABOTAGE_MS, SPREAD_COOLDOWN_MS, TURNED_COOLDOWN_MS, WARM } from '/shared/rules.js';
 import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { ICE, TASKS } from '/shared/tasks.js';
 import { icon } from './icons.js';
@@ -227,7 +227,7 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
   // --- The two buttons
 
   let changedAt = 0;
-  function showPerson({ status, now, roster, bodies, person }) {
+  function showPerson({ me, status, now, roster, bodies, person }) {
     const button = $('person');
     const does = person?.does ?? 'none';
     const seen = does !== 'alarm' && person?.watchers.length > 0;
@@ -246,7 +246,8 @@ export function createHud({ onPerson, onThing, onMap, onStart, onMode, onRule, o
     );
     const isHunting = status.phase === 'play' && status.mould && !status.ghost && !status.frozen && status.readyAt !== Infinity;
     button.toggleAttribute('data-hunting', isHunting);
-    const charge = 1 - clamp((status.readyAt - now) / (isSpreading ? SPREAD_COOLDOWN_MS : COOLDOWN_MS), 0, 1);
+    const cooldown = !isSpreading ? COOLDOWN_MS : status.source === me.id ? SPREAD_COOLDOWN_MS : TURNED_COOLDOWN_MS;
+    const charge = 1 - clamp((status.readyAt - now) / cooldown, 0, 1);
     if (isHunting) button.style.setProperty('--charge', does === 'stay' ? clamp((now - status.contactAt) / CONTACT_MS, 0, 1) : charge);
     const name = person && !body ? nameOf(roster, person.id) : '';
     label(button, { none: 'Personne à côté', wave: `Faire coucou à ${name}`, bite: `${isSpreading ? 'Contaminer' : 'Éliminer'} ${name}`, stay: `Reste près de ${name}`, alarm: 'Donner l’alerte' }[does]);

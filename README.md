@@ -91,14 +91,14 @@ Le mode se choisit au salon, sur la télé ou sur un téléphone, et reste le m�
 
 ### Le mode Contamination
 
-Personne n'est éliminé. Un seul moisi au départ, **la souche**, contamine les autres un par un. Les missions, les sabotages et les phrases des réunions sont ceux du mode Classique ; le reste change.
+Personne n'est éliminé. Un seul moisi au départ, **la souche**, contamine les autres, qui finissent par contaminer à leur tour. Les missions, les sabotages et les phrases des réunions sont ceux du mode Classique ; le reste change.
 
-- **Contaminer** : la souche choisit un joueur proche et reste 3 secondes près de lui. Rien ne le montre, ni à lui ni aux autres. Elle seule voit qui elle a déjà contaminé, et doit attendre 12 secondes avant le suivant.
+- **Contaminer** : la souche choisit un joueur proche et reste 3 secondes près de lui. Rien ne le montre, ni à lui ni aux autres. Seuls les moisis voient qui est contaminé. La souche doit attendre 12 secondes avant le suivant.
 - **L'apprendre** : 20 à 50 secondes plus tard, la victime apprend qu'elle est contaminée, sans savoir par qui. À elle de se rappeler qui était là.
-- **Changer de camp** : si elle le sait déjà, elle devient moisie après la réunion suivante, jusqu'à la fin de la partie. Elle apprend alors qui est la souche, et peut saboter et mentir pour elle, mais pas contaminer.
+- **Changer de camp** : si elle le sait déjà, elle devient moisie après la réunion suivante, jusqu'à la fin de la partie. Elle apprend alors qui est la souche, et peut saboter, mentir pour elle et contaminer à son tour, mais toutes les 25 secondes seulement.
 - **Quatre nuits de 60 secondes** : le minuteur sonne tout seul à la fin de chacune, et tout le monde se réunit. Personne d'autre ne peut convoquer de réunion.
 - **Le vote envoie au congélateur pour une nuit**, dans un bloc de glace que tout le monde peut voir. Le froid guérit un contaminé qui n'a pas encore changé de camp. Le jeu dit si c'était la souche, jamais si c'était un autre moisi.
-- **Les sains gagnent** en envoyant la souche au congélateur, ou si le frigo est à 4 °C au matin, après la quatrième nuit. Les missions faites avant de changer de camp comptent toujours.
+- **Les sains gagnent** en envoyant la souche au congélateur, même si d'autres contaminent encore, ou si le frigo est à 4 °C au matin, après la quatrième nuit. Les missions faites avant de changer de camp comptent toujours.
 - **Les moisis gagnent** si le frigo est encore trop chaud au matin, ou si tout le monde a moisi.
 - La règle « sans témoin » n'existe pas dans ce mode : contaminer ne se voit jamais.
 

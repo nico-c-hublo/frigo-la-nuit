@@ -194,7 +194,7 @@ export class Recording {
       return {
         ...who,
         mould: this.isMould(id, at),
-        spreads: who.mould, // or attacks: those who have turned do not
+        isSource: this.mode === 'contamination' && who.mould,
         sick: own.germs.some((g) => g.at <= at && at < g.to),
         frozen: look === LOOK.frozen,
         x,

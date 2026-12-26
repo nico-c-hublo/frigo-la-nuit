@@ -285,7 +285,7 @@ test('une partie du mode Contamination se relit : qui était moisi, et depuis qu
   const at = (time) => recording.stateAt(time).players.find((p) => p.id === turn.who);
   assert.ok(turn);
   assert.deepEqual([at(turn.at - 1000).mould, at(turn.at - 1000).sick], [false, true]);
-  assert.deepEqual([at(turn.at + 1000).mould, at(turn.at + 1000).sick, at(turn.at + 1000).spreads], [true, false, false]);
+  assert.deepEqual([at(turn.at + 1000).mould, at(turn.at + 1000).sick, at(turn.at + 1000).isSource], [true, false, false]);
   for (const entry of recording.entries) {
     const { title, detail = '' } = describe(entry, recording);
     assert.ok(title && !/undefined|null/.test(title + detail), `${entry.kind} : ${title}`);

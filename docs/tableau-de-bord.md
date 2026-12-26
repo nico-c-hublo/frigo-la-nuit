@@ -23,7 +23,7 @@ Puis ouvrir http://localhost:3001. Le port doit être le même des deux côtés 
 - **À droite**, le journal, du plus récent au plus ancien : les événements du jeu, ce qui se dit en réunion, les mensonges qu'un bot prépare, les décisions des bots avec leur raison et les choix qu'ils avaient, les messages du serveur, et les demandes que les règles ont ignorées sans rien dire au joueur.
 - **En bas**, la frise : une ligne par joueur, avec ses missions, ses chasses et ses déplacements. Le fond rouge marque les sabotages.
 
-En mode Contamination, un trait vert relie sur la frise la souche à celui qu'elle contamine, et la carte de chaque joueur dit s'il est la souche, contaminé, moisi ou au congélateur.
+En mode Contamination, un trait vert relie sur la frise celui qui contamine à sa victime, et la carte de chaque joueur dit s'il est la souche, contaminé, moisi ou au congélateur.
 
 Quand plusieurs personnages sont exactement au même endroit, la carte les dessine côte à côte pour qu'on les voie tous.
 

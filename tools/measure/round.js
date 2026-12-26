@@ -27,6 +27,7 @@ export function createTally(isMould) {
     gaps: [], // between a sentence and the one before it, whoever said them
     answers: 0, // « C’est vrai » and « C’est faux »
     infected: 0,
+    passedOn: 0, // … by someone who had been contaminated themselves
     turned: 0,
     sabotages: 0,
     works: 0, // tasks begun
@@ -45,7 +46,10 @@ export function createTally(isMould) {
 
   const EVENTS = {
     start: (at, { mode = 'classic' }) => (round.mode = mode),
-    infect: () => (round.infected += 1),
+    infect(at, { who }) {
+      round.infected += 1;
+      if (turned.has(who)) round.passedOn += 1;
+    },
     turn(at, { who }) {
       round.turned += 1;
       turned.add(who);
@@ -152,7 +156,7 @@ export function summary(rounds) {
     'par missions': isFew ? `${byTasks} sur ${over.length}` : `${share(byTasks, over.length)} %`,
     'durée médiane': over.length ? `${Math.round(median(over.map((r) => r.duration)) / 1000)} s` : '–',
     ...(isSpreading
-      ? { contaminations: each((r) => r.infected), 'dont devenus moisis': each((r) => r.turned) }
+      ? { contaminations: each((r) => r.infected), 'dont par un converti': each((r) => r.passedOn), 'dont devenus moisis': each((r) => r.turned) }
       : { éliminations: each((r) => r.kills), 'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %` }),
     réunions: each((r) => r.meetings),
     ...(!isSpreading && { 'sans aucune réunion': isFew ? `${quiet} sur ${rounds.length}` : `${share(quiet, rounds.length)} %` }),

@@ -148,7 +148,7 @@ function refresh() {
   document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
   document.body.toggleAttribute('data-open', sabotage?.kind === 'door');
   if (night) {
-    setText($('tv-play-text'), `Une souche contamine ceux qui restent près d’elle. Envoyez-la au congélateur, ou refroidissez le frigo : ${COLD} °C au matin. La température est relevée à chaque réunion.`);
+    setText($('tv-play-text'), `Une souche contamine ceux qui restent près d’elle, et ils finissent par contaminer aussi. C’est elle qu’il faut envoyer au congélateur. Sinon, refroidissez le frigo : ${COLD} °C au matin. La température est relevée à chaque réunion.`);
   } else {
     setText($('tv-play-title'), `Objectif : ${COLD} °C`);
     setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. ${unseen ? 'Pas d’attaque devant témoin ! ' : ''}La température est relevée à chaque réunion.`);

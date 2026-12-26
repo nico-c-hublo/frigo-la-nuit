@@ -197,7 +197,7 @@ export function createMap(canvas, stamp, onSelect) {
       ctx.stroke();
     };
     if (player.sick) ring(MOULD, 1, 0.05);
-    if (player.mould && player.spreads && !player.ghost && !player.frozen && playing) {
+    if (player.mould && !player.ghost && !player.frozen && playing) {
       ring('rgb(16 36 46 / 0.25)');
       ring(player.cooldown ? MOULD : DANGER, 1 - Math.min(1, player.cooldown / COOLDOWN_MS));
     }
