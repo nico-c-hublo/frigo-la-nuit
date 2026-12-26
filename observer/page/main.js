@@ -1,6 +1,7 @@
 import { COLD, WARM } from '/shared/rules.js';
 import { createJournal, picture } from './journal.js';
-import { createMap, createStamps, loadImages } from './map.js';
+import { createStamps, loadImages } from '/stamps.js';
+import { createMap } from './map.js';
 import { createCards } from './players.js';
 import { Recording } from './recording.js';
 import { createTimeline } from './timeline.js';

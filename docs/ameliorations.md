@@ -50,7 +50,10 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
 ## Prochaines étapes du jeu
 
-- **Un écran TV**, pour jouer en famille dans le salon : le jeu tourne sur un ordinateur branché à la télé, qui montre le QR code, les alarmes, la réunion, puis le film de la partie. C'est un écran en plus, pas un mode : il doit servir à toutes les règles. Il ne montre que ce qu'un moisi peut voir aussi.
+- **L'écran TV, à essayer en famille.** Il existe (page `/tv`), mais n'a été vu qu'avec des bots, sur un écran d'ordinateur. À regarder : se lit-il depuis le canapé, les phrases affichées aident-elles ou coupent-elles la conversation, le film est-il trop long (35 s, plus les ralentis et les pauses) ?
+- **Ensuite, si la soirée est bonne** : une caméra du frigo qui montre une pièce de temps en temps, et des indices à la télé. Les deux changent l'équilibre, puisque les moisis les voient aussi.
+- **Côte à côte sur un canapé, un coup d'œil suffit** : le téléphone d'un moisi affiche « Moisi » en vert et le bouton « Éliminer » en permanence. Il faudrait un affichage plus discret, au moins quand une télé est branchée.
+- **Les sons, dans une session à part** : le jeu est muet, et l'alarme ou le début d'une réunion se remarquent mal quand chacun regarde son téléphone. Ce qui manque, les pièges et les choix à faire : [sons.md](sons.md).
 - **Un mode contamination**, à côté du mode classique : voir plus bas.
 - Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640) à dix, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).

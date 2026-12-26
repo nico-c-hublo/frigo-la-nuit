@@ -23,6 +23,7 @@ export const DOOR_SHUTS_MS = 60_000; // …until it closes by itself: a round mu
 
 export const MEETING_MS = 75_000; // cut short once everyone has voted
 export const VERDICT_MS = 9_500;
+export const VOTES_SHOWN_MS = 4_000; // of which: who voted for whom, before what it leads to
 export const BLANK = 0; // a vote against nobody
 export const SAY_EACH = 5; // sentences per meeting; answering « Où étais-tu ? » is free
 export const SAY_GAP_MS = 2_000; // between two sentences

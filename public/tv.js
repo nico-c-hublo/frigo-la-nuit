@@ -1,0 +1,220 @@
+// The screen for the whole room: how to come in, the fridge from the outside while a round is on, the meetings,
+// then the film. It is only told what everyone may know, moulds included; the film comes once the round is over.
+import { shortName } from '/shared/map.js';
+import { COLD, MIN_PLAYERS } from '/shared/rules.js';
+import { PLACES, SABOTAGES } from '/shared/sabotage.js';
+import { createInvitation } from './invitation.js';
+import { connect } from './net.js';
+import { createStamps, loadImages } from './stamps.js';
+import { binOf, degrees, names, picture, tellResult, tellVerdict } from './tell.js';
+import { createFilm } from './tv/film.js';
+import { createMeeting } from './tv/meeting.js';
+
+const RESULT_SHOWN_MS = 6000; // then the film
+const STORY = 7; // events that fit beside the map
+
+const $ = (id) => document.getElementById(id);
+const setText = (node, text) => node.textContent !== text && (node.textContent = text);
+
+const invitation = createInvitation();
+const meeting = createMeeting();
+let overview = { phase: 'lobby', sabotage: null };
+let roster = [];
+let version = null; // of the server this page came from
+let endsAt = 0; // of the meeting
+let warmsAt = null; // when the open door undoes a task
+let reel = null; // the last film received
+let filmTimer = null; // set while the result is shown
+
+// --- Which screen
+
+const SCREENS = { lobby: 'tv-lobby', play: 'tv-play', meeting: 'tv-meeting', notice: 'tv-notice', film: 'tv-film' };
+
+function show(name) {
+  document.body.dataset.screen = name;
+  for (const [screen, id] of Object.entries(SCREENS)) {
+    if (screen !== name) $(id).hidden = true;
+    else if (screen !== 'meeting') $(id).hidden = false; // tv/meeting.js opens its own, once it is filled
+  }
+  $('tv-skip').hidden = name !== 'film';
+  $('tv-replay').hidden = name !== 'lobby' || !reel;
+}
+
+function showNotice({ art, title, text, tone }) {
+  $('tv-notice-art').replaceChildren(...art);
+  $('tv-notice-title').textContent = title;
+  $('tv-notice-text').textContent = text;
+  $('tv-notice').dataset.tone = tone;
+  show('notice');
+}
+
+// --- The film
+
+const film = createFilm({
+  canvas: $('tv-map'),
+  stamp: createStamps(await loadImages()),
+  onTell({ text, tone, faces }) {
+    const item = document.createElement('li');
+    item.dataset.tone = tone;
+    item.append(...faces.filter(Boolean).map((name) => picture(name)), text);
+    $('tv-story').append(item);
+    while ($('tv-story').children.length > STORY) $('tv-story').firstChild.remove();
+  },
+  onHalt(told) {
+    $('tv-card').hidden = !told;
+    if (!told) return;
+    $('tv-card').replaceChildren(
+      ...told.map(({ text, tone, faces }) => {
+        const line = document.createElement('p');
+        line.dataset.tone = tone;
+        line.append(...faces.filter(Boolean).map((name) => picture(name)), text);
+        return line;
+      }),
+    );
+  },
+  onEnd: () => (filmTimer = setTimeout(leaveFilm, 2500)),
+});
+
+function playFilm() {
+  clearTimeout(filmTimer);
+  filmTimer = null;
+  if (!reel) return leaveFilm();
+  const moulds = reel.players.filter((p) => p.mould);
+  $('tv-story').replaceChildren();
+  $('tv-card').hidden = true;
+  $('tv-cast').replaceChildren(
+    ...moulds.map((p) => picture(`${p.character}-mould`)),
+    `${moulds.length > 1 ? 'Les moisis' : 'Le moisi'} : ${names(moulds.map((p) => p.name))}`,
+  );
+  show('film');
+  film.play(reel);
+}
+
+function leaveFilm() {
+  clearTimeout(filmTimer);
+  filmTimer = null;
+  film.stop();
+  if (overview.phase === 'lobby' || overview.phase === 'over') show('lobby');
+}
+const isFilmOn = () => filmTimer !== null || film.isRunning;
+
+// --- What the server says
+
+function changePhase(before) {
+  const { phase } = overview;
+  // A new round does not wait for the end of the film of the last one.
+  if (phase !== 'over' && phase !== 'lobby') {
+    clearTimeout(filmTimer);
+    filmTimer = null;
+    film.stop();
+  }
+  if (phase !== 'verdict') meeting.hide();
+  if (phase === 'play') show('play');
+  else if (phase === 'meeting' || (phase === 'verdict' && before !== 'meeting')) show('meeting');
+  else if (phase === 'over') {
+    showNotice({ art: overview.result.moulds.map((m) => picture(`${m.character}-mould`)), ...tellResult(overview.result) });
+    filmTimer = setTimeout(playFilm, RESULT_SHOWN_MS);
+  } else if (phase === 'lobby' && !isFilmOn()) show('lobby');
+}
+
+function showVerdict(verdict) {
+  showNotice({ art: verdict.ejected === null ? [] : [binOf(verdict.character)], ...tellVerdict(verdict) });
+}
+
+function refresh() {
+  const { phase, sabotage, moulds } = overview;
+  if (phase === 'meeting' || phase === 'verdict') {
+    if (document.body.dataset.screen === 'meeting') meeting.show(overview, roster, () => showVerdict(overview.meeting.verdict));
+  }
+  // The fridge from the outside: what everyone hears about anyway.
+  document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
+  document.body.toggleAttribute('data-open', sabotage?.kind === 'door');
+  setText($('tv-play-title'), `Objectif : ${COLD} °C`);
+  setText($('tv-play-text'), `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. La température est relevée à chaque réunion.`);
+  $('tv-alarm').hidden = !sabotage;
+  if (sabotage) {
+    const { alarm, places } = SABOTAGES[sabotage.kind];
+    setText($('tv-alarm').querySelector('h2'), alarm);
+    const key = `${sabotage.kind} ${sabotage.held}`;
+    if ($('tv-alarm').dataset.key !== key) {
+      $('tv-alarm').dataset.key = key;
+      $('tv-alarm').querySelector('ul').replaceChildren(
+        ...places.map((place) => {
+          const item = document.createElement('li');
+          const isHeld = sabotage.held.includes(place);
+          item.toggleAttribute('data-held', isHeld);
+          item.textContent = `${PLACES[place].title} : ${isHeld ? 'tenue' : shortName(PLACES[place].room).toLowerCase()}`;
+          return item;
+        }),
+      );
+    }
+  }
+  const missing = MIN_PLAYERS - roster.length;
+  setText(
+    $('tv-ready'),
+    missing > 0 ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.` : 'Tout le monde est là ? Lancez la partie depuis un téléphone.',
+  );
+}
+
+function tick() {
+  const now = performance.now();
+  const { phase } = overview;
+  setText($('tv-clock'), phase === 'meeting' ? `${Math.max(0, Math.ceil((endsAt - now) / 1000))} s` : '');
+  const warning = overview.sabotage && warmsAt !== null ? `Mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s` : '';
+  setText($('tv-alarm').querySelector('p'), warning);
+  $('tv-progress').firstElementChild.style.width = `${100 * film.share}%`;
+  const time = new Date();
+  // Between two rounds the fridge only tells the time.
+  setText($('display'), overview.temperature === undefined ? time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : degrees(overview.temperature));
+  const turn = (id, degreesTurned) => $(id).setAttribute('transform', `rotate(${degreesTurned} 1270 170)`);
+  turn('minutes', time.getMinutes() * 6);
+  turn('hours', (time.getHours() % 12) * 30 + time.getMinutes() / 2);
+}
+setInterval(tick, 200);
+
+const send = connect({
+  hello({ urls, version: running }) {
+    version ??= running;
+    if (version !== running) return location.reload(); // the server was updated: so must the page
+    $('lost').hidden = true;
+    invitation.setUrls(urls);
+    send({ t: 'watch' });
+  },
+  roster(message) {
+    roster = message.players;
+    invitation.showPlayers(message);
+    refresh();
+  },
+  overview(message) {
+    const before = overview.phase;
+    overview = message;
+    endsAt = performance.now() + message.left;
+    warmsAt = message.sabotage?.warms != null ? performance.now() + message.sabotage.warms : null;
+    if (message.phase !== before) changePhase(before);
+    refresh();
+    tick();
+  },
+  film(message) {
+    reel = message;
+  },
+  lost: () => ($('lost').hidden = false),
+});
+
+// --- The computer behind the TV
+
+$('tv-replay').addEventListener('click', playFilm);
+$('tv-skip').addEventListener('click', leaveFilm);
+$('tv-full').addEventListener('click', () => document.documentElement.requestFullscreen?.().catch(() => {}));
+document.addEventListener('fullscreenchange', () => ($('tv-full').hidden = Boolean(document.fullscreenElement)));
+
+let mouseTimer;
+document.addEventListener('pointermove', () => {
+  document.body.dataset.mouse = '';
+  clearTimeout(mouseTimer);
+  mouseTimer = setTimeout(() => delete document.body.dataset.mouse, 3000);
+});
+
+/** A TV that goes to sleep in the middle of a round would spoil it. Browsers allow this on this computer only. */
+const stayAwake = () => document.visibilityState === 'visible' && navigator.wakeLock?.request('screen').catch(() => {});
+document.addEventListener('visibilitychange', stayAwake);
+stayAwake();

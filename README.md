@@ -15,9 +15,23 @@ Il faut Node 26 ou plus récent.
 
 - **Ordinateur** : http://localhost:3000. Flèches ou ZQSD pour bouger, Espace pour attaquer (moisi), E pour faire une mission, réparer, signaler un corps ou convoquer une réunion, M pour la carte. Le moisi sabote depuis la carte.
 - **Téléphone** : même Wi-Fi. Ouvrir http://localhost:3000/qr sur l'ordinateur et viser le QR code avec l'appareil photo, ou taper l'adresse affichée au démarrage. Poser le doigt n'importe où fait apparaître le joystick.
+- **Sur la télé** : brancher l'ordinateur à la télé et y ouvrir http://localhost:3000/tv, en plein écran. Voir plus bas.
 - **Seul ?** `npm run bots -- 5` ajoute cinq personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs : seul le tableau de bord dit qui est humain.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si un téléphone n'arrive pas à ouvrir la page, c'est souvent le pare-feu de l'ordinateur : il doit autoriser Node à recevoir des connexions. Autre port : `PORT=4000 npm start`.
+
+## Sur la télé
+
+![La télé pendant une partie, porte du frigo ouverte](docs/images/tele.jpg)
+
+La page `/tv` est un écran pour toute la pièce. Elle ne joue pas : chacun garde son téléphone.
+
+- **Avant** : le QR code, et qui est arrivé.
+- **Pendant** : le frigo vu de l'extérieur, la dernière température relevée, et les alarmes. Jamais qui est où.
+- **En réunion** : ce qui se dit, qui a voté, le temps qui reste, puis les votes un par un. Tant qu'une télé est branchée, les téléphones laissent ce moment à la télé.
+- **À la fin** : le film de la partie sur le plan du frigo, avec les moisis démasqués. Bouger la souris montre les boutons pour le passer ou le revoir.
+
+À trois ou quatre, des bots peuvent compléter la table : `npm run bots -- 3`.
 
 ## Observer
 
@@ -60,6 +74,7 @@ Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 | Rendre les bots plus humains | [docs/bots.md](docs/bots.md) |
 | Régler les sabotages, ajouter le suivant | [docs/sabotages.md](docs/sabotages.md) |
 | Changer ce qu'on peut dire en réunion | [docs/parole.md](docs/parole.md) |
+| Ajouter les sons, qui manquent encore | [docs/sons.md](docs/sons.md) |
 | Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
 | Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
 

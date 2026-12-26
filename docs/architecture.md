@@ -11,7 +11,10 @@
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
 | `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
-| `public/invite.html`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. |
+| `public/invite.html`, `public/invitation.js`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. L'écran TV reprend la même invitation. |
+| `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine. |
+| `public/tell.js` | Les mots des réunions, du verdict et du résultat, communs aux téléphones et à la télé. |
+| `film.js` | Filme chaque partie, 5 images par seconde. Le film ne sort du serveur qu'une fois la partie finie. |
 | `tools/bots.js` | Connecte les bots au serveur, comme des joueurs. |
 | `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
 | `tools/stats.js` | Le bilan des parties enregistrées dans `logs/`. |
@@ -20,8 +23,9 @@
 
 ## Principes à garder
 
-- **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord.
+- **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord, et au film d'une partie finie.
 - **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner.
+- **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
 - **Le jeu ne juge pas ce qui se dit.** Une phrase fausse passe comme une vraie, et l'aide-mémoire reste dans le navigateur : le serveur ne sait pas ce qu'un joueur a retenu.
 - **Les mini-jeux sont crus sur parole.** Le serveur vérifie qu'on est au bon endroit et qu'on n'a pas fini trop vite, mais pas que le mini-jeu est réussi. Quelqu'un qui bricole son navigateur peut tricher là-dessus.
@@ -35,6 +39,8 @@
 | Vitesse (6 cases par seconde) | `SPEED` dans `shared/movement.js` |
 | Vision, portées, délais, durées, nombre de moisis, réunions, phrases, sabotages | `shared/rules.js` |
 | Nombre de missions, température en direct ou non | `TASKS_EACH` et `LIVE_TEMPERATURE` dans `shared/rules.js` |
+| Temps laissé aux votes sur la télé | `VOTES_SHOWN_MS` dans `shared/rules.js` |
+| Rythme du film, ralentis et pauses | en tête de `public/tv/reel.js` |
 | Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
 | Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
 | Réactions, portées et durées des bots | en tête des fichiers de `bots/` |
@@ -67,15 +73,21 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 | `answer` | « C'est vrai » ou « C'est faux » : `{line, yes}`, avec le rang de la phrase dans la réunion |
 | `sabotage` | saboter : `light` ou `door` |
 | `fix`, `fixed` | commencer à réparer à un endroit ; ampoule changée. La porte n'a pas de `fixed` : le serveur compte les 3 secondes |
+| `watch` | devenir un écran TV : ne prend pas de place dans la partie. Refusé à un joueur |
 | `think` | la décision d'un bot : lue par le tableau de bord, ignorée par le jeu |
 
 | Vers les joueurs | |
 |---|---|
 | `welcome`, `refused` | réponse à `join` |
-| `roster` | la liste publique des joueurs |
+| `roster` | la liste publique des joueurs, et `tv` : un écran est-il branché |
 | `state` | ce que le personnage voit, 20 fois par seconde |
 | `status` | rôle, phase, missions, sabotage en cours, réunion : envoyé quand quelque chose change |
 
+| Vers la télé | |
+|---|---|
+| `overview` | ce que tout le monde peut savoir : phase, température relevée, alarme, réunion, résultat. Envoyé quand quelque chose change |
+| `film` | le film de la dernière partie finie : à la fin d'une partie, ou en se branchant |
+
 ## Tests
 
-`npm test` couvre la carte, les murs, la vision, les règles, les phrases, les bots, le serveur et les enregistrements, et joue des parties entières avec une horloge accélérée. La page du jeu et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.
+`npm test` couvre la carte, les murs, la vision, les règles, les phrases, les bots, le serveur, les enregistrements et le film, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.

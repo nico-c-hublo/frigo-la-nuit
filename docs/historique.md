@@ -2,6 +2,24 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : un écran pour la télé
+
+**But** : jouer en famille dans le salon, avec un ordinateur branché à la télé et un téléphone chacun.
+
+**Fait**
+
+- La page `/tv` : l'invitation avant la partie, le frigo vu de l'extérieur et les alarmes pendant, les réunions avec les votes révélés un par un, puis le film de la partie.
+- Le serveur filme chaque partie et ne donne le film qu'à la fin.
+- Quand une télé est branchée, les téléphones lui laissent la révélation des votes.
+- Les mots des réunions, l'invitation et les dessins du plan sont partagés entre les pages au lieu d'être recopiés.
+- Cinq tests de plus, dont un qui vérifie que la télé ne reçoit aucun secret avant la fin.
+
+**Choix**
+
+- Un écran en plus plutôt qu'un mode de jeu : les règles n'ont pas changé, et il servira aussi au mode contamination.
+- Pendant la partie, le frigo est vu de l'extérieur. Montrer des pièces vides aurait laissé croire qu'il n'y avait personne.
+- Les phrases toutes prêtes restent, et s'affichent en grand : à trois ou quatre, il faut des bots, et ils ne parlent que comme ça.
+
 ## 26 décembre 2026 : une place pour d'autres modes de jeu
 
 **But** : pouvoir essayer un mode contamination à côté du mode classique, sans mélanger leurs règles.

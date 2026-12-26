@@ -1,0 +1,205 @@
+// The film of the round that has just ended, on the plan of the fridge: at last, everyone sees what the mould was up to.
+import { TITLE_FONT, drawFloor } from '/floor.js';
+import { DECOR, WORLD } from '/shared/map.js';
+import { LOOK } from '/shared/rules.js';
+import { PLACES, SABOTAGES } from '/shared/sabotage.js';
+import { names } from '/tell.js';
+import { createReel } from './reel.js';
+
+const INK = '#10242E';
+const DANGER = '#E63B30';
+const MOULD = '#1F9D62';
+const FACE = 58; // height of a character, in map units
+const GROWN = 1.4; // characters are drawn larger when the whole fridge is shown, to be told apart from the sofa
+const RATIO = 240 / 250;
+const FEET = 230 / 250;
+const CLOSE = { w: 520, h: 420 }; // what is shown around an attack
+const TRAVEL = 0.07; // share of the way the camera covers at each frame
+const FLASH_MS = 900;
+const MEETING = new Set(['report', 'bell', 'verdict']);
+const stillness = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** In a few words, for the story told beside the map: {text, tone, faces}, or null. */
+function tellEvent(event, people) {
+  const who = (id) => people.get(id)?.name ?? 'quelqu’un';
+  const face = (id, pose = people.get(id)?.mould ? 'mould' : 'idle') => people.has(id) && `${people.get(id).character}-${pose}`;
+  switch (event.kind) {
+    case 'kill':
+      return { text: `${who(event.who)} élimine ${who(event.target)}`, tone: 'mould', faces: [face(event.who), face(event.target, 'dead')] };
+    case 'sabotage':
+      return { text: `${who(event.who)} ${event.what === 'door' ? 'ouvre la porte' : 'grille l’ampoule'}`, tone: 'mould', faces: [face(event.who)] };
+    case 'repaired':
+      return {
+        text: `${names(event.by.map(who))} ${event.by.length > 1 ? 'réparent' : 'répare'}`,
+        tone: '',
+        faces: event.by.map((id) => face(id)),
+      };
+    case 'report':
+      return { text: `${who(event.who)} trouve ${who(event.body)}`, tone: 'meeting', faces: [face(event.who)] };
+    case 'bell':
+      return { text: `${who(event.who)} convoque une réunion`, tone: 'meeting', faces: [face(event.who)] };
+    case 'verdict':
+      if (event.ejected === null) return { text: 'Personne ne sort', tone: '', faces: [] };
+      return {
+        text: `${who(event.ejected)} part à la poubelle : ${event.wasMould ? 'un moisi !' : 'c’était un aliment sain'}`,
+        tone: event.wasMould ? 'healthy' : 'mould',
+        faces: [face(event.ejected)],
+      };
+    default:
+      return null;
+  }
+}
+
+/** `stamp` comes from stamps.js. `onTell` hears each event worth telling, `onHalt` what each meeting
+ * was about, then null when the film goes on, `onEnd` the end. */
+export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
+  const ctx = canvas.getContext('2d');
+  let running = 0; // id of the animation frame
+  let reel = null;
+  let people = new Map();
+  let flashes = []; // {x, y, since}
+  const camera = { x: 0, y: 0, scale: 0 };
+  let [width, height, ratio] = [0, 0, 1];
+  let grown = GROWN; // down to 1 when the camera is close
+
+  function resize() {
+    ratio = Math.min(devicePixelRatio || 1, 2);
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    camera.scale = 0; // no travelling after a change of size
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  function aim(kill) {
+    const area = kill ? { x: kill.x - CLOSE.w / 2, y: kill.y - CLOSE.h / 2 - 20, ...CLOSE } : WORLD;
+    const goal = { x: area.x + area.w / 2, y: area.y + area.h / 2, scale: Math.min(width / area.w, height / area.h) };
+    const share = camera.scale && !stillness.matches ? TRAVEL : 1;
+    for (const key of ['x', 'y', 'scale']) camera[key] += (goal[key] - camera[key]) * share;
+    grown = Math.max(1, (GROWN * Math.min(width / WORLD.w, height / WORLD.h)) / camera.scale);
+  }
+
+  function drawPlayer(player, now) {
+    const { character, name, mould } = people.get(player.id) ?? {};
+    if (!character) return;
+    const { x, y, look, facing, moving, ice } = player;
+    const isGhost = look === LOOK.ghost;
+    let pose = 'idle';
+    if (isGhost) pose = 'ghost';
+    else if (mould) pose = 'mould';
+    else if (moving) pose = Math.floor(now / 130 + player.id) % 2 ? 'walk' : 'walk2';
+    if (mould && !isGhost) {
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, FACE * grown * 0.44, FACE * grown * 0.18, 0, 0, 2 * Math.PI);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = look === LOOK.attacking ? DANGER : MOULD;
+      ctx.stroke();
+    }
+    const size = FACE * grown * (look === LOOK.attacking ? 1.3 : 1);
+    ctx.save();
+    ctx.globalAlpha = isGhost ? 0.45 : 1;
+    ctx.translate(x, y);
+    ctx.scale(facing || 1, 1);
+    stamp(ctx, `${character}-${pose}`, (-size * RATIO) / 2, -size * FEET, size * RATIO, size);
+    if (ice) stamp(ctx, 'decor/glacons', -size * 0.3, -size * 0.5, size * 0.6, size * 0.56);
+    ctx.restore();
+    if (isGhost) return;
+    ctx.font = `600 ${19 * grown}px ${TITLE_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#fff';
+    ctx.strokeText(name, x, y + 5);
+    ctx.fillStyle = mould ? '#146C43' : INK;
+    ctx.fillText(name, x, y + 5);
+  }
+
+  function draw(now) {
+    if (!width || !height) return;
+    const { sabotage, players } = reel.state();
+    aim(reel.killNear());
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(camera.scale, camera.scale);
+    ctx.translate(-camera.x, -camera.y);
+    drawFloor(ctx, 22);
+    for (const d of DECOR) stamp(ctx, `decor/${d.sprite}`, d.x, d.y, d.w, d.h);
+    if (sabotage === 'light') {
+      ctx.fillStyle = 'rgb(12 28 37 / 0.6)';
+      ctx.fillRect(WORLD.x - 2000, WORLD.y - 2000, WORLD.w + 4000, WORLD.h + 4000);
+    }
+    for (const place of SABOTAGES[sabotage]?.places ?? []) {
+      ctx.beginPath();
+      ctx.arc(PLACES[place].x, PLACES[place].y, 30 + 8 * Math.sin(now / 200), 0, 2 * Math.PI);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = DANGER;
+      ctx.stroke();
+    }
+    const size = FACE * grown;
+    const lying = reel.bodies().map(({ id, x, y }) => ({
+      y: y - 1,
+      paint: () => people.has(id) && stamp(ctx, `${people.get(id).character}-dead`, x - (size * RATIO) / 2, y - size * FEET, size * RATIO, size),
+    }));
+    const standing = players.map((p) => ({ y: p.look === LOOK.ghost ? -Infinity : p.y, paint: () => drawPlayer(p, now) }));
+    for (const thing of [...lying, ...standing].sort((a, b) => a.y - b.y)) thing.paint();
+
+    flashes = flashes.filter(({ since }) => now - since < FLASH_MS);
+    for (const { x, y, since } of flashes) {
+      const share = (now - since) / FLASH_MS;
+      ctx.globalAlpha = 1 - share;
+      ctx.beginPath();
+      ctx.arc(x, y, 20 + 110 * share, 0, 2 * Math.PI);
+      ctx.lineWidth = 12 * (1 - share);
+      ctx.strokeStyle = DANGER;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function stop() {
+    cancelAnimationFrame(running);
+    running = 0;
+  }
+
+  return {
+    stop,
+    get isRunning() {
+      return running !== 0;
+    },
+    get share() {
+      return reel?.share ?? 0;
+    },
+    play(film) {
+      stop();
+      reel = createReel(film);
+      people = new Map(film.players.map((p) => [p.id, p]));
+      flashes = [];
+      resize();
+      let before = performance.now();
+      let halted = false;
+      const loop = (now) => {
+        running = requestAnimationFrame(loop);
+        // Another tab was in front: go on from here, not from where the film would have been.
+        const told = reel.advance(Math.min(100, Math.max(0, now - before)));
+        before = now;
+        for (const event of told) {
+          if (event.kind === 'kill') flashes.push({ x: event.x, y: event.y, since: now });
+          const words = tellEvent(event, people);
+          if (words) onTell(words);
+        }
+        if (reel.isHalted !== halted) {
+          halted = reel.isHalted;
+          onHalt(halted ? told.filter(({ kind }) => MEETING.has(kind)).map((event) => tellEvent(event, people)) : null);
+        }
+        draw(now);
+        if (!reel.isOver) return;
+        stop();
+        onEnd();
+      };
+      running = requestAnimationFrame(loop);
+    },
+  };
+}

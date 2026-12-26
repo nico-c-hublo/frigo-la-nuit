@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C1C25">
+<title>Frigo la nuit, sur la télé</title>
+<link rel="icon" href="/sprites/carotte-idle.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/tv.css">
+</head>
+<body class="tv" data-screen="lobby">
+
+<svg id="kitchen" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Une cuisine la nuit, et le frigo vu de l’extérieur" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#132F3E"/><stop offset="1" stop-color="#1C4253"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14303D"/><stop offset="1" stop-color="#0B1B24"/></linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8FC2C4"/><stop offset="0.72" stop-color="#7DB0B6"/><stop offset="1" stop-color="#5B8D97"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#BFE3F4" stop-opacity="0.2"/><stop offset="1" stop-color="#BFE3F4" stop-opacity="0"/></linearGradient>
+    <linearGradient id="spill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8" stop-opacity="0.75"/><stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#BFF1FF" stop-opacity="0.55"/><stop offset="1" stop-color="#BFF1FF" stop-opacity="0"/></radialGradient>
+    <pattern id="tiles" width="64" height="64" patternUnits="userSpaceOnUse" y="18"><path d="M0 0 H64 M0 0 V64" stroke="#0F2733" stroke-width="3" opacity="0.55"/></pattern>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#wall)"/>
+  <rect y="402" width="1600" height="340" fill="url(#tiles)"/>
+  <rect y="394" width="1600" height="10" fill="#0F2733"/>
+  <rect y="738" width="1600" height="162" fill="url(#floor)"/>
+  <path d="M0 738 H1600" stroke="#0A1820" stroke-width="6"/>
+  <path d="M120 738 L-60 900 M420 738 L330 900 M720 738 L700 900 M1020 738 L1070 900 M1320 738 L1440 900 M0 806 H1600" stroke="#0A1820" stroke-width="3" opacity="0.6"/>
+
+  <!-- The window, and the moon -->
+  <g class="wall" stroke="#0A1820" stroke-width="7">
+    <rect x="150" y="96" width="260" height="250" rx="10" fill="#0A1C2B"/>
+    <g stroke="none" fill="#F3EFD5">
+      <circle cx="330" cy="172" r="36"/><circle cx="316" cy="162" r="33" fill="#0A1C2B"/>
+      <circle cx="196" cy="150" r="3"/><circle cx="236" cy="214" r="2.4"/><circle cx="212" cy="290" r="3"/><circle cx="368" cy="264" r="2.6"/><circle cx="314" cy="306" r="2.2"/>
+    </g>
+    <path d="M280 96 V346 M150 221 H410" stroke="#35596A" stroke-width="12"/>
+    <rect x="150" y="96" width="260" height="250" rx="10" fill="none" stroke="#35596A" stroke-width="14"/>
+    <path d="M128 352 H432" stroke="#446E80" stroke-width="16"/>
+  </g>
+  <path class="wall" d="M157 103 H403 L640 900 H210 Z" fill="url(#beam)"/>
+
+  <!-- The clock tells the real time -->
+  <g class="wall" stroke="#0A1820" stroke-width="7">
+    <circle cx="1270" cy="170" r="62" fill="#D7E6EA"/>
+    <path d="M1270 120 V128 M1270 212 V220 M1220 170 H1228 M1312 170 H1320" stroke-width="6"/>
+    <path id="hours" d="M1270 170 V140" stroke-width="8"/><path id="minutes" d="M1270 170 V126" stroke-width="5"/>
+    <circle cx="1270" cy="170" r="4"/>
+  </g>
+
+  <!-- Shelf, worktop and what stands on them -->
+  <g stroke="#0A1820" stroke-width="6">
+    <g class="wall">
+    <path d="M1090 346 H1480" stroke="#4B3A30" stroke-width="18"/>
+    <rect x="1120" y="270" width="52" height="66" rx="9" fill="#A8493C"/><rect x="1116" y="258" width="60" height="17" rx="6" fill="#D9A54A"/>
+    <rect x="1188" y="284" width="46" height="52" rx="9" fill="#4C7F5E"/><rect x="1184" y="272" width="54" height="16" rx="6" fill="#D9A54A"/>
+    <path d="M1372 336 q-6 -34 16 -34 h42 q22 0 16 34 Z" fill="#7B5A86"/><path d="M1408 302 q-30 -24 -34 -52 q32 6 34 52 q2 -40 34 -60 q2 38 -34 60" fill="#3D7A50"/>
+    </g>
+    <rect x="1040" y="560" width="600" height="190" fill="#25505F"/>
+    <path d="M1040 652 H1600 M1230 566 V738 M1420 566 V738" stroke-width="5"/>
+    <path d="M1112 608 h46 M1302 608 h46 M1492 608 h46 M1112 690 h46 M1302 690 h46 M1492 690 h46" stroke="#8FB2BD" stroke-width="8"/>
+    <rect x="1024" y="536" width="620" height="28" rx="7" fill="#5B4638"/>
+    <path d="M1150 536 q-14 -74 44 -78 q60 4 46 78 Z" fill="#B8433A"/><path d="M1236 500 q34 -8 32 -38" fill="none" stroke-width="12"/><path d="M1158 470 q36 -46 72 0" fill="none" stroke-width="8"/><circle cx="1194" cy="452" r="8" fill="#0A1820"/>
+    <path d="M1376 536 q-26 -6 -30 -40 h126 q-4 34 -30 40 Z" fill="#7C9FAE"/><circle cx="1384" cy="482" r="20" fill="#C9562F"/><circle cx="1424" cy="476" r="22" fill="#A9B84B"/><circle cx="1406" cy="462" r="19" fill="#D98E2B"/>
+    <path d="M-20 560 H452 V750 H-20 Z" fill="#25505F"/><path d="M0 652 H450 M150 566 V738 M300 566 V738" stroke-width="5"/>
+    <path d="M52 608 h46 M202 608 h46 M352 608 h46 M52 690 h46 M202 690 h46 M352 690 h46" stroke="#8FB2BD" stroke-width="8"/>
+    <rect x="-20" y="536" width="488" height="28" rx="7" fill="#5B4638"/>
+    <path d="M250 536 v-92 q0 -44 -42 -44 q-34 0 -34 34" fill="none" stroke="#8FB2BD" stroke-width="13"/>
+    <rect x="58" y="478" width="54" height="58" rx="8" fill="#D7E6EA"/><path d="M112 492 q24 0 22 18 q-2 16 -22 14" fill="none" stroke-width="7"/>
+  </g>
+
+  <!-- The fridge. The door swings on its left side -->
+  <ellipse id="halo" cx="800" cy="470" rx="470" ry="480" fill="url(#glow)"/>
+  <ellipse cx="800" cy="806" rx="270" ry="26" fill="#071219" opacity="0.7"/>
+  <path id="light-spill" d="M622 772 H978 L1200 900 H400 Z" fill="url(#spill)"/>
+  <g stroke="#0A1820" stroke-width="9">
+    <path d="M642 790 v18 M958 790 v18" stroke-width="26"/>
+    <rect x="600" y="76" width="400" height="720" rx="46" fill="url(#body)"/>
+    <g id="inside">
+      <rect x="622" y="322" width="356" height="452" rx="18" fill="#FFF3C9"/>
+      <path d="M622 340 q0 -18 18 -18 h320 q18 0 18 18 v24 H622 Z" fill="#FFFDF0" stroke="none"/>
+      <g stroke-width="6">
+        <path d="M622 470 H978 M622 612 H978" stroke="#9CC4CC" stroke-width="10"/>
+        <path d="M654 464 v-56 q0 -14 10 -20 v-20 h26 v20 q10 6 10 20 v56 Z" fill="#7FB38E"/><path d="M722 464 v-70 q0 -10 10 -14 l0 -18 h22 v18 q10 4 10 14 v70 Z" fill="#F1F6F7"/>
+        <rect x="800" y="414" width="146" height="50" rx="10" fill="#E9B94E"/><circle cx="836" cy="438" r="7" fill="#C48F2C"/><circle cx="892" cy="446" r="9" fill="#C48F2C"/>
+        <path d="M652 606 q-4 -46 44 -48 q50 2 46 48 Z" fill="#C9462F"/><path d="M700 558 q6 -18 22 -16" fill="none"/>
+        <rect x="776" y="566" width="172" height="40" rx="8" fill="#C7B59B"/><path d="M790 566 a18 22 0 0 1 36 0 M834 566 a18 22 0 0 1 36 0 M878 566 a18 22 0 0 1 36 0" fill="#F6E3CB"/>
+        <rect x="644" y="640" width="312" height="114" rx="14" fill="#BFDDE3"/><path d="M690 700 q30 -44 60 0 q-30 30 -60 0 M790 706 h96 q-6 -40 -48 -40 t-48 40" fill="#7FA65A"/><path d="M764 668 h72" stroke="#6E98A3" stroke-width="10"/>
+      </g>
+    </g>
+    <g id="door">
+      <path d="M600 306 H1000 V750 q0 46 -46 46 H646 q-46 0 -46 -46 Z" fill="url(#body)"/>
+      <path d="M634 336 V730" stroke="#C9E6E8" stroke-width="10" opacity="0.5"/>
+      <path d="M956 356 v150" stroke="#D7E6EA" stroke-width="20"/><path d="M956 356 v150" stroke="#0A1820" stroke-width="4" fill="none" opacity="0.25"/>
+      <g stroke-width="5">
+        <g transform="rotate(-5 720 470)"><rect x="668" y="410" width="112" height="126" fill="#F4F0DC"/><path d="M690 500 l24 -44 l18 26 l14 -18 l22 36 Z" fill="#7CB6D6"/><circle cx="746" cy="440" r="10" fill="#FFB703"/><circle cx="724" cy="412" r="9" fill="#E63B30"/></g>
+        <circle cx="838" cy="440" r="19" fill="#FFB703"/><path d="M818 540 q20 -30 40 0 q-20 26 -40 0" fill="#7FA65A"/>
+        <g transform="rotate(4 740 620)"><rect x="692" y="580" width="96" height="76" fill="#FFE08A"/><path d="M708 602 h62 M708 620 h48 M708 638 h56" stroke-width="4"/><circle cx="740" cy="582" r="8" fill="#338CED"/></g>
+      </g>
+    </g>
+    <path d="M600 306 V122 q0 -46 46 -46 H954 q46 0 46 46 V306 Z" fill="url(#body)"/>
+    <path d="M634 132 V278" stroke="#C9E6E8" stroke-width="10" opacity="0.5"/>
+    <path d="M956 200 v72" stroke="#D7E6EA" stroke-width="20"/>
+    <path id="seal" d="M606 306 H994" stroke="#D9F7FF" stroke-width="6"/>
+    <rect x="684" y="126" width="232" height="106" rx="20" fill="#0B1B24"/>
+  </g>
+  <text id="display" x="800" y="198" text-anchor="middle" font-family="Fredoka, ui-rounded, system-ui, sans-serif" font-weight="600" font-size="58" fill="#8FE3FF"></text>
+  <g id="mist" fill="#EAF7FB"><ellipse cx="760" cy="786" rx="70" ry="16"/><ellipse cx="850" cy="800" rx="96" ry="18"/><ellipse cx="700" cy="812" rx="84" ry="14"/></g>
+  <rect id="dark" width="1600" height="900" fill="#050D13"/>
+</svg>
+
+<section id="tv-lobby" aria-label="Rejoindre la partie">
+  <h1>Frigo la nuit</h1>
+  <div id="tv-invite">
+    <svg id="code" viewBox="-4 -4 37 37" shape-rendering="crispEdges" role="img" aria-label="QR code de l’adresse du jeu" hidden>
+      <rect x="-4" y="-4" width="37" height="37" fill="#fff"/>
+      <path id="code-squares" fill="#10242E"/>
+    </svg>
+    <p id="how"></p>
+    <p id="address"></p>
+    <button id="other" type="button" hidden>Ça ne s’ouvre pas ? Autre adresse</button>
+  </div>
+  <div id="tv-present">
+    <h2 id="count" role="status"></h2>
+    <ul id="present"></ul>
+    <p id="tv-ready"></p>
+  </div>
+</section>
+
+<section id="tv-play" aria-label="Partie en cours" hidden>
+  <div id="tv-mission"><h2 id="tv-play-title"></h2><p id="tv-play-text"></p></div>
+  <div id="tv-alarm" role="alert" hidden><h2></h2><ul></ul><p></p></div>
+</section>
+
+<section id="tv-meeting" aria-label="Réunion" hidden>
+  <header>
+    <div><h2 id="tv-meeting-title"></h2><p id="tv-meeting-reason"></p><p id="tv-meeting-more"></p></div>
+    <strong id="tv-clock" role="timer"></strong>
+  </header>
+  <div id="tv-table">
+    <div id="tv-seats"></div>
+    <ol id="tv-lines" aria-label="Ce qui s’est dit"></ol>
+  </div>
+  <footer><p id="tv-note" role="status"></p><div id="tv-blank" hidden>Blanc <span></span></div></footer>
+</section>
+
+<section id="tv-notice" role="status" hidden>
+  <div id="tv-notice-art"></div>
+  <h2 id="tv-notice-title"></h2>
+  <p id="tv-notice-text"></p>
+</section>
+
+<section id="tv-film" aria-label="Le film de la partie" hidden>
+  <canvas id="tv-map"></canvas>
+  <aside>
+    <h2>Le film de la nuit</h2>
+    <p id="tv-cast"></p>
+    <ol id="tv-story"></ol>
+  </aside>
+  <div id="tv-card" hidden></div>
+  <div id="tv-progress"><span></span></div>
+</section>
+
+<div id="tv-buttons">
+  <button id="tv-replay" type="button" hidden>Revoir le film</button>
+  <button id="tv-skip" type="button" hidden>Passer le film</button>
+  <button id="tv-full" type="button">Plein écran</button>
+</div>
+
+<p id="lost" role="alert" hidden>Connexion perdue, nouvelle tentative…</p>
+<script type="module" src="/tv.js"></script>
+</body>
+</html>

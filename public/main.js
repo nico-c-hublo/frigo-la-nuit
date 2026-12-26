@@ -12,6 +12,7 @@ import {
   REPORT_RANGE,
   VERDICT_MS,
   VISION,
+  VOTES_SHOWN_MS,
   WARM,
   WORK_RANGE,
 } from '/shared/rules.js';
@@ -22,13 +23,13 @@ import { createInput } from './input.js';
 import { createMeeting } from './meeting.js';
 import { connect } from './net.js';
 import { createRenderer } from './render.js';
+import { binOf, degrees, names, picture, tellResult, tellVerdict } from './tell.js';
 import { createTracks } from './tracks.js';
 import { createWork } from './work.js';
 
 const STEP_MS = 1000 / TICK_RATE;
 const SNAP_DISTANCE = 60;
 const ROLE_NOTICE_MS = 4500;
-const VOTES_SHOWN_MS = 4000; // then the verdict itself, until VERDICT_MS
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -58,6 +59,7 @@ export const game = {
   pending: [], // inputs the server has not confirmed yet
   sequence: 0,
   roster: new Map(),
+  tv: false, // is there a screen for the whole room?
   bodies: [],
   target: null, // id of the player an attack would hit
   use: null, // what the action button does here: {kind: 'report', id}, {kind: 'fix', id}, {kind: 'task', id} or {kind: 'bell'}
@@ -76,7 +78,6 @@ const clockText = (ms) => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
-const degrees = (t) => `${t.toLocaleString('fr')} °C`;
 
 // --- Join screen
 
@@ -149,8 +150,6 @@ function toast(text) {
 let noticeTimer = null;
 let noticeCanClose = false;
 
-const picture = (name, className = '') => Object.assign(new Image(), { src: `/sprites/${name}.svg`, alt: '', className });
-
 function showNotice({ art, title, text, tone, duration }) {
   $('notice-art').replaceChildren(...art);
   setText($('notice-title'), title);
@@ -167,7 +166,6 @@ function hideNotice() {
 }
 $('notice').addEventListener('pointerdown', () => noticeCanClose && hideNotice());
 
-const names = (list) => new Intl.ListFormat('fr').format(list);
 const myCharacter = () => game.roster.get(game.me.id)?.character ?? wanted.character;
 
 function showRole({ mould, mates, moulds }) {
@@ -199,31 +197,17 @@ function showDeath() {
     duration: ROLE_NOTICE_MS,
   });
 }
-function showVerdict({ ejected, name, character, wasMould, mouldsLeft }) {
-  if (ejected === null) {
-    return showNotice({ art: [], title: 'Personne ne sort', text: 'Pas de majorité : le moisi court toujours.', tone: 'healthy' });
+function showVerdict(verdict) {
+  const { ejected, character, wasMould } = verdict;
+  const told = { art: ejected === null ? [] : [binOf(character)], ...tellVerdict(verdict) };
+  if (ejected !== null && ejected === game.me?.id) {
+    told.title = 'Tu pars à la poubelle';
+    told.text += `\nTu deviens un fantôme.${wasMould ? '' : ' Tes missions comptent toujours.'}`;
   }
-  const mine = ejected === game.me?.id;
-  const bin = document.createElement('div');
-  bin.className = 'bin';
-  bin.append(picture('poubelle-dos'), picture(`${character}-idle`, 'thrown'), picture('poubelle'));
-  const left = mouldsLeft ? ` Il en reste ${mouldsLeft}.` : '';
-  showNotice({
-    art: [bin],
-    title: mine ? 'Tu pars à la poubelle' : `${name} part à la poubelle`,
-    text: (wasMould ? `C’était bien un moisi !${left}` : 'C’était un aliment sain. Le moisi est toujours là.') + (mine ? `\nTu deviens un fantôme.${wasMould ? '' : ' Tes missions comptent toujours.'}` : ''),
-    tone: wasMould ? 'healthy' : 'mould',
-  });
+  showNotice(told);
 }
-function showResult({ winner, reason, moulds }) {
-  const who = names(moulds.map((m) => m.name));
-  const reveal = moulds.length ? `\n${moulds.length > 1 ? 'Les moisis étaient' : 'Le moisi était'} ${who}.` : '';
-  showNotice({
-    art: moulds.map((m) => picture(`${m.character}-mould`)),
-    title: winner === 'mould' ? 'Le moisi a gagné' : 'Le frigo est sauvé',
-    text: reason + reveal,
-    tone: winner,
-  });
+function showResult(result) {
+  showNotice({ art: result.moulds.map((m) => picture(`${m.character}-mould`)), ...tellResult(result) });
 }
 
 // --- Network
@@ -241,8 +225,9 @@ const send = connect({
     $('address').textContent = urls[0] ?? '';
     if (wanted) send({ t: 'join', ...wanted });
   },
-  roster({ phase, players }) {
+  roster({ phase, players, tv }) {
     roomPhase = phase;
+    game.tv = tv;
     game.roster = new Map(players.map((p) => [p.id, p]));
     if (game.me && game.status.meeting) showMeeting();
     const taken = new Set(players.map((p) => p.character));
@@ -339,7 +324,7 @@ const send = connect({
 });
 setInterval(() => send({ t: 'ping', at: performance.now() }), 2000);
 
-const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id }, game.roster);
+const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id, tv: game.tv }, game.roster);
 
 /** What has just been broken, repaired, or undone by the open door. */
 function tellSabotage(before, { sabotage, tasks }) {
