@@ -46,7 +46,7 @@
 #tv-present { background: var(--panel); }
 #tv-present h2 { font-size: calc(var(--u) * 2.2); }
 #tv-present ul { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.6) calc(var(--u) * 1); margin: calc(var(--u) * 1.4) 0; font-size: calc(var(--u) * 1.8); font-weight: 700; }
-#tv-present li { gap: calc(var(--u) * 0.6); min-width: 0; }
+#tv-present li { gap: calc(var(--u) * 0.6); min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 88%, transparent); }
 #tv-present img { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.6); }
 #tv-ready { color: var(--yolk); font-weight: 700; }
 #tv-rule { display: flex; align-items: center; gap: calc(var(--u) * 0.5); margin-top: calc(var(--u) * 1.2); padding: calc(var(--u) * 0.6) calc(var(--u) * 1); border-radius: calc(var(--u) * 1); font-weight: 700; color: var(--ink); background: var(--light); }
