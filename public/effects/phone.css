@@ -1,0 +1,36 @@
+/* What goes with effects/phone.js. */
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#view { transition: filter 0.35s; }
+#view[data-drained] { filter: grayscale(1) brightness(0.62); transition: filter 0.5s 0.45s; }
+
+/* The open door warms the fridge, from the edges. A ghost sees through a cold mist. */
+#heat { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; background: radial-gradient(farthest-corner, transparent 42%, rgb(255 132 40 / 0.34) 78%, rgb(255 98 20 / 0.6)); }
+body[data-ghost] #heat { opacity: 1 !important; animation: haunted 1.2s 1.2s backwards; background: radial-gradient(farthest-corner, rgb(159 211 232 / 0.05) 38%, rgb(159 211 232 / 0.3) 74%, rgb(191 232 250 / 0.55)); }
+@keyframes haunted { from { opacity: 0; } }
+
+/* A tile is on its way: until effects/phone.js says it has landed, that of the list is still to be done. */
+#todo:not([data-landed]) [data-landing] { background: #fff; }
+#todo:not([data-landed]) [data-landing] img { opacity: 1; }
+#todo:not([data-landed]) [data-landing] .icon { visibility: hidden; }
+#todo[data-landed] [data-landing] { animation: tile-lands 0.5s backwards; }
+#todo[data-landed] [data-landing] .icon { animation: tick-lands 0.5s backwards; }
+@keyframes tile-lands { 0% { background: #eaf7fb; scale: 1.05; } 30% { background: #bfe8fa; scale: 1.25; } 65% { scale: 0.95; } }
+@keyframes tick-lands { 0% { scale: 0.9; } 35% { scale: 1.4; } 70% { scale: 0.92; } }
+/* The one stamped by the effect replaces that of the panel. */
+#task[data-done] #task-panel { animation: panel-pops 0.35s; }
+#task[data-done] #task-game { opacity: 0.75; }
+@media (prefers-reduced-motion: no-preference) { #task[data-done] #task-done .icon { visibility: hidden; } }
+@keyframes panel-pops { 40% { scale: 1.035; } }
+
+/* The vote: first where they go, then what they were. */
+#notice[data-stage="wait"] h2 { color: #fff; }
+#notice[data-stage="wait"] :is(#notice-strips, #notice-text) { visibility: hidden; }
+#notice[data-stage="told"] #notice-strips { animation: stamped 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+@keyframes stamped { from { scale: 2.3; rotate: -9deg; opacity: 0; } }
+
+#notice h2 { animation: title-pops 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+@keyframes title-pops { from { scale: 0.4; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #notice h2, #notice[data-stage="told"] #notice-strips, #todo [data-landing], #todo [data-landing] *, #task[data-done] #task-panel, body[data-ghost] #heat { animation: none; }
+  #heat, #view { transition: none; }
+}

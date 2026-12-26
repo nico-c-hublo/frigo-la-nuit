@@ -10,7 +10,7 @@ Pendant la partie, chacun regarde son téléphone. Le son est ce qui fait lever 
 
 Dans un salon, tout le monde entend tout. Un téléphone qui fait un bruit d'attaque désigne le moisi, et celui qui reste muet pendant une mission désigne celui qui fait semblant.
 
-- **La télé** ne joue que ce que tout le monde sait déjà. `public/tv/ears.js` ne connaît que les messages envoyés à la télé, et un test vérifie qu'une élimination ne s'entend pas.
+- **La télé** ne joue que ce que tout le monde sait déjà. `public/tv/ears.js` ne connaît que les messages envoyés à la télé, et un test vérifie qu'une élimination ne s'entend pas. Les bruits de la cuisine sont tirés au sort par la télé : ils ne répondent à rien de ce qui se passe dans la partie.
 - **Les téléphones** se taisent. À distance, sans télé, ils pourraient jouer des sons privés : c'est un autre sujet, à garder pour après.
 
 ## Ce qu'on entend
@@ -32,8 +32,11 @@ Dans un salon, tout le monde entend tout. Un téléphone qui fait un bruit d'att
 | Le film : une élimination, une contamination | calculé | à chacune, dans le film |
 | Un joueur arrive | calculé | quand un nouveau nom apparaît |
 | Le ronron du frigo | Kenney | en boucle pendant la partie, hors réunions |
+| La cuisine vit : moteur, chocs, robinet, bouilloire, porte qui grince | calculé | de temps en temps pendant la partie, au hasard |
 
 Le mode Contamination n'a pas de son à lui. La porte du congélateur reprend le choc de la poubelle, 1,95 s après l'annonce, et la fin d'une nuit le tic-tac de la fin du vote. **Une contamination ne s'entend pas** : elle dirait à toute la pièce que la souche vient d'agir. Ces reprises n'ont pas été choisies à l'oreille.
+
+Les neuf bruits de la cuisine n'existent qu'en version calculée, choisie le 26 décembre 2026. Ils ont chacun leur image, dans `public/effects/idles.js`, et ne se répètent pas : dans chaque famille, tout passe une fois avant de recommencer, et la hauteur change un peu à chaque fois. Ils se coupent dès qu'il se passe quelque chose. On les écoute sur la page des effets, `maquettes/effets/`, pas sur la page d'écoute.
 
 Une télé branchée en cours de partie ne rejoue pas ce qu'elle a manqué. Elle reprend seulement le ronron.
 
@@ -48,6 +51,7 @@ Une télé branchée en cours de partie ne rejoue pas ce qu'elle a manqué. Elle
 | Le son joué à chaque moment | `public/sounds/chosen.js` |
 | Les fichiers de Kenney derrière chaque moment, leur vitesse et leur volume | `public/sounds/cues.js` |
 | Les sons calculés | `public/sounds/synth.js` |
+| Les bruits de la cuisine | `public/sounds/kitchen.js`, durées dans `public/effects/timing.js` |
 | Le volume des sons calculés, la boucle du ronron | `public/sounds/player.js` |
 | Quand un son part, et quand il s'arrête | `public/tv/ears.js` |
 

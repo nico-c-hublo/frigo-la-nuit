@@ -3,7 +3,7 @@
 
 const hz = (note) => 440 * 2 ** ((note - 69) / 12); // MIDI number: 60 is middle C
 
-function tone(ctx, out, at, { f, to = f, dur, gain = 0.3, type = 'sine', attack = 0.005, low, hold = 0, vibrato = 0 }) {
+export function tone(ctx, out, at, { f, to = f, dur, gain = 0.3, type = 'sine', attack = 0.005, low, hold = 0, vibrato = 0 }) {
   const osc = new OscillatorNode(ctx, { type, frequency: f });
   osc.frequency.setValueAtTime(f, at);
   if (to !== f) osc.frequency.exponentialRampToValueAtTime(to, at + dur);
@@ -34,7 +34,7 @@ function noiseOf(ctx) {
   return noises.get(ctx);
 }
 
-function hiss(ctx, out, at, { f, to = f, dur, gain = 0.3, q = 1, type = 'bandpass', attack = 0.003 }) {
+export function hiss(ctx, out, at, { f, to = f, dur, gain = 0.3, q = 1, type = 'bandpass', attack = 0.003 }) {
   const source = new AudioBufferSourceNode(ctx, { buffer: noiseOf(ctx), loop: true });
   const filter = new BiquadFilterNode(ctx, { type, Q: q, frequency: f });
   filter.frequency.setValueAtTime(f, at);
@@ -49,9 +49,9 @@ function hiss(ctx, out, at, { f, to = f, dur, gain = 0.3, q = 1, type = 'bandpas
 }
 
 // Metal and glass: partials that are not in tune with each other.
-const metal = (ctx, out, at, { f, dur, gain, ratios = [1, 1.62, 2.53, 3.72, 5.4] }) =>
+export const metal = (ctx, out, at, { f, dur, gain, ratios = [1, 1.62, 2.53, 3.72, 5.4] }) =>
   ratios.forEach((r, i) => tone(ctx, out, at, { f: f * r, dur: dur / (1 + i * 0.5), gain: gain / (1 + i * 0.8), attack: 0.002 }));
-const bell = (ctx, out, at, f, dur = 0.9, gain = 0.22) => metal(ctx, out, at, { f, dur, gain, ratios: [1, 2, 3.01, 4.2] });
+export const bell = (ctx, out, at, f, dur = 0.9, gain = 0.22) => metal(ctx, out, at, { f, dur, gain, ratios: [1, 2, 3.01, 4.2] });
 const pluck = (ctx, out, at, note, gain = 0.4) => tone(ctx, out, at, { f: hz(note), dur: 0.35, gain, type: 'triangle', low: 2400 });
 const brass = (ctx, out, at, note, dur, gain = 0.16, more = {}) =>
   tone(ctx, out, at, { f: hz(note), dur, gain, type: 'sawtooth', attack: 0.03, hold: dur * 0.5, low: 1500, ...more });

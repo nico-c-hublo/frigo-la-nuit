@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { KICKS_S, SHIVERS_S } from '../public/effects/timing.js';
 import { CHOSEN } from '../public/sounds/chosen.js';
 import { KENNEY } from '../public/sounds/cues.js';
+import { KITCHEN } from '../public/sounds/kitchen.js';
 import { SYNTH } from '../public/sounds/synth.js';
 import { createEars } from '../public/tv/ears.js';
 import { createWorld } from '../tools/bench/world.js';
@@ -172,4 +174,40 @@ test('le verdict dit ce que l’écran montre', () => {
   assert.deepEqual(verdict({ ejected: null, wasMould: null }), ['personne']);
   assert.deepEqual(verdict({ ejected: 3, wasMould: true }), ['poubelle', 'moisi']);
   assert.deepEqual(verdict({ ejected: 3, wasMould: false }), ['poubelle', 'sain']);
+});
+
+const CALM = { t: 'overview', phase: 'lobby', left: 0, mode: 'classic', moulds: 0, unseen: false, sabotage: null };
+
+test('le moteur qui tousse ou qui cale coupe le ronron, qui repart avec lui, et jamais tout seul', () => {
+  const heard = [];
+  const ears = createEars({ play: (id, { after = 0 } = {}) => heard.push([id, after]), hush: (id) => heard.push([`-${id}`, 0]) });
+  ears.kitchen('tousse');
+  assert.deepEqual(heard, [['tousse', 0]], 'pas de ronron : rien à relancer');
+
+  ears.overview(CALM);
+  ears.overview({ ...CALM, phase: 'play', moulds: 1 });
+  for (const [id, restarts] of [['tousse', SHIVERS_S[1]], ['cale', KICKS_S[1]], ['hoquet', null], ['choc', null]]) {
+    heard.length = 0;
+    ears.kitchen(id);
+    assert.deepEqual(heard, [[id, 0], ...(restarts ? [['ambiance', restarts]] : [])]);
+  }
+});
+
+test('la cuisine se tait dès qu’il se passe quelque chose', () => {
+  const { heard, ears } = listen();
+  const play = { ...CALM, phase: 'play', moulds: 1 };
+  ears.overview(CALM);
+  ears.overview(play);
+  ears.kitchen('bouilloire');
+  heard.length = 0;
+  ears.overview({ ...play });
+  assert.deepEqual(heard, [], 'rien de neuf : elle continue');
+  ears.overview({ ...play, sabotage: { kind: 'door' } });
+  assert.deepEqual(heard, ['-bouilloire', 'porte']);
+});
+
+test('chaque bruit de la cuisine a son image, et chaque image son bruit', () => {
+  const drawn = readFileSync(new URL('../public/effects/idles.js', import.meta.url), 'utf8');
+  assert.deepEqual([...drawn.matchAll(/onNoise\('(\w+)'\)/g)].map(([, id]) => id).sort(), Object.keys(KITCHEN).sort());
+  assert.deepEqual(Object.keys(KITCHEN).filter((id) => id in SYNTH), [], 'un nom ne sert qu’une fois');
 });

@@ -1,6 +1,9 @@
 // The full-screen notices of the phone: a face, one word, and what it means in drawings.
 import { recipeOf } from '/shared/characters.js';
 import { binOf, freezerOf, turningOf } from './characters/ejection.js';
+import { CHOSEN } from './effects/chosen.js';
+import { hauntOf, partyOf } from './effects/portraits.js';
+import { isCalm } from './effects/stage.js';
 import { icon } from './icons.js';
 import { object, strip } from './pictograms.js';
 import { picture, tellResult, tellTurned, tellVerdict } from './tell.js';
@@ -78,7 +81,7 @@ const ghostStrips = (character, counts) => [
 ];
 
 export const deathNotice = (character) => ({
-  art: [picture(`${character}-dead`)],
+  art: [CHOSEN.bitten && !isCalm() ? hauntOf(character) : picture(`${character}-dead`)],
   title: 'Fantôme !',
   strips: ghostStrips(character, true),
   text: `Recette du jour : ${recipeOf(character)}.`,
@@ -125,14 +128,17 @@ function freezerNotice(verdict, isCured) {
   };
 }
 
-export function resultNotice(result, isMould) {
+/** `character` is ours. */
+export function resultNotice(result, isMould, character) {
   const source = result.moulds.find((m) => m.isSource);
   const { title, text, tone } = tellResult(result);
   const won = (result.winner === 'mould') === isMould;
+  const isParty = CHOSEN.ending && !isCalm();
+  const faces = result.moulds.map((m) => picture(`${m.character}-mould`));
   return {
-    art: result.moulds.map((m) => picture(`${m.character}-mould`)),
+    art: isParty ? [partyOf(character, { isWon: won, isMould })] : faces,
     title: won ? 'Gagné !' : 'Perdu !',
-    strips: [strip(icon(result.winner === 'mould' ? 'mould' : 'cold'), icon('check'))],
+    strips: [strip(icon(result.winner === 'mould' ? 'mould' : 'cold'), icon('check')), ...(isParty && faces.length ? [strip(...faces)] : [])],
     text: source ? `La souche : ${source.name}\n${tellTurned(result.moulds)}`.trimEnd() : result.moulds.map((m) => m.name).join(' · '),
     spoken: `${title}. ${text}`,
     tone,

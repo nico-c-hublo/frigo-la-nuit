@@ -9,7 +9,7 @@ import { smooth } from './shapes.js';
  * Starts as soon as it is on the page. Its size comes from the style sheet. `view`: what we see of the scene, in the
  * units of the characters, whose feet are at (100, 220). `lasts`: in seconds, then nothing moves any more.
  */
-function sceneOf(paint, { left, right, top, bottom, lasts }, ready = Promise.resolve()) {
+export function sceneOf(paint, { left, right, top, bottom, lasts }, ready = Promise.resolve()) {
   const canvas = Object.assign(document.createElement('canvas'), { className: 'scene' });
   const ctx = canvas.getContext('2d');
   let since = null;
