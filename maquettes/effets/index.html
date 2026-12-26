@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Effets du frigo</title>
+<meta name="claude:search" content="Effets visuels du jeu Frigo la nuit, sur la télé et les téléphones, troisième version : la cuisine qui vit avec ses sons, l’explosion de l’ampoule et le chat sur le frigo. Le vrai jeu tourne dans la page, chaque effet se déclenche, et les choix se copient pour validation.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C1C25">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Effets visuels du frigo</h1>
+  <p>Troisième version : la cuisine a plus de tours dans son sac, tous avec leur son. Le vrai jeu tourne ici, télé et téléphone ensemble.</p>
+</header>
+
+<main>
+<section id="stage" aria-label="La télé et un téléphone">
+  <div id="screens">
+    <div id="tv"><iframe title="L’écran de la télé" src="jeu/tv.html" allow="autoplay"></iframe></div>
+    <div id="phone"><div id="case"><iframe title="Le téléphone d’un joueur" src="jeu/index.html"></iframe></div><p id="buzz" role="status" hidden>Vibre</p></div>
+  </div>
+  <div id="controls">
+    <div class="row main">
+      <button id="round" type="button">Voir une partie en 100 secondes</button>
+      <button id="sound" type="button" aria-pressed="false">Activer le son</button>
+      <div class="pick" role="group" aria-label="Le téléphone est celui d’un joueur"><span>Téléphone d’un</span><button type="button" data-role="healthy">sain</button><button type="button" data-role="mould">moisi</button></div>
+      <div class="pick" role="group" aria-label="Force des effets"><span>Force</span><button type="button" data-level="soft">Douce</button><button type="button" data-level="normal">Normale</button><button type="button" data-level="strong">Forte</button></div>
+    </div>
+    <div id="groups"></div>
+  </div>
+</section>
+
+<section id="list" aria-labelledby="list-title">
+  <h2 id="list-title">À écouter et à regarder</h2>
+  <p class="intro">Chaque remarque porte sur l’effet de sa ligne. « Sans » coupe l’effet dans les écrans du haut.</p>
+  <ul id="effects"></ul>
+  <div id="send">
+    <button id="copy" type="button">Copier mes choix</button>
+    <span id="copied" role="status"></span>
+  </div>
+  <textarea id="plain" readonly rows="8" aria-label="Mes choix, à coller dans la conversation" hidden></textarea>
+</section>
+
+<section aria-labelledby="settled-title">
+  <h2 id="settled-title">Déjà validés</h2>
+  <p class="intro" id="settled"></p>
+</section>
+
+<section aria-labelledby="rules-title">
+  <h2 id="rules-title">Ce que je me suis interdit</h2>
+  <ul class="rules">
+    <li>La télé ne réagit jamais à une attaque, ni à un corps que personne n’a encore trouvé.</li>
+    <li>Un effet privé reste sombre et silencieux : dans un salon, un écran qui s’éclaire se voit.</li>
+    <li>Pendant la partie, un seul grand effet à la fois, de quelques secondes, et on peut toujours marcher.</li>
+    <li>Jamais plus de trois éclairs par seconde, le seuil des <a href="https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html">règles d’accessibilité du W3C</a> pour les personnes photosensibles.</li>
+    <li>Un appareil réglé sur « réduire les animations » n’a ni secousse, ni éclat, ni écran croqué : seulement les images et les textes.</li>
+  </ul>
+</section>
+</main>
+<script type="module" src="regie.js"></script>
+</body>
+</html>

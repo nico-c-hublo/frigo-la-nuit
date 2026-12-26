@@ -1,0 +1,72 @@
+/* What goes with effects/tv.js. The canvases follow the kitchen, which fills the page like `slice`. */
+#marks, #life, #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#marks, #life, #cat { visibility: hidden; }
+:is([data-screen="play"], [data-screen="notice"]) :is(#marks, #life, #cat) { visibility: visible; }
+#cat {
+  --unit: max(100vw / 1600, 100vh / 900);
+  position: fixed;
+  left: calc(50vw - 302 * var(--unit)); /* it lies on the left of the fridge, 76 units from the top */
+  top: calc(50vh - 496 * var(--unit));
+  width: calc(390 * var(--unit));
+  height: calc(230 * var(--unit));
+  pointer-events: none;
+  transform-origin: 59% 53%;
+  animation: asleep 2.6s ease-in-out infinite alternate;
+}
+@keyframes asleep { from { transform: scale(1, 0.975); } to { transform: scale(1.005, 1.035); } }
+[data-dark] #marks { filter: brightness(0.38); }
+#kitchen, #marks, #life, #cat { will-change: auto; }
+
+/* The door: slammed, not pushed. */
+#kettle { transform-box: fill-box; transform-origin: 40% 100%; }
+#magnets > * { transform-box: fill-box; transform-origin: 50% 6%; } /* the papers swing from their magnet */
+#kitchen #door { transition: transform 0.28s cubic-bezier(0.5, 0, 0.9, 0.6); transform-box: view-box; }
+[data-dark] #kitchen #dark { opacity: 0.72; transition: opacity 0.12s; }
+#kitchen #dark { transition: opacity 0.5s; }
+
+/* The alarm: a note taped to the wall, once the scene has been seen. */
+#tv-alarm {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: calc(var(--u) * 1.6);
+  align-items: center;
+  width: calc(var(--u) * 34);
+  right: calc(var(--edge) * 1.2);
+  bottom: calc(var(--edge) * 1.6);
+  color: var(--ink);
+  background: #f4f0dc;
+  border: calc(var(--u) * 0.35) solid var(--ink);
+  border-radius: calc(var(--u) * 0.8);
+  rotate: -1.6deg;
+  animation: taped 0.5s 1.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+#tv-alarm[data-kind="door"] { animation-delay: 0.7s; }
+#tv-alarm[hidden] { display: none; }
+#tv-alarm::before { content: ''; position: absolute; left: 50%; top: calc(var(--u) * -1.3); width: calc(var(--u) * 8); height: calc(var(--u) * 2.2); translate: -50% 0; rotate: 2deg; background: rgb(255 183 3 / 0.85); }
+@keyframes taped { from { scale: 1.5; rotate: 7deg; opacity: 0; } }
+#tv-alarm .sign { grid-row: 1 / 4; display: grid; grid-template: 100% / 100%; place-items: center; width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); border-radius: 50%; background: #ffd9d2; border: calc(var(--u) * 0.3) solid #b3261e; }
+#tv-alarm .sign img { width: 72%; height: 72%; object-fit: contain; }
+#tv-alarm h2 { font-size: calc(var(--u) * 2.5); white-space: normal; color: #b3261e; }
+#tv-alarm li { margin-top: calc(var(--u) * 0.4); font-size: calc(var(--u) * 1.42); white-space: nowrap; }
+#tv-alarm li[data-held] { color: #1f6f4a; }
+#tv-alarm p { position: relative; margin-top: calc(var(--u) * 0.7); padding-bottom: calc(var(--u) * 1.1); font-size: calc(var(--u) * 1.5); font-weight: 700; white-space: nowrap; }
+#tv-alarm p::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: calc(var(--u) * 0.6); border-radius: 1em; transform-origin: left; scale: var(--left, 0) 1; transition: scale 0.25s linear; background: #e63b30; }
+
+/* The vote: first where they go, then what they were. */
+#tv-notice h2 { animation: tv-pops 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+@keyframes tv-pops { from { scale: 0.4; opacity: 0; } }
+#tv-notice[data-stage="wait"] h2 { color: #fff; }
+#tv-notice[data-stage="wait"] p { visibility: hidden; }
+#tv-notice[data-stage="told"] p { animation: tv-stamped 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+#tv-notice:is([data-stage="told"], [data-stage="wait"]) p { font: 600 calc(var(--u) * 3.4)/1.2 var(--title); color: #fff; }
+@keyframes tv-stamped { from { scale: 2.2; rotate: -5deg; opacity: 0; } }
+
+/* The end is played in the kitchen: only the words stand in front. */
+#tv-notice[data-stage="end"] { justify-content: flex-start; gap: calc(var(--u) * 0.8); background: none; }
+#tv-notice[data-stage="end"] h2 { font-size: calc(var(--u) * 7.4); -webkit-text-stroke: calc(var(--u) * 1.3) var(--ink); paint-order: stroke fill; }
+#tv-notice[data-stage="end"] p { padding: calc(var(--u) * 0.8) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.4); font-weight: 700; color: #fff; background: rgb(12 28 37 / 0.86); }
+
+@media (prefers-reduced-motion: reduce) {
+  #cat, #tv-alarm, #tv-notice h2, #tv-notice[data-stage="told"] p { animation: none; }
+  #kitchen #door { transition: none; }
+}

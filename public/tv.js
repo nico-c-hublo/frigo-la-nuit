@@ -2,12 +2,17 @@
 // then the film. It is only told what everyone may know, moulds included; the film comes once the round is over.
 import { shortName } from '/shared/map.js';
 import { MODES } from '/shared/modes.js';
-import { COLD, MIN_PLAYERS } from '/shared/rules.js';
+import { COLD, DOOR_WARMS_MS, MIN_PLAYERS, WARM } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { binOf, freezerOf } from './characters/ejection.js';
+import { CHOSEN } from './effects/chosen.js';
+import { isCalm } from './effects/stage.js';
+import { LANDS_S, TELLS_S } from './effects/timing.js';
+import { createTvEffects } from './effects/tv.js';
 import { icon } from './icons.js';
 import { createInvitation } from './invitation.js';
 import { connect } from './net.js';
+import { object } from './pictograms.js';
 import { createPlayer } from './sounds/player.js';
 import { createStamps, loadImages } from './stamps.js';
 import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
@@ -17,7 +22,7 @@ import { createLead } from './tv/lead.js';
 import { createMeeting } from './tv/meeting.js';
 import { createPad } from './tv/pad.js';
 
-const RESULT_SHOWN_MS = 6000; // then the film
+const RESULT_SHOWN_MS = CHOSEN.ending ? 7500 : 6000; // then the film
 const STORY = 7; // events that fit beside the map
 const SURE_MS = 4000; // to confirm that the round is to be stopped
 
@@ -28,6 +33,7 @@ const invitation = createInvitation();
 const meeting = createMeeting();
 const player = createPlayer({ onChange: soundChanged });
 const ears = createEars(player);
+const effects = createTvEffects({ onNoise: ears.kitchen });
 const lead = createLead({ send: (message) => send(message), onFilm: playFilm });
 let overview = { phase: 'lobby', mode: 'classic', sabotage: null };
 let roster = [];
@@ -37,6 +43,8 @@ let nightEndsAt = 0; // in the contamination mode
 let warmsAt = null; // when the open door undoes a task
 let reel = null; // the last film received
 let filmTimer = null; // set while the result is shown
+let verdictTimer = null; // until the answer
+let cast = []; // characters of the round, who stay in the picture if they leave before the end
 
 // --- Which screen
 
@@ -57,6 +65,7 @@ function showNotice({ art, title, text, tone }) {
   $('tv-notice-title').textContent = title;
   $('tv-notice-text').textContent = text;
   $('tv-notice').dataset.tone = tone;
+  delete $('tv-notice').dataset.stage;
   show('notice');
 }
 
@@ -123,10 +132,24 @@ function changePhase(before) {
     film.stop();
   }
   if (phase !== 'verdict') meeting.hide();
-  if (phase === 'play') show('play');
-  else if (phase === 'meeting' || (phase === 'verdict' && before !== 'meeting')) show('meeting');
+  clearTimeout(verdictTimer);
+  effects.leave();
+  if (phase === 'lobby') effects.clear();
+  if (phase === 'play') {
+    const isNew = before !== 'verdict' && before !== null;
+    if (isNew || !cast.length) cast = roster.map((p) => p.character);
+    show('play');
+    effects.play({ characters: cast, isNew });
+  } else if (phase === 'meeting' || (phase === 'verdict' && before !== 'meeting')) show('meeting');
   else if (phase === 'over') {
-    showNotice({ art: overview.result.moulds.map((m) => picture(`${m.character}-mould`)), ...tellResult(overview.result) });
+    const { winner, moulds } = overview.result;
+    const isParty = CHOSEN.ending && !isCalm();
+    showNotice({ art: isParty ? [] : moulds.map((m) => picture(`${m.character}-mould`)), ...tellResult(overview.result) });
+    if (isParty) {
+      $('tv-notice').dataset.stage = 'end';
+      const unmasked = moulds.map((m) => m.character);
+      effects.finale({ isSaved: winner !== 'mould', healthy: cast.filter((c) => !unmasked.includes(c)), moulds: unmasked, lasts: RESULT_SHOWN_MS / 1000 + 0.3 });
+    }
     filmTimer = setTimeout(playFilm, RESULT_SHOWN_MS);
   } else if (phase === 'lobby' && !isFilmOn()) show('lobby');
 }
@@ -135,7 +158,26 @@ function showVerdict(verdict, isLate) {
   if (!isLate) ears.verdict(verdict);
   const scene = verdict.isFrozen ? freezerOf : binOf;
   showNotice({ art: verdict.ejected === null ? [] : [scene(verdict.character)], ...tellVerdict(verdict) });
+  if (isLate || !CHOSEN.verdict || verdict.ejected === null) return;
+  // The answer only comes once they have fallen, with its sound.
+  $('tv-notice').dataset.stage = 'wait';
+  verdictTimer = setTimeout(() => {
+    effects.thud();
+    verdictTimer = setTimeout(() => {
+      $('tv-notice').dataset.stage = 'told';
+      effects.answer(verdict.isFrozen ? verdict.wasSource : verdict.wasMould);
+    }, (TELLS_S - LANDS_S) * 1000);
+  }, LANDS_S * 1000);
 }
+
+let losses = 0;
+/** How many are known to be gone: as told at the last meeting, and never before. */
+function lossOf({ phase, meeting: told }) {
+  if (phase === 'lobby') losses = 0;
+  else if (told) losses = told.dead.length + (told.verdict && told.verdict.ejected !== null && !told.verdict.isFrozen ? 1 : 0);
+  return losses;
+}
+const tellMeetingOf = ({ meeting: { body, caller } }) => effects.meeting({ kind: body ? 'body' : caller ? 'bell' : 'night', character: body?.character });
 
 function refresh() {
   const { phase, mode, night, sabotage, moulds, unseen } = overview;
@@ -144,9 +186,6 @@ function refresh() {
       meeting.show(overview, roster, { onVote: ears.vote, onVerdict: (isLate) => showVerdict(overview.meeting.verdict, isLate) });
     }
   }
-  // The fridge from the outside: what everyone hears about anyway.
-  document.body.toggleAttribute('data-dark', sabotage?.kind === 'light');
-  document.body.toggleAttribute('data-open', sabotage?.kind === 'door');
   if (night) {
     setText($('tv-play-text'), `Une souche contamine ceux qui restent près d’elle, et ils finissent par contaminer aussi. C’est elle qu’il faut envoyer au congélateur. Sinon, refroidissez le frigo : ${COLD} °C au matin. La température est relevée à chaque réunion.`);
   } else {
@@ -160,6 +199,8 @@ function refresh() {
     const key = `${sabotage.kind} ${sabotage.held}`;
     if ($('tv-alarm').dataset.key !== key) {
       $('tv-alarm').dataset.key = key;
+      $('tv-alarm').dataset.kind = sabotage.kind;
+      $('tv-alarm').querySelector('.sign').replaceChildren(object(sabotage.kind === 'door' ? 'haute' : 'ampoule'));
       $('tv-alarm').querySelector('ul').replaceChildren(
         ...places.map((place) => {
           const item = document.createElement('li');
@@ -202,6 +243,8 @@ function tick() {
   const warning = overview.sabotage && warmsAt !== null ? `Mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s` : '';
   setText($('tv-alarm').querySelector('p'), warning);
   $('tv-progress').firstElementChild.style.width = `${100 * film.share}%`;
+  $('tv-alarm').style.setProperty('--left', warmsAt === null ? 0 : Math.max(0, warmsAt - now) / DOOR_WARMS_MS);
+  effects.tick(overview.sabotage && warmsAt !== null ? 1 - Math.max(0, warmsAt - now) / DOOR_WARMS_MS : null);
   const time = new Date();
   // Between two rounds the fridge only tells the time.
   setText($('display'), overview.temperature === undefined ? time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : degrees(overview.temperature));
@@ -226,19 +269,25 @@ const send = connect({
     refresh();
   },
   overview(message) {
-    const before = overview.phase;
-    overview = message;
+    const { phase: before, sabotage: was, isKnown } = overview;
+    const wasWarming = warmsAt;
+    overview = { ...message, isKnown: true };
     endsAt = performance.now() + message.left;
     nightEndsAt = performance.now() + (message.night?.left ?? 0);
     warmsAt = message.sabotage?.warms != null ? performance.now() + message.sabotage.warms : null;
     ears.overview(message);
-    if (message.phase !== before) changePhase(before);
+    effects.know({ cold: message.temperature === undefined ? 0 : (WARM - message.temperature) / (WARM - COLD), loss: lossOf(message) });
+    if (message.phase !== before) changePhase(isKnown ? before : null);
+    if (message.phase === 'meeting' && before === 'play') tellMeetingOf(message);
+    effects.sabotage(was?.kind ?? null, message.sabotage?.kind ?? null, !isKnown || message.phase !== before);
+    if (was?.kind === 'door' && message.sabotage?.kind === 'door' && wasWarming !== null && (warmsAt === null || warmsAt > wasWarming + 5000)) effects.undone();
     refresh();
     tick();
   },
   film(message) {
     reel = message;
   },
+  puff: () => CHOSEN.puffs && effects.puff(),
   lead(message) {
     lead.allow(message);
     refresh();

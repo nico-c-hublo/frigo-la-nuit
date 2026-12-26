@@ -29,7 +29,7 @@ Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si u
 La page `/tv` est un écran pour toute la pièce. Elle ne joue pas : chacun garde son téléphone.
 
 - **Avant** : le QR code, et qui est arrivé. Sur l'ordinateur qui fait tourner le jeu, la porte du frigo sert aussi à préparer la partie : voir plus bas.
-- **Pendant** : le frigo vu de l'extérieur, la dernière température relevée, et les alarmes. Jamais qui est où.
+- **Pendant** : le frigo vu de l'extérieur, la dernière température relevée, et les alarmes, jamais qui est où. Entre deux événements, la cuisine vit toute seule : ce qu'elle fait est tiré au sort et ne donne aucun indice.
 - **En réunion** : ce qui se dit, qui a voté, le temps qui reste, puis les votes un par un. Tant qu'une télé est branchée, les téléphones laissent ce moment à la télé.
 - **À la fin** : le film de la partie sur le plan du frigo, avec les moisis démasqués. Bouger la souris montre les boutons pour le passer ou le revoir.
 - **Le son** : cliquer une fois sur « Activer le son », car le navigateur le bloque avant. La touche M le coupe et le remet. La télé ne joue que ce que tout le monde sait déjà.

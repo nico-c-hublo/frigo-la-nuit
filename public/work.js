@@ -10,8 +10,8 @@ import { object, spoken } from './pictograms.js';
 const $ = (id) => document.getElementById(id);
 const PRAISE_MS = 800;
 
-/** `onStart` and `onDone` receive the id of the task, or of the bulb to change. */
-export function createWork({ onStart, onDone }) {
+/** `onStart` and `onDone` receive the id of the task, or of the bulb to change; `onPraise` too, as soon as the gesture is right, with where it was made. */
+export function createWork({ onStart, onDone, onPraise }) {
   const svg = $('task-game');
   let current = null; // {id, game, demo, openedAt, finished}
   let pointer = null;
@@ -50,6 +50,8 @@ export function createWork({ onStart, onDone }) {
     current.demo.touch();
     $('task-done').hidden = false;
     $('task').dataset.done = true;
+    const { left, top, width, height } = svg.getBoundingClientRect();
+    onPraise(id, { x: left + width / 2, y: top + height / 2, w: width, h: height });
     // The server refuses what was done too fast to be true.
     const early = Math.max(0, openedAt + MIN_WORK_MS + 150 - performance.now());
     setTimeout(onDone, early, id);

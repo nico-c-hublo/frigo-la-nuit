@@ -152,3 +152,38 @@ test('une télé se branche au serveur sans prendre de place, et les téléphone
     await server.close();
   }
 });
+
+test('la télé souffle une bouffée de froid par mission finie, plus tard et sans dire laquelle', async (t) => {
+  const server = await startServer({ port: 0, host: '127.0.0.1' });
+  const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
+  const heard = [];
+  socket.on('message', (data) => heard.push(JSON.parse(data)));
+  await once(socket, 'open');
+  socket.send(JSON.stringify({ t: 'watch' }));
+  const settle = () => new Promise((resolve) => setImmediate(() => setTimeoutNow(resolve, 60)));
+  const setTimeoutNow = setTimeout; // the real one: the others are held below
+  while (!heard.some((m) => m.t === 'overview')) await settle();
+  const puffs = () => heard.filter((m) => m.t === 'puff');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { game } = server;
+    game.phase = 'play';
+    game.onEvent('done', { who: 1, task: 'bocaux' }); // the rules say it for a mould that pretends as for the others
+    t.mock.timers.tick(1900);
+    await settle();
+    assert.deepEqual(puffs(), [], 'pas tout de suite : on saurait qui vient de finir');
+    t.mock.timers.tick(5200);
+    await settle();
+    assert.deepEqual(puffs(), [{ t: 'puff' }], 'ni qui, ni quelle mission');
+
+    game.onEvent('done', { who: 1, task: 'bocaux' });
+    game.phase = 'lobby'; // the round has been left in the meantime
+    t.mock.timers.tick(8000);
+    await settle();
+    assert.equal(puffs().length, 1, 'rien hors de la partie');
+  } finally {
+    t.mock.timers.reset();
+    socket.terminate();
+    await server.close();
+  }
+});
