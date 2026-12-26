@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game, RETURN_MS } from '../game.js';
+import { classic } from '../modes/classic.js';
 import { CHARACTERS } from '../shared/characters.js';
 import { BELL, roomCentre } from '../shared/map.js';
 import { PLACES } from '../shared/sabotage.js';
@@ -31,9 +32,9 @@ import {
 } from '../shared/rules.js';
 
 /** A game with `count` players, a clock we move by hand and every message kept. */
-function setup(count, { started = true } = {}) {
+function setup(count, { started = true, mode } = {}) {
   const clock = { time: 1000 };
-  const game = new Game({ now: () => clock.time });
+  const game = new Game({ mode, now: () => clock.time });
   const players = CHARACTERS.slice(0, count).map(({ id }) => {
     const messages = [];
     const player = game.join({ name: id, character: id }, (m) => messages.push(m));
@@ -69,6 +70,34 @@ test('il faut quatre joueurs, puis un ou deux moisis selon le nombre', () => {
     assert.equal(s.game.phase, 'play');
     assert.equal(s.moulds.length, moulds, `${count} joueurs`);
   }
+});
+
+test('le mode décide du nombre de moisis, de l’effet d’une attaque et du vote, et de qui gagne', () => {
+  const touched = [];
+  const mode = {
+    ...classic,
+    mouldCount: () => 1,
+    attack: (game, player, target) => touched.push(target.id),
+    throwOut: (player) => touched.push(-player.id),
+    outcome: () => (touched.length === 2 ? { winner: 'mould', reason: 'Deux touchés.' } : null),
+  };
+  const s = setup(8, { mode });
+  assert.equal(s.moulds.length, 1);
+  const [mould] = s.moulds;
+  const [prey] = s.healthy;
+  s.gather(mould, prey);
+  s.wait(FIRST_COOLDOWN_MS);
+  s.game.kill(mould, prey.id);
+  assert.deepEqual([touched, prey.ghost, s.game.bodies.length], [[prey.id], false, 0]);
+
+  prey.position = { ...BELL };
+  s.wait(BELL_DELAY_MS);
+  s.game.ringBell(prey);
+  for (const player of s.players) s.game.vote(player, mould.id);
+  s.wait(1);
+  assert.deepEqual([touched, mould.ghost], [[prey.id, -mould.id], false]);
+  s.wait(VERDICT_MS);
+  assert.equal(s.game.result.reason, 'Deux touchés.');
 });
 
 test('un sain ne reçoit jamais rien qui trahisse un moisi', () => {

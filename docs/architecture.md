@@ -5,6 +5,7 @@
 | Fichier | Rôle |
 |---|---|
 | `game.js` | Les règles. Fait autorité. Ne connaît pas le réseau : on lui donne l'heure, le hasard et une fonction `send` par joueur. |
+| `modes/` | Ce qui distingue un mode de jeu d'un autre : combien de moisis, ce que font une attaque et un vote, qui gagne. Seul le mode classique existe. |
 | `server.js` | Relie `game.js` au réseau, 20 fois par seconde, et sert les fichiers des pages. |
 | `shared/` | Ce que le serveur et le navigateur calculent de la même façon : carte, déplacements, vision, missions, sabotages, phrases des réunions, aide-mémoire, valeurs des règles. |
 | `public/` | La page du jeu. `render.js` dessine une image, `scenery.js` et `scenery/` le décor vu par les joueurs, `floor.js` le plan, plus simple, de la touche M et du tableau de bord. |
@@ -20,6 +21,7 @@
 ## Principes à garder
 
 - **Le serveur n'envoie à chacun que ce que son personnage voit.** Fouiller dans le navigateur ne révèle ni les rôles, ni les positions cachées, ni qui a saboté. Seul `inspect()`, dans `game.js`, dit toute la vérité : il est réservé au tableau de bord.
+- **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
 - **Le jeu ne juge pas ce qui se dit.** Une phrase fausse passe comme une vraie, et l'aide-mémoire reste dans le navigateur : le serveur ne sait pas ce qu'un joueur a retenu.
 - **Les mini-jeux sont crus sur parole.** Le serveur vérifie qu'on est au bon endroit et qu'on n'a pas fini trop vite, mais pas que le mini-jeu est réussi. Quelqu'un qui bricole son navigateur peut tricher là-dessus.
@@ -45,6 +47,7 @@
 - **Un objet** : `shared/map.js`, puis ses deux dessins : celui des joueurs dans `public/scenery/objects.js`, celui du plan avec `tools/sprites.py`. `npm test` signale un décor ou un dessin de joueur oublié.
 - **Une mission** : son lieu dans `shared/tasks.js`, son mini-jeu dans `public/games.js`.
 - **Un sabotage** : son nom et ses lieux de réparation dans `shared/sabotage.js`, son effet dans `game.js`. Voir [sabotages.md](sabotages.md).
+- **Un mode de jeu** : un fichier dans `modes/`, sur le modèle de `classic.js`, à donner à `Game`. Le salon ne permet pas encore de choisir. Il faudra aussi ses phrases, ses textes, et des bots qui raisonnent avec ses règles.
 - **Une phrase** : `shared/speech.js`. Voir [parole.md](parole.md).
 - **Un personnage** : `tools/characters.py`, puis `npm run sprites` (Python 3).
 - **Le style du décor** : les règles à garder sont dans [direction-artistique.md](direction-artistique.md).

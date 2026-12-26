@@ -1,5 +1,7 @@
 // The rules, without any network: players are given a `send` function, time and chance are injected.
+// What depends on the mode (who attacks how, who wins) is in modes/.
 import { randomUUID } from 'node:crypto';
+import { classic } from './modes/classic.js';
 import { isCharacter } from './shared/characters.js';
 import { BELL, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
@@ -38,7 +40,6 @@ import {
   VISION,
   WARM,
   WORK_RANGE,
-  mouldCount,
 } from './shared/rules.js';
 import { canSee, canSeeCharacter } from './shared/vision.js';
 
@@ -73,10 +74,11 @@ export class Game {
   #nextId = 1;
 
   /**
-   * `onRoster` is called whenever the public list of players or the phase changes.
+   * `mode` is one of modes/. `onRoster` is called whenever the public list of players or the phase changes.
    * `onEvent` hears everything that happens, secrets included: it is for the dashboard only.
    */
-  constructor({ now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
+  constructor({ mode = classic, now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
+    this.mode = mode;
     this.now = now;
     this.random = random;
     this.onRoster = onRoster;
@@ -305,7 +307,7 @@ export class Game {
     if (this.phase !== 'lobby' || this.players.size < MIN_PLAYERS) return;
     const now = this.now();
     const players = this.#shuffle([...this.players.values()]);
-    const moulds = new Set(players.slice(0, mouldCount(players.length)));
+    const moulds = new Set(players.slice(0, this.mode.mouldCount(players.length)));
     this.phase = 'play';
     this.#temperature = WARM;
     this.#bellAt = now + BELL_DELAY_MS;
@@ -336,6 +338,15 @@ export class Game {
     if (this.phase !== 'play' || !player.mould || player.ghost || now < player.readyAt) return;
     if (!target || target.mould || target.ghost) return;
     if (!canSee(player.position, target.position, KILL_RANGE + TOLERANCE)) return;
+    this.mode.attack(this, player, target);
+    this.#sendStatus(target);
+    this.#sendStatus(player);
+    this.#checkEnd();
+  }
+
+  /** For the modes: `target` falls where they stand, and whoever is watching sees who did it. */
+  eliminate(player, target) {
+    const now = this.now();
     const witnesses = [...this.players.values()].filter(
       (p) => p !== player && p !== target && !p.ghost && p.goneAt === null && this.#sees(p, player),
     );
@@ -350,9 +361,6 @@ export class Game {
       y: round(target.position.y),
       witnesses: witnesses.map((p) => p.id),
     });
-    this.#sendStatus(target);
-    this.#sendStatus(player);
-    this.#checkEnd();
   }
 
   // --- Tasks
@@ -399,9 +407,9 @@ export class Game {
     this.#checkEnd();
   }
 
-  /** Those of the healthy, ghosts included, who are still in the game. */
+  /** Of those whose tasks count, ghosts included, who are still in the game. */
   #progress() {
-    const tasks = [...this.players.values()].filter((p) => !p.mould).flatMap((p) => [...p.tasks.values()]);
+    const tasks = [...this.players.values()].filter((p) => this.mode.counts(p)).flatMap((p) => [...p.tasks.values()]);
     return tasks.length ? tasks.filter(Boolean).length / tasks.length : 0;
   }
 
@@ -598,7 +606,7 @@ export class Game {
     const most = Math.max(...tally.values());
     const leaders = [...tally.keys()].filter((id) => tally.get(id) === most);
     const ejected = leaders.length === 1 ? this.players.get(leaders[0]) : undefined;
-    if (ejected) ejected.ghost = true;
+    if (ejected) this.mode.throwOut(ejected);
     this.meeting.verdict = {
       votes: [...votes],
       ejected: ejected?.id ?? null,
@@ -674,9 +682,13 @@ export class Game {
     if (this.phase !== 'play' && this.phase !== 'meeting') return;
     const alive = [...this.players.values()].filter((p) => !p.ghost);
     const moulds = alive.filter((p) => p.mould).length;
-    if (!moulds) this.#end('healthy', 'Il n’y a plus de moisi dans le frigo.');
-    else if (moulds >= alive.length - moulds) this.#end('mould', 'Il ne reste plus assez d’aliments sains.');
-    else if (this.#progress() === 1 && this.broken?.kind !== 'door') this.#end('healthy', `Le frigo est revenu à ${COLD} °C.`);
+    const outcome = this.mode.outcome({
+      healthy: alive.length - moulds,
+      moulds,
+      progress: this.#progress(),
+      isDoorOpen: this.broken?.kind === 'door',
+    });
+    if (outcome) this.#end(outcome.winner, outcome.reason);
   }
 
   #end(winner, reason) {
