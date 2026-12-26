@@ -2,6 +2,24 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : des réunions qu'on a le temps de lire
+
+**But** : dans la première partie jouée sur la vraie télé, les huit bots ont dit 27 phrases et 35 « vrai ou faux » en 23 s. Personne ne peut suivre.
+
+**Fait**
+
+- Les bots parlent une phrase à la fois et laissent le temps de la lire. Ils disent « C'est vrai » au lieu de répéter, et ne sont plus trois à confirmer la même chose.
+- Le banc d'essai et `npm run stats` donnent la durée des réunions, le nombre de phrases et le temps entre deux.
+- Quatre tests de plus.
+
+**Choix**
+
+- Les bots se comportent ainsi même entre eux : pas de règle à part quand un humain est là, et le banc d'essai mesure ce que les humains vivent.
+- La limite est dans les bots, pas dans les règles : les humains parlent quand ils veulent.
+- Les réunions restent de 75 s au plus. Les bots votent avant, et laissent aux humains le temps de finir.
+
+**Mesuré** : quatre secondes entre deux phrases au lieu d'une, et deux fois moins de phrases. L'équilibre n'a pas bougé. À 9 joueurs, une partie dure une demi-minute de plus.
+
 ## 26 décembre 2026 : préparer la partie à la manette
 
 **But** : lancer une soirée depuis le canapé, sans clavier ni terminal, sur l'ordinateur branché à la télé.

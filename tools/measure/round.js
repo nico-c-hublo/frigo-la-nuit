@@ -21,6 +21,10 @@ export function createTally(isMould) {
     meetings: 0,
     ejected: { mould: 0, healthy: 0, nobody: 0 },
     votes: { mould: 0, healthy: 0, blank: 0 }, // those of the healthy
+    talks: [], // how long each meeting lasted, until the votes are shown
+    sentences: 0,
+    gaps: [], // between a sentence and the one before it, whoever said them
+    answers: 0, // « C’est vrai » and « C’est faux »
     sabotages: 0,
     works: 0, // tasks begun
     shared: 0, // while someone else was already at the same one
@@ -29,6 +33,8 @@ export function createTally(isMould) {
   };
   let strikes = []; // moulds that have not moved since they attacked: {who, at, x, y}
   let players = []; // as of the last frame
+  let metAt = null;
+  let saidAt = null;
   const pushes = new Map(); // id -> {x, y, since}: where they are pushing without moving
 
   const EVENTS = {
@@ -37,9 +43,16 @@ export function createTally(isMould) {
       if (witnesses.some((id) => !isMould(id))) round.seen += 1;
       strikes.push({ who, at });
     },
-    report: () => meet(),
-    bell: () => meet(),
+    report: (at) => meet(at),
+    bell: (at) => meet(at),
+    say(at) {
+      round.sentences += 1;
+      if (saidAt !== null) round.gaps.push(at - saidAt);
+      saidAt = at;
+    },
+    answer: () => (round.answers += 1),
     verdict(at, { ejected, wasMould, votes }) {
+      if (metAt !== null) round.talks.push(at - metAt);
       round.ejected[ejected === null ? 'nobody' : wasMould ? 'mould' : 'healthy'] += 1;
       for (const [voter, target] of votes) {
         if (!isMould(voter)) round.votes[target === BLANK ? 'blank' : isMould(target) ? 'mould' : 'healthy'] += 1;
@@ -58,9 +71,11 @@ export function createTally(isMould) {
     },
   };
 
-  function meet() {
+  function meet(at) {
     round.meetings += 1;
     strikes = [];
+    metAt = at;
+    saidAt = null;
   }
 
   return {
@@ -112,6 +127,11 @@ export function summary(rounds) {
   const margin = Math.round(196 * Math.sqrt((won * (1 - won)) / over.length));
   const byTasks = over.filter((r) => r.byTasks).length;
   const isFew = over.length < FEW;
+  const middle = (value) => {
+    const times = rounds.flatMap(value);
+    return times.length ? `${(median(times) / 1000).toFixed(1)} s` : '–';
+  };
+  const perMeeting = (value) => (sum((r) => r.meetings) ? (sum(value) / sum((r) => r.meetings)).toFixed(1) : '–');
   return {
     'moisis gagnants': isFew ? `${wins} sur ${over.length}` : `${Math.round(100 * won)} % ± ${margin}`,
     'par missions': isFew ? `${byTasks} sur ${over.length}` : `${share(byTasks, over.length)} %`,
@@ -119,6 +139,10 @@ export function summary(rounds) {
     éliminations: each((r) => r.kills),
     'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %`,
     réunions: each((r) => r.meetings),
+    'durée d’une réunion': middle((r) => r.talks),
+    'phrases par réunion': perMeeting((r) => r.sentences),
+    'entre deux phrases': middle((r) => r.gaps),
+    'vrai ou faux par réunion': perMeeting((r) => r.answers),
     'exclus : moisi, sain, personne': split(['mould', 'healthy', 'nobody'].map((who) => sum((r) => r.ejected[who]))),
     'votes des sains : moisi, sain, blanc': split(['mould', 'healthy', 'blank'].map((who) => sum((r) => r.votes[who]))),
     sabotages: each((r) => r.sabotages),

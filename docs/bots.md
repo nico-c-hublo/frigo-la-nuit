@@ -40,9 +40,10 @@ Part des parties gagnées par les moisis, à chaque étape :
 | Avec le socle, vote au hasard | 82 % | 50 % | 97 % | 92 % |
 | Ils raisonnent, mais n'écoutent pas | 59 % | 40 % | 83 % | 73 % |
 | Ils écoutent | 55 % | 17 % | 56 % | 29 % |
-| **Le moisi est plus malin** | **63 %** | **31 %** | **77 %** | **57 %** |
+| Le moisi est plus malin | 63 % | 31 % | 77 % | 57 % |
+| **Une phrase à la fois en réunion** | **60 %** | **26 %** | **79 %** | **54 %** |
 
-200 à 600 parties par case, soit une marge de 1 à 7 points.
+200 à 1000 parties par case, soit une marge de 1 à 7 points. La dernière ligne ne change rien de mesurable : elle sert aux humains, qui n'avaient pas le temps de lire. Voir [parole.md](parole.md).
 
 - **À partir de 7 joueurs, c'est surtout l'écoute qui compte.** À 5, raisonner sur ce qu'on a vu suffit presque.
 - **Le moisi plus malin regagne du terrain partout.** À 10 joueurs, la partie est à peu près équilibrée. Les sains restent favoris à 7, et les moisis à 8 : voir l'équilibre dans [ameliorations.md](ameliorations.md).

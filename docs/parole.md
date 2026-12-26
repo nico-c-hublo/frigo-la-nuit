@@ -50,6 +50,9 @@ Avant de coder, avec le prototype de bots qui raisonnent, décrit dans [bots.md]
 - Le plus souvent, où ils étaient, puis où ils ont vu les deux derniers joueurs croisés. Une fois sur sept environ, seulement « Je n'ai rien vu ».
 - **Le moisi ment le moins possible** : seulement s'il est encore dans la pièce où il a attaqué. Il se dit alors dans une autre, si possible une où il n'a croisé personne. Si quelqu'un dit l'avoir vu là où il a attaqué, il se tait. Il ne parle ni de sa victime, ni de son complice, et accuse celui qui paraît le plus suspect.
 - Ils répondent quand on leur demande où ils étaient, et disent vrai ou faux aux phrases qui parlent d'eux, ou dont ils savent quelque chose.
+- **Une phrase à la fois.** Après une phrase, d'un humain ou d'un bot, ils se taisent au moins 2,5 s, le temps de la lire. L'endroit du corps, une attaque vue et la réponse à « Où étais-tu ? » passent d'abord, puis ceux qui ont le moins parlé. Il arrive, environ deux fois sur cent, que deux bots se lancent en même temps.
+- **Ils ne répètent pas.** Celui qui allait dire la même chose répond « C'est vrai ». Pour confirmer ce que dit un autre, une seule voix suffit ; pour démentir, chacune compte.
+- **Ils gardent la fin pour les soupçons**, puis votent : vers 30 s à quatre survivants, 50 s à neuf. Ce qu'ils n'ont pas eu le temps de dire est oublié.
 - **Ils écoutent.** Ils demandent où il était à celui qu'ils soupçonnent, disent qui ils soupçonnent, puis votent. Voir [bots.md](bots.md).
 
 Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis après l'ajout des phrases. Les bots ont changé depuis : chiffres actuels dans [bots.md](bots.md).
@@ -62,7 +65,18 @@ Avec le vrai jeu et une horloge accélérée, 200 parties par case, avant puis a
 | 10 | 98 → 98 % | 137 → 202 s |
 
 - Les écarts de victoires sont dans la marge (1 à 6 points), ce qui est normal : ces bots n'écoutaient pas encore.
-- Les parties durent plus longtemps parce que les bots votent entre 20 et 35 s après le début de la réunion, au lieu de 4 à 12 s, pour laisser le temps de parler.
+- Les parties durent plus longtemps parce que les bots votent entre 20 et 35 s après le début de la réunion, au lieu de 4 à 12 s, pour laisser le temps de parler. Depuis le 26 décembre, ils votent encore plus tard.
+
+Avant puis après « une phrase à la fois », sur 300 parties par case :
+
+| | 5 joueurs | 7 joueurs | 9 joueurs | 10 joueurs |
+|---|---|---|---|---|
+| Entre deux phrases | 1,4 → 4,4 s | 1,0 → 4,2 s | 0,8 → 4,1 s | 0,7 → 3,9 s |
+| Phrases par réunion | 12 → 6 | 16 → 8 | 21 → 10 | 23 → 11 |
+| Vrai ou faux par réunion | 9 → 3 | 15 → 4 | 23 → 6 | 27 → 7 |
+| Durée d'une réunion | 33 → 33 s | 33 → 38 s | 34 → 46 s | 34 → 47 s |
+
+Les moisis ne gagnent ni plus ni moins souvent : chiffres dans [bots.md](bots.md). Deux fois moins de phrases suffisent donc aux bots pour voter aussi bien.
 
 ## Dans le code
 
