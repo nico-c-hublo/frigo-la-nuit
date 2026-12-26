@@ -146,6 +146,7 @@ export function summary(rounds) {
   };
   const perMeeting = (value) => (sum((r) => r.meetings) ? (sum(value) / sum((r) => r.meetings)).toFixed(1) : '–');
   const isSpreading = rounds[0].mode === 'contamination';
+  const quiet = rounds.filter((r) => !r.meetings).length;
   return {
     'moisis gagnants': isFew ? `${wins} sur ${over.length}` : `${Math.round(100 * won)} % ± ${margin}`,
     'par missions': isFew ? `${byTasks} sur ${over.length}` : `${share(byTasks, over.length)} %`,
@@ -154,6 +155,7 @@ export function summary(rounds) {
       ? { contaminations: each((r) => r.infected), 'dont devenus moisis': each((r) => r.turned) }
       : { éliminations: each((r) => r.kills), 'dont vues': `${share(sum((r) => r.seen), sum((r) => r.kills))} %` }),
     réunions: each((r) => r.meetings),
+    ...(!isSpreading && { 'sans aucune réunion': isFew ? `${quiet} sur ${rounds.length}` : `${share(quiet, rounds.length)} %` }),
     'durée d’une réunion': middle((r) => r.talks),
     'phrases par réunion': perMeeting((r) => r.sentences),
     'entre deux phrases': middle((r) => r.gaps),

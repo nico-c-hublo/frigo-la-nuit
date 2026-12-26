@@ -56,7 +56,7 @@ Douze parties terminées à quatre, trois humains et un bot, sur la vraie télé
 - **Voter ne se comprend pas.** Sept fois sur dix, un humain qui pouvait voter ne l'a pas fait. Trois de ces sept fois, il venait de dire « C'est lui ? » de quelqu'un. Les cinq réunions ont donc duré 75 s, et deux des trois exclusions ont été décidées par le bot seul : une fois, deux humains désignaient le vrai moisi, et c'est un innocent qui est sorti.
   Cause probable : un visage touché devient tout jaune, comme si le vote était fait. Il faut encore appuyer sur la poubelle, en bas à droite, éteinte jusque-là.
 - **Le moisi se dénonce sans le vouloir.** Deux attaques humaines sur dix ont été suivies d'une alerte du même joueur, 284 et 372 ms après. Le bouton d'attaque devient celui de l'alerte sous le doigt, et le verrou (`CHANGED_MS`, dans `public/hud.js`) ne dure que 250 ms.
-- **Sept parties sur douze n'ont eu aucune réunion.** Deux fois au moins, un joueur sain est resté plus de 4 s à portée d'un corps sans donner l'alerte. C'était le même joueur : à revoir avec d'autres.
+- **Sept parties sur douze n'ont eu aucune réunion.** Deux fois au moins, un joueur sain est resté plus de 4 s à portée d'un corps sans donner l'alerte. C'était le même joueur : à revoir avec d'autres. En tout, des humains sains sont passés cinq fois à portée d'un corps, dont trois fois moins de 2 s, et aucun n'a donné l'alerte.
 - **Un téléphone n'a plus envoyé un seul appui pendant les trois dernières parties**, alors que son joueur courait partout, y compris comme moisi. Panne ou choix ? Piste : sur iPhone, un zoom fait pendant la réunion pousserait les deux boutons hors de l'écran, et le jeu empêche de dézoomer. C'était bien un iPhone. La piste reste à confirmer : Chrome bloque ce zoom.
 - **La première élimination tombe parfois très tôt** : entre 10 et 18 s dans quatre parties sur dix. Le joueur éliminé attend ensuite 88 s (médiane).
 
@@ -67,7 +67,10 @@ Deux des quatre victoires des sains viennent de ce téléphone muet : le moisi n
 - **D'abord : rejouer une soirée, et regarder si la réunion se comprend.** Les corrections sont faites (voir [historique.md](historique.md)), mais aucun humain ne les a essayées. À lire ensuite avec `npm run stats` et le tableau de bord :
   - moins de deux humains sur dix qui ne votent pas ;
   - aucune alerte dans la seconde qui suit une attaque ;
+  - des humains sains qui signalent un corps, et moins de sept parties sur douze sans réunion ;
   - la ligne « L'écran de … est agrandi » dans le journal : si elle apparaît, le zoom n'est pas bloqué partout.
+
+  Commencer la soirée en Classique : la Contamination n'a ni corps ni alerte, et le tableau des habitudes mélange les deux modes.
 - **À essayer sur un vrai iPhone** : pincer et toucher deux fois, sur le frigo puis en réunion. Chrome ne sait pas imiter ces gestes de Safari.
 - **Le fantôme, à occuper.** Moins pressé qu'on ne pensait : à la première soirée, six humains éliminés sur neuf ont continué leurs missions. Dans la première partie jouée sur la vraie télé, un humain et huit bots, l'humain a été éliminé au bout de 41 s sur 160. Il s'est promené ensuite sans commencer aucune des quatre missions qui lui restaient, alors qu'elles comptent encore. À vérifier : l'a-t-il su ? Piste : le dire en grand au moment de l'élimination, et garder la flèche vers la mission suivante.
 - **L'écran TV, à regarder en famille.** Il a servi à la première soirée, mais les journaux n'en disent rien. À demander : se lit-il depuis le canapé, les phrases affichées aident-elles ou coupent-elles la conversation, le film est-il trop long (35 s, plus les ralentis et les pauses) ?

@@ -2,7 +2,7 @@
 // what they say and how they vote. Next to the same figures for the bots, it tells what to change in bots/.
 import { walkingDistance } from '../../bots/paths.js';
 import { TILE, nearestRoom } from '../../shared/map.js';
-import { BLANK, LOOK, VISION } from '../../shared/rules.js';
+import { BLANK, LOOK, REPORT_RANGE, VISION } from '../../shared/rules.js';
 import { ICE, TASKS } from '../../shared/tasks.js';
 import { canSee } from '../../shared/vision.js';
 import { median, split } from './round.js';
@@ -10,6 +10,8 @@ import { median, split } from './round.js';
 const SETTLE_MS = 300; // someone who has just stopped still counts as moving for a moment
 const JUMP = 60; // units: farther than this between two frames, someone was moved, not walking
 const SHORT = 5 * TILE; // a way too short to say anything of how straight one walks
+const SLIP_MS = 1000; // an alarm that soon after one's own attack was a second tap, not a decision
+const LINGER_MS = 4000; // that long within reach of a body, one had time to raise the alarm
 
 /** What is gathered about a group of players. Durations are in ms. */
 export const newHabits = () => ({
@@ -17,6 +19,7 @@ export const newHabits = () => ({
   detours: [], // between two tasks: the way walked, over the shortest one
   still: { yes: 0, no: 0 }, // frames without a task at hand: standing still or not
   alarms: [], // from a body coming into sight to its report
+  ignored: { yes: 0, no: 0 }, // bodies a healthy player came within reach of: stayed there without raising the alarm?
   repairs: [], // from a sabotage to a hand on what is broken
   firstWords: [], // from the start of a meeting
   sentences: [], // per meeting
@@ -29,6 +32,7 @@ export const newHabits = () => ({
   strikes: [], // from being able to attack to doing it
   seen: { yes: 0, no: 0 }, // attacks with a witness
   ownReports: { yes: 0, no: 0 }, // meetings about a victim: called by the one who did it?
+  slips: 0, // … and right after the attack
 });
 
 /** `habitsOf(id)` gives the group of a player, see newHabits; it is filled as the round goes. */
@@ -37,11 +41,13 @@ export function followHabits({ isMould, habitsOf }) {
   let phase = '';
   let sabotage = null; // {at, came: ids}
   let meeting = null; // {at, sentences: id -> number, voters}
-  let killers = new Map(); // victim -> killer
+  let killers = new Map(); // victim -> {who, at}
+  const turned = new Set(); // in the contamination mode: with the moulds now, but not the one to be found
+  const isHealthy = (id) => !isMould(id) && !turned.has(id);
   const count = (tally, yes) => (tally[yes ? 'yes' : 'no'] += 1);
 
   const of = (id) => {
-    if (!all.has(id)) all.set(id, { place: null, ghost: false, busy: null, work: null, trip: null, sights: new Map(), readyAt: null, left: null });
+    if (!all.has(id)) all.set(id, { place: null, ghost: false, busy: null, work: null, trip: null, sights: new Map(), near: new Map(), readyAt: null, left: null });
     return all.get(id);
   };
 
@@ -59,7 +65,16 @@ export function followHabits({ isMould, habitsOf }) {
     of(id).trip = null;
   }
 
-  function meet(at) {
+  /** The bodies are about to go: who had been standing next to one? `who` is the one that reports `body`, if any. */
+  function closeBodies({ who, body } = {}) {
+    for (const [id, { near }] of all) {
+      for (const [other, { longest }] of near) count(habitsOf(id).ignored, longest >= LINGER_MS && !(id === who && other === body));
+      near.clear();
+    }
+  }
+
+  function meet(at, report) {
+    closeBodies(report);
     const alive = [...all].filter(([, p]) => !p.ghost);
     meeting = { at, sentences: new Map(alive.map(([id]) => [id, 0])), voters: new Set() };
     sabotage = null;
@@ -73,7 +88,7 @@ export function followHabits({ isMould, habitsOf }) {
       habitsOf(id).sentences.push(sentences);
       count(habitsOf(id).silent, !meeting.voters.has(id));
     }
-    for (const [id, target] of votes) if (!isMould(id)) habitsOf(id).ballots[target === BLANK ? 'blank' : isMould(target) ? 'mould' : 'healthy'] += 1;
+    for (const [id, target] of votes) if (isHealthy(id)) habitsOf(id).ballots[target === BLANK ? 'blank' : isMould(target) ? 'mould' : 'healthy'] += 1;
     meeting = null;
     killers = new Map();
   }
@@ -100,7 +115,7 @@ export function followHabits({ isMould, habitsOf }) {
       const player = of(who);
       if (player.readyAt !== null) habitsOf(who).strikes.push(at - player.readyAt);
       count(habitsOf(who).seen, witnesses.some((id) => !isMould(id)));
-      killers.set(target, who);
+      killers.set(target, { who, at });
       Object.assign(player, { readyAt: null, trip: null });
       Object.assign(of(target), { ghost: true, trip: null, busy: null, work: null });
     },
@@ -116,17 +131,21 @@ export function followHabits({ isMould, habitsOf }) {
     report(at, { who, body }) {
       const since = of(who).sights.get(body);
       const killer = killers.get(body);
-      if (killer !== who && since !== undefined) habitsOf(who).alarms.push(at - since);
-      if (killer !== undefined) count(habitsOf(killer).ownReports, killer === who);
-      meet(at);
+      if (killer?.who !== who && since !== undefined) habitsOf(who).alarms.push(at - since);
+      if (killer) count(habitsOf(killer.who).ownReports, killer.who === who);
+      if (killer?.who === who && at - killer.at < SLIP_MS) habitsOf(who).slips += 1;
+      meet(at, { who, body });
     },
     bell: (at) => meet(at),
+    ring: (at) => meet(at),
+    turn: (at, { who }) => turned.add(who),
+    end: () => closeBodies(),
     say(at, { who, what, room }) {
       if (!meeting) return;
       if (!meeting.sentences.get(who)) habitsOf(who).firstWords.push(at - meeting.at);
       meeting.sentences.set(who, (meeting.sentences.get(who) ?? 0) + 1);
       const { left } = of(who);
-      if (what === 'here' && left) count(habitsOf(who)[isMould(who) ? 'mouldTruths' : 'truths'], nearestRoom(left) === room);
+      if (what === 'here' && left) count(habitsOf(who)[isHealthy(who) ? 'truths' : 'mouldTruths'], nearestRoom(left) === room);
     },
     answer: (at, { who, yes }) => count(habitsOf(who).answers, yes),
     vote(at, { who }) {
@@ -144,6 +163,20 @@ export function followHabits({ isMould, habitsOf }) {
     }
   }
 
+  /** How long they have been where their button raises the alarm. */
+  function standBy(player, at, { bodies }) {
+    for (const [body, , x, y] of bodies) {
+      const stay = player.near.get(body);
+      if (!canSee(player.place, { x, y }, REPORT_RANGE)) {
+        if (stay) stay.since = null;
+      } else if (!stay) player.near.set(body, { since: at, longest: 0 });
+      else {
+        stay.since ??= at;
+        stay.longest = Math.max(stay.longest, at - stay.since);
+      }
+    }
+  }
+
   return {
     event: (at, kind, data) => EVENTS[kind]?.(at, data),
     frame(at, frame) {
@@ -156,10 +189,11 @@ export function followHabits({ isMould, habitsOf }) {
         player.place = { x, y };
         if (player.trip && step < JUMP) player.trip.walked += step;
         if (moving && player.busy && at > player.busy.at + SETTLE_MS) player.busy = null;
-        if (player.ghost) continue;
+        if (player.ghost || look === LOOK.frozen) continue;
         if (!player.busy) count(habitsOf(id).still, !moving);
         if (isMould(id) && !cooldown) player.readyAt ??= at;
         lookAround(id, player, at, frame);
+        if (isHealthy(id)) standBy(player, at, frame);
       }
     },
   };
@@ -174,6 +208,7 @@ export const describeHabits = (habits) => ({
   'immobile, hors mission': often(habits.still).replace(/ \(.*/, ''),
   'chemin parcouru, 1 = le plus court': habits.detours.length ? `${median(habits.detours).toFixed(2)} (${habits.detours.length})` : '–',
   'voir un corps, puis le signaler': seconds(habits.alarms),
+  'sain : reste 4 s près d’un corps sans le dire': often(habits.ignored),
   'aller réparer un sabotage': seconds(habits.repairs),
   'première phrase en réunion': seconds(habits.firstWords),
   'phrases par réunion': mean(habits.sentences),
@@ -186,6 +221,7 @@ export const describeHabits = (habits) => ({
   'moisi : attaque prête, puis attaque': seconds(habits.strikes),
   'moisi : attaque vue': often(habits.seen),
   'moisi : signale sa victime': often(habits.ownReports),
+  'moisi : attaque, puis alerte en moins d’1 s': often({ yes: habits.slips, no: habits.seen.yes + habits.seen.no - habits.slips }),
 });
 
 /** How long each task takes, for a table. */
