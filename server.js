@@ -5,16 +5,19 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { createCrew } from './crew.js';
 import { Film } from './film.js';
 import { Game } from './game.js';
 import { Recorder } from './observer/recorder.js';
 import { startDashboard } from './observer/server.js';
+import { CHARACTERS } from './shared/characters.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SNAPSHOT_RATE = 20;
 const MAX_SOCKETS = 40;
 const HEARTBEAT_MS = 5000;
 const ABRUPT_CLOSE = 1006; // the connection dropped without a goodbye
+const FULL_WITH_BOTS = CHARACTERS.length - 1; // the bots of the TV always leave a character for whoever comes next
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -84,24 +87,44 @@ function serveFrom(files) {
 
 // Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not
 // left out: a Mac that shares its connection talks to phones through a bridge.
-const VIRTUAL = /^(bridge|br-|docker|veth|virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
+const VIRTUAL = /^(bridge|virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
+// Between the containers of this computer: no phone will ever come that way.
+const CONTAINERS = /^(br-|docker|veth|cni|flannel)/i;
 
 /** Where the others can find us, the most likely address first. */
 export const lanUrls = (port, networks = networkInterfaces()) =>
   Object.entries(networks)
+    .filter(([name]) => !CONTAINERS.test(name))
     .sort(([a], [b]) => VIRTUAL.test(a) - VIRTUAL.test(b))
     .flatMap(([, addresses]) => addresses)
     .filter((i) => i.family === 'IPv4' && !i.internal)
     .map((i) => `http://${i.address}:${port}`);
 
-/** `recorder` is told everything, for the dashboard; without it, nothing is kept. */
-export async function startServer({ port = 3000, host = '0.0.0.0', recorder = null } = {}) {
+/**
+ * Does this page come from the server itself, opened on this computer? Its TV leads the evening. A phone does not,
+ * nor another site open in the same browser, under its own name or a borrowed one.
+ */
+function isAtHome({ socket, headers }) {
+  const { hostname } = URL.parse(`http://${headers.host}`) ?? {};
+  return (
+    ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(socket.remoteAddress) &&
+    ['localhost', '127.0.0.1'].includes(hostname) &&
+    headers.origin === `http://${headers.host}`
+  );
+}
+
+/**
+ * `recorder` is told everything, for the dashboard; without it, nothing is kept. `onQuit`: the TV asks to stop
+ * everything; without it, it cannot.
+ */
+export async function startServer({ port = 3000, host = '0.0.0.0', recorder = null, onQuit = null } = {}) {
   const { files, version } = await loadFiles();
   const server = http.createServer(serveFrom(files));
   const sockets = new WebSocketServer({ server, maxPayload: 2048 });
   sockets.on('error', () => {}); // repeats the HTTP server's errors, already handled at listen()
   const seats = new Map(); // socket -> player
   const screens = new Set(); // sockets of the TVs: they are told what everyone may know, and nothing else
+  const leaders = new Set(); // those of them that are plugged into this computer: they prepare the round
 
   const send = (socket, message) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
@@ -110,12 +133,14 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   const tellRoster = () => {
     const message = rosterMessage();
     for (const socket of sockets.clients) send(socket, message);
+    tellLeaders();
   };
   const rosterMessage = () => ({ t: 'roster', phase: game.phase, players: game.roster(), tv: screens.size > 0 });
   const overviewMessage = () => ({ t: 'overview', ...game.overview() });
   const filmMessage = () => ({ t: 'film', ...film.last });
   const game = new Game({
     onRoster() {
+      makeRoom();
       tellRoster();
       for (const socket of screens) send(socket, overviewMessage());
     },
@@ -127,6 +152,29 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   });
   const film = new Film({ game, tickMs: 1000 / SNAPSHOT_RATE });
   recorder?.watch(game);
+
+  // --- What the TV of this computer can ask for
+
+  const crew = createCrew({ url: () => `ws://127.0.0.1:${server.address().port}`, onChange: tellLeaders });
+  const isWaiting = () => game.phase === 'lobby' || game.phase === 'over';
+  /** How many bots fit beside the people who are there. */
+  const roomForBots = () => Math.max(0, FULL_WITH_BOTS - Math.max(0, game.players.size - crew.size));
+  function makeRoom() {
+    if (isWaiting() && crew.wanted > roomForBots()) crew.invite(roomForBots());
+  }
+  function tellLeaders() {
+    for (const socket of leaders) send(socket, { t: 'lead', bots: crew.wanted, most: roomForBots(), canQuit: Boolean(onQuit) });
+  }
+  const LEAD = new Map([
+    ['bots', (count) => {
+      if (isWaiting() && Number.isInteger(count)) crew.invite(Math.max(0, Math.min(roomForBots(), count)));
+    }],
+    ['unseen', (on) => game.setUnseen(null, on)],
+    ['start', () => game.start()],
+    ['quit', () => onQuit?.()],
+  ]);
+
+  // --- Connections
 
   function join(socket, message) {
     if (seats.has(socket)) return;
@@ -141,9 +189,10 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   }
 
   /** A page that shows the round to the whole room, without playing. */
-  function watch(socket) {
+  function watch(socket, request) {
     if (seats.has(socket) || screens.has(socket)) return;
     screens.add(socket);
+    if (isAtHome(request)) leaders.add(socket);
     if (film.last) send(socket, filmMessage());
     send(socket, overviewMessage());
     tellRoster();
@@ -164,6 +213,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     socket.on('close', (code) => {
       const player = seats.get(socket);
       seats.delete(socket);
+      leaders.delete(socket);
       if (screens.delete(socket)) tellRoster();
       recorder?.log(`Connexion fermée${player ? ` : ${player.name}` : ''} (code ${code}).`, code === ABRUPT_CLOSE ? 'warn' : 'info');
       if (player) game.disconnect(player, code === ABRUPT_CLOSE);
@@ -178,7 +228,8 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       }
       const player = seats.get(socket);
       if (message?.t === 'join') join(socket, message);
-      else if (message?.t === 'watch') watch(socket);
+      else if (message?.t === 'watch') watch(socket, request);
+      else if (leaders.has(socket)) LEAD.get(message?.t)?.(message.id);
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
       else if (message?.t === 'think') recorder?.think(player, message);
@@ -222,6 +273,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     async close() {
       clearInterval(snapshots);
       clearInterval(heartbeat);
+      crew.invite(0);
       for (const socket of sockets.clients) socket.terminate();
       sockets.close();
       await new Promise((resolve) => server.close(resolve));
@@ -229,13 +281,14 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** The game, with its dashboard if `watched`, and the addresses said aloud. `script`: the one of package.json that asks for it. */
+export async function launch({ script, watched = false, onQuit = null }) {
   const wanted = Number(process.env.PORT) || 3000;
-  const watched = process.argv.includes('--dashboard');
   try {
     const recorder = watched ? new Recorder({ folder: path.join(HERE, 'logs') }) : null;
     await recorder?.open();
-    const { port } = await startServer({ port: wanted, recorder });
+    const server = await startServer({ port: wanted, recorder, onQuit });
+    const { port } = server;
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
     console.log(`  QR code à scanner  : http://localhost:${port}/qr`);
@@ -244,9 +297,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });
       console.log(`  Tableau de bord    : http://localhost:${dashboard.port} (sur cet ordinateur seulement)`);
     }
+    return server;
   } catch (error) {
     if (error.code !== 'EADDRINUSE') throw error;
-    console.error(`Le port ${error.port} est déjà pris. Essaie : PORT=${wanted + 10} npm ${watched ? 'run dashboard' : 'start'}`);
+    console.error(`Le port ${error.port} est déjà pris. Essaie : PORT=${wanted + 10} npm run ${script}`);
     process.exit(1);
   }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const watched = process.argv.includes('--dashboard');
+  await launch({ script: watched ? 'dashboard' : 'start', watched });
 }

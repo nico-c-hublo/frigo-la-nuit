@@ -52,6 +52,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 ## Prochaines étapes du jeu
 
 - **L'écran TV, à essayer en famille.** Il existe (page `/tv`), mais n'a été vu qu'avec des bots, sur un écran d'ordinateur. À regarder : se lit-il depuis le canapé, les phrases affichées aident-elles ou coupent-elles la conversation, le film est-il trop long (35 s, plus les ralentis et les pauses) ?
+- **La manette, à essayer sur la vraie télé.** Le salon n'a été piloté qu'avec une fausse manette et un clavier, dans Chrome. À vérifier avec le Chromium d'un ordinateur sans bureau : la page s'affiche-t-elle en plein écran, la manette répond-elle, le son sort-il sans toucher à rien ?
 - **Ensuite, si la soirée est bonne** : une caméra du frigo qui montre une pièce de temps en temps, et des indices à la télé. Les deux changent l'équilibre, puisque les moisis les voient aussi.
 - **L'interface en dessins, à essayer avec un enfant de 6 ans.** Elle n'a été vue que par nous. À regarder sans rien lui expliquer : trouve-t-il les deux boutons, suit-il la flèche, comprend-il chaque mini-jeu avec la seule main qui montre, se sert-il des dessins en réunion ?
 - **La règle « sans témoin », à comparer sur de vraies parties** : jouer plusieurs soirées de chaque façon avec `npm run dashboard`, puis lire `npm run stats`, qui les compte à part. Entre bots, elle ne change presque rien (voir plus haut), parce qu'ils attaquent déjà rarement devant quelqu'un.

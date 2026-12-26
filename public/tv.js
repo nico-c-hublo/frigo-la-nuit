@@ -12,10 +12,13 @@ import { createStamps, loadImages } from './stamps.js';
 import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
 import { createEars } from './tv/ears.js';
 import { createFilm } from './tv/film.js';
+import { createLead } from './tv/lead.js';
 import { createMeeting } from './tv/meeting.js';
+import { createPad } from './tv/pad.js';
 
 const RESULT_SHOWN_MS = 6000; // then the film
 const STORY = 7; // events that fit beside the map
+const SURE_MS = 4000; // to confirm that the round is to be stopped
 
 const $ = (id) => document.getElementById(id);
 const setText = (node, text) => node.textContent !== text && (node.textContent = text);
@@ -24,6 +27,7 @@ const invitation = createInvitation();
 const meeting = createMeeting();
 const player = createPlayer({ onChange: soundChanged });
 const ears = createEars(player);
+const lead = createLead({ send: (message) => send(message), onFilm: playFilm });
 let overview = { phase: 'lobby', sabotage: null };
 let roster = [];
 let version = null; // of the server this page came from
@@ -165,11 +169,12 @@ function refresh() {
     if (unseen) jaws.append(icon('never', 'over'));
     $('tv-rule').replaceChildren(icon('eye'), icon('go'), jaws, unseen ? 'Les moisis n’attaquent pas devant témoin.' : 'Les moisis attaquent même devant témoin.');
   }
-  const missing = MIN_PLAYERS - roster.length;
+  const missing = Math.max(0, MIN_PLAYERS - roster.length);
   setText(
     $('tv-ready'),
-    missing > 0 ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.` : 'Tout le monde est là ? Lancez la partie depuis un téléphone.',
+    missing ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} pour commencer.` : `Tout le monde est là ? Lancez la partie${lead.isOn ? '' : ' depuis un téléphone'}.`,
   );
+  lead.refresh({ unseen, missing, hasFilm: Boolean(reel) });
 }
 
 function tick() {
@@ -216,8 +221,13 @@ const send = connect({
   film(message) {
     reel = message;
   },
+  lead(message) {
+    lead.allow(message);
+    refresh();
+  },
   lost() {
     $('lost').hidden = false;
+    lead.allow(null);
     ears.forget();
   },
 });
@@ -257,6 +267,48 @@ document.addEventListener('click', () => player.isOpen || player.open());
 document.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'm' && !event.repeat && soundState() !== 'locked') toggleSound();
   if (!player.isOpen && event.target !== $('tv-sound')) player.open(); // on the button, a click follows
+});
+
+// --- The controller, or the keyboard
+
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'quit', s: 'start' };
+let sureUntil = 0;
+
+function act(word) {
+  if (!lead.isOn) return;
+  const { screen } = document.body.dataset;
+  if (word === 'quit') leave();
+  else if (screen === 'lobby') lead.act(word);
+  else if (screen === 'film' && ['ok', 'back', 'start'].includes(word)) leaveFilm();
+}
+
+/** Between two rounds, leaving is immediate. During one, everybody is playing: it has to be asked twice. */
+function leave() {
+  if (!lead.canQuit) return;
+  const now = performance.now();
+  if (overview.phase === 'lobby' || overview.phase === 'over' || now < sureUntil) return send({ t: 'quit' });
+  sureUntil = now + SURE_MS;
+  $('tv-leave').hidden = false;
+  setTimeout(() => ($('tv-leave').hidden = performance.now() >= sureUntil), SURE_MS);
+}
+
+const look = createPad((word) => {
+  document.body.dataset.by = 'pad';
+  act(word);
+});
+(function lookAgain(now) {
+  look(navigator.getGamepads?.() ?? [], now);
+  requestAnimationFrame(lookAgain);
+})(performance.now());
+
+document.addEventListener('keydown', (event) => {
+  let word = KEYS[event.key.length > 1 ? event.key : event.key.toLowerCase()];
+  if (!word || !lead.isOn || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (word === 'ok' && event.target.closest('button') && !event.target.closest('#lead')) return; // it is for that button
+  if (word === 'quit' && document.body.dataset.screen === 'film') word = 'back';
+  event.preventDefault(); // or Enter would press the chosen line twice
+  document.body.dataset.by = 'keyboard';
+  if (!event.repeat || ['left', 'right'].includes(word)) act(word);
 });
 
 // --- The computer behind the TV

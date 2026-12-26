@@ -91,9 +91,9 @@ export function describe(entry, recording) {
     }
     case 'rule':
       return {
-        title: `${who.name} ${entry.unseen ? 'choisit' : 'enlève'} la règle « sans témoin »`,
+        title: `${entry.who === null ? 'La télé' : who.name} ${entry.unseen ? 'choisit' : 'enlève'} la règle « sans témoin »`,
         detail: entry.unseen ? 'Un moisi n’attaque que si aucun aliment sain ne le voit' : 'Un moisi peut attaquer devant tout le monde',
-        pictures: [face],
+        pictures: entry.who === null ? [] : [face],
       };
     case 'wave':
       return { title: `${who.name} fait coucou à ${target.name}`, pictures: [face, portrait(target)] };

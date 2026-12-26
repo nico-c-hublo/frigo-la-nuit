@@ -28,13 +28,31 @@ Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si u
 
 La page `/tv` est un écran pour toute la pièce. Elle ne joue pas : chacun garde son téléphone.
 
-- **Avant** : le QR code, et qui est arrivé.
+- **Avant** : le QR code, et qui est arrivé. Sur l'ordinateur qui fait tourner le jeu, la porte du frigo sert aussi à préparer la partie : voir plus bas.
 - **Pendant** : le frigo vu de l'extérieur, la dernière température relevée, et les alarmes. Jamais qui est où.
 - **En réunion** : ce qui se dit, qui a voté, le temps qui reste, puis les votes un par un. Tant qu'une télé est branchée, les téléphones laissent ce moment à la télé.
 - **À la fin** : le film de la partie sur le plan du frigo, avec les moisis démasqués. Bouger la souris montre les boutons pour le passer ou le revoir.
 - **Le son** : cliquer une fois sur « Activer le son », car le navigateur le bloque avant. La touche M le coupe et le remet. La télé ne joue que ce que tout le monde sait déjà.
 
-À trois ou quatre, des bots peuvent compléter la table : `npm run bots -- 3`.
+### Préparer la partie depuis le canapé
+
+La télé branchée sur l'ordinateur du jeu se pilote à la manette, au clavier ou à la souris. Elle doit être ouverte à l'adresse http://localhost:3000/tv : ailleurs, elle ne fait que regarder.
+
+| | Manette | Clavier |
+|---|---|---|
+| Changer de ligne | Haut, bas | ↑ ↓ |
+| Nombre de bots, règle « sans témoin » | Gauche, droite, A | ← → Entrée |
+| Lancer la partie | Start | S |
+| Passer le film | A, B ou Start | Entrée ou Échap |
+| Tout arrêter, avec `npm run tv` | Select + Start | Échap |
+
+Les bots laissent toujours un personnage libre, et s'en vont un par un quand du monde arrive. Pendant une partie, il faut demander deux fois à tout arrêter.
+
+### Tout lancer d'un coup
+
+    npm run tv
+
+Cette commande lance le jeu et le tableau de bord, puis ouvre `/tv` en plein écran dans Chromium, avec le son. Elle se termine quand on arrête depuis la manette ou quand le navigateur se ferme : un autre programme, comme un lanceur de jeux, peut donc l'appeler et reprendre l'écran ensuite. Autre navigateur de la même famille : `TV_BROWSER=chemin npm run tv`.
 
 ## Observer
 
@@ -45,7 +63,7 @@ La première commande remplace `npm start` et ajoute un tableau de bord sur http
 
 ![Le tableau de bord pendant une partie de bots](docs/images/tableau-de-bord.png)
 
-Mode d'emploi : [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
+Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [docs/tableau-de-bord.md](docs/tableau-de-bord.md).
 
 `npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage. Avec `-- --unseen`, elles se jouent avec la règle « sans témoin ».
 

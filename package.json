@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "dashboard": "node server.js --dashboard",
+    "tv": "node tools/tv.js",
     "bots": "node tools/bots.js",
     "bench": "node tools/bench.js",
     "stats": "node tools/stats.js",
