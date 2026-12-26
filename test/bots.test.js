@@ -14,7 +14,7 @@ import { PLACES } from '../shared/sabotage.js';
 import { TASKS, stopOf } from '../shared/tasks.js';
 import { canSee } from '../shared/vision.js';
 import { playRounds } from '../tools/bench/play.js';
-import { seeded } from '../tools/bench/world.js';
+import { createWorld, seeded } from '../tools/bench/world.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -255,12 +255,19 @@ test('un vote contre un moisi démasqué innocente un peu', () => {
   assert.ok(chances[2] < chances[4] && chances[2] < chances[5]);
 });
 
-/** Takes a bot to a meeting about the body of 6, and lets it speak and vote. */
-function summon(world, lines = [], speak = {}) {
+/** Takes a bot to a meeting about the body of 6. Returns how to tell it what has been said so far. */
+function gather(world, speak = {}) {
   world.run(1);
   const meeting = { caller: { name: 'Bot 2', character: 'c2' }, body: { name: 'Bot 6', character: 'c6' }, dead: [6], repairs: [], voted: [], mine: null, verdict: null };
-  const said = lines.map((line) => ({ yes: [], no: [], ...line }));
-  world.tell({ phase: 'meeting', meeting: { ...meeting, lines: said, speak: { left: 5, wait: 0, asked: false, body: false, ...speak } } });
+  return (lines, changes = {}) => {
+    const said = lines.map((line) => ({ yes: [], no: [], ...line }));
+    world.tell({ phase: 'meeting', meeting: { ...meeting, lines: said, speak: { left: 5, wait: 0, asked: false, body: false, ...speak, ...changes } } });
+  };
+}
+
+/** The same, then lets it speak and vote. */
+function summon(world, lines = [], speak = {}) {
+  gather(world, speak)(lines);
   world.run(75, () => world.asked('vote').length);
   return { vote: world.asked('vote')[0]?.id, said: world.asked('say').map((m) => m.id), answers: world.asked('answer').map((m) => m.id) };
 }
@@ -272,6 +279,70 @@ test('en réunion, un bot écoute les témoins et le dit avant de voter', () => 
   assert.ok(said.some(({ kind, player }) => kind === 'suspect' && player === 3));
 
   assert.equal(summon(lonely({ at: roomCentre('oeufs') })).vote, BLANK); // nothing to go by
+});
+
+test('en réunion, les bots se laissent la parole, sans répéter ce qui est dit', () => {
+  const meetings = [];
+  const world = createWorld({
+    count: 9,
+    seed: 3,
+    onEvent(kind, { what, target, room }) {
+      if (kind === 'report' || kind === 'bell') meetings.push([]);
+      else if (kind === 'say') meetings.at(-1).push({ at: world.now(), words: [what, target, room].join() });
+    },
+  });
+  while (meetings.length < 15) world.step();
+  meetings.pop(); // it has only just begun
+  const gaps = meetings.flatMap((said) => said.slice(1).map(({ at }, i) => at - said[i].at)).sort((a, b) => a - b);
+  assert.ok(gaps[gaps.length >> 1] > 3000, `une phrase toutes les ${gaps[gaps.length >> 1]} ms`);
+  // Two of them may begin at the very same moment, as people do.
+  assert.ok(gaps.filter((ms) => ms < 2400).length < gaps.length * 0.08, `trop tôt : ${gaps.slice(0, 12)}`);
+  const seen = meetings.map((said) => said.map(({ words }) => words).filter((words) => /^(saw|suspect)/.test(words)));
+  const repeated = seen.reduce((sum, words) => sum + words.length - new Set(words).size, 0);
+  assert.ok(repeated <= 2, `${repeated} phrases répétées`);
+});
+
+test('un bot laisse lire la phrase d’un autre, et vote même si on n’arrête pas de parler', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const world = lonely({ at: roomCentre('oeufs'), seed });
+    const tell = gather(world);
+    const lines = [];
+    const opened = world.time;
+    while (!world.asked('vote').length && world.time - opened < 75_000) {
+      lines.push({ from: 2 + (lines.length % 4), kind: 'nothing' });
+      tell(lines);
+      world.run(2, () => world.asked('vote').length);
+    }
+    assert.equal(world.asked('say').length, 0, `graine ${seed} : il coupe la parole`);
+    assert.equal(world.asked('vote').length, 1, `graine ${seed} : il ne vote pas`);
+  }
+});
+
+test('un bot à qui on demande où il était répond avant tout le reste', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const world = lonely({ at: roomCentre('oeufs'), seed });
+    const tell = gather(world);
+    tell([]);
+    tell([{ from: 2, kind: 'ask', player: 1 }], { asked: true });
+    const asked = world.time;
+    world.run(10, () => world.asked('say').length);
+    const [{ id, time }] = world.asked('say');
+    assert.deepEqual(id, { kind: 'here', room: 'oeufs' });
+    assert.ok(time - asked >= 2500 && time - asked < 3200, `graine ${seed} : après ${time - asked} ms`);
+  }
+});
+
+test('un bot qui allait dire la même chose dit seulement « C’est vrai »', () => {
+  const { x, y } = roomCentre('oeufs');
+  let agreed = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const world = lonely({ at: { x, y }, seed });
+    world.others = [[3, x + 30, y, 1, 0, LOOK.normal, 0]];
+    const { said, answers } = summon(world, [{ from: 2, kind: 'saw', player: 3, room: 'oeufs', yes: [4] }]);
+    assert.ok(!said.some(({ kind, player }) => kind === 'saw' && player === 3), `graine ${seed} : il répète`);
+    agreed += answers.filter(({ line, yes }) => line === 0 && yes).length;
+  }
+  assert.ok(agreed >= 6, `${agreed} fois d’accord sur 10`); // the others had chosen to say they saw nothing
 });
 
 test('un bot dément qui ment sur l’endroit où il l’a vu', () => {

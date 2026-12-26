@@ -4,7 +4,7 @@ import test from 'node:test';
 import WebSocket from 'ws';
 import { Film } from '../film.js';
 import { createReel } from '../public/tv/reel.js';
-import { startServer } from '../server.js';
+import { SNAPSHOT_RATE, startServer } from '../server.js';
 import { createWorld } from '../tools/bench/world.js';
 
 const TICK_MS = 50;
@@ -27,6 +27,7 @@ function filmRound({ count = 7, seed = 3, onOverview = () => {} } = {}) {
   film = new Film({ game, tickMs: TICK_MS });
   for (let i = 0; i < 60 * 60 * 30 && !film.last; i++) step();
   assert.ok(film.last, 'la partie se termine');
+  for (let i = 0; i < 60 / SNAPSHOT_RATE; i++) step(); // it may end between two messages to the TV
   return film.last;
 }
 

@@ -51,6 +51,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
 ## Prochaines étapes du jeu
 
+- **Le fantôme, à occuper.** Dans la première partie jouée sur la vraie télé, un humain et huit bots, l'humain a été éliminé au bout de 41 s sur 160. Il s'est promené ensuite sans commencer aucune des quatre missions qui lui restaient, alors qu'elles comptent encore. À vérifier : l'a-t-il su ? Piste : le dire en grand au moment de l'élimination, et garder la flèche vers la mission suivante.
 - **L'écran TV, à essayer en famille.** Il existe (page `/tv`), mais n'a été vu qu'avec des bots, sur un écran d'ordinateur. À regarder : se lit-il depuis le canapé, les phrases affichées aident-elles ou coupent-elles la conversation, le film est-il trop long (35 s, plus les ralentis et les pauses) ?
 - **La manette, à essayer sur la vraie télé.** Le salon n'a été piloté qu'avec une fausse manette et un clavier, dans Chrome. À vérifier avec le Chromium d'un ordinateur sans bureau : la page s'affiche-t-elle en plein écran, la manette répond-elle, le son sort-il sans toucher à rien ?
 - **Ensuite, si la soirée est bonne** : une caméra du frigo qui montre une pièce de temps en temps, et des indices à la télé. Les deux changent l'équilibre, puisque les moisis les voient aussi.
@@ -58,7 +59,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 - **La règle « sans témoin », à comparer sur de vraies parties** : jouer plusieurs soirées de chaque façon avec `npm run dashboard`, puis lire `npm run stats`, qui les compte à part. Entre bots, elle ne change presque rien (voir plus haut), parce qu'ils attaquent déjà rarement devant quelqu'un.
 - **Les sons de la télé, à essayer en jouant** : ils ont été choisis sur une page d'écoute, pas pendant une partie. Quoi écouter, et comment les changer : [sons.md](sons.md). Ensuite, peut-être une voix pour ceux qui ne lisent pas encore.
 - **Un mode contamination**, à côté du mode classique : voir plus bas.
-- Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640), pendant qu'on choisit une pièce, il faut faire défiler la page pour atteindre les boutons de vote.
+- Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. Le silence de 2,5 s que laissent les bots après chaque phrase (`READ_MS` dans `bots/meeting.js`) aussi : suffit-il à un enfant, est-il trop long pour un fantôme qui regarde ? À voir aussi : sur un petit téléphone (360 × 640), pendant qu'on choisit une pièce, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.
