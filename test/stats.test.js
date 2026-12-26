@@ -10,12 +10,13 @@ import { readRound } from '../tools/stats.js';
 const newGroups = () => ({ people: newHabits(), bots: newHabits() });
 
 /** The recording of a round of bots in quick time; the first `people` of them do not say what they are. */
-function record({ count, seed, people }) {
+function record({ count, seed, people, unseen }) {
   let text = null;
   const recorder = new Recorder({ now: () => world.now() });
   const world = createWorld({
     count,
     seed,
+    unseen,
     onEvent(kind, data) {
       recorder.event(kind, data);
       if (kind === 'end') text = recorder.history();
@@ -32,13 +33,21 @@ function record({ count, seed, people }) {
 test('une partie enregistrée se compte comme au banc d’essai', () => {
   const [bench] = playRounds({ count: 7, rounds: 1, seed: 3 });
   const groups = newGroups();
-  const { tally, players } = readRound(record({ count: 7, seed: 3, people: 2 }), groups);
+  const { tally, players, unseen } = readRound(record({ count: 7, seed: 3, people: 2 }), groups);
   for (const line of ['winner', 'byTasks', 'kills', 'seen', 'meetings', 'ejected', 'votes', 'sabotages', 'works', 'refused']) {
     assert.deepEqual(tally[line], bench[line], line);
   }
   assert.ok(Math.abs(tally.duration - bench.duration) < 1);
   assert.equal(players.filter((p) => !p.bot).length, 2);
+  assert.equal(unseen, false);
   assert.ok(Object.values(groups.people.tasks).flat().length > 0 && Object.values(groups.bots.tasks).flat().length > 0);
+});
+
+test('la règle « sans témoin » se retrouve dans la partie enregistrée, et y est respectée', () => {
+  const { tally, unseen } = readRound(record({ count: 8, seed: 5, people: 0, unseen: true }), newGroups());
+  assert.equal(unseen, true);
+  assert.ok(tally.kills > 0);
+  assert.equal(tally.seen, 0);
 });
 
 test('les habitudes de chacun sont relevées, humains et bots à part', () => {

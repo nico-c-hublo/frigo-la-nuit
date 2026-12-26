@@ -45,6 +45,7 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
   | Un seul moisi à 8 | | | 12 % | |
 
   Il faudrait un réglage propre à chaque taille de table. À décider après des parties entre humains, qui mentiront et raisonneront autrement.
+- **La règle « sans témoin » ne déplace pas l'équilibre entre bots** : les moisis gagnent 59, 27, 86 et 59 % des parties à 5, 7, 8 et 10 joueurs avec elle, et 62, 28, 80 et 58 % sans (300 parties par case, marge de 4 à 6 points).
 - **Les victoires par missions restent rares** (24 % à 7, 7 % ou moins ailleurs). Levier : `TASKS_EACH`, dans `shared/rules.js`. À décider après des parties entre humains.
 - **À confirmer avec de vrais joueurs** : six missions par personne, et le thermomètre relevé seulement aux réunions.
 
@@ -52,10 +53,11 @@ Proposition d'ensemble : [bots.md](bots.md). Les défauts corrigés sont dans [h
 
 - **L'écran TV, à essayer en famille.** Il existe (page `/tv`), mais n'a été vu qu'avec des bots, sur un écran d'ordinateur. À regarder : se lit-il depuis le canapé, les phrases affichées aident-elles ou coupent-elles la conversation, le film est-il trop long (35 s, plus les ralentis et les pauses) ?
 - **Ensuite, si la soirée est bonne** : une caméra du frigo qui montre une pièce de temps en temps, et des indices à la télé. Les deux changent l'équilibre, puisque les moisis les voient aussi.
-- **Côte à côte sur un canapé, un coup d'œil suffit** : le téléphone d'un moisi affiche « Moisi » en vert et le bouton « Éliminer » en permanence. Il faudrait un affichage plus discret, au moins quand une télé est branchée.
+- **L'interface en dessins, à essayer avec un enfant de 6 ans.** Elle n'a été vue que par nous. À regarder sans rien lui expliquer : trouve-t-il les deux boutons, suit-il la flèche, comprend-il chaque mini-jeu avec la seule main qui montre, se sert-il des dessins en réunion ?
+- **La règle « sans témoin », à comparer sur de vraies parties** : jouer plusieurs soirées de chaque façon avec `npm run dashboard`, puis lire `npm run stats`, qui les compte à part. Entre bots, elle ne change presque rien (voir plus haut), parce qu'ils attaquent déjà rarement devant quelqu'un.
 - **Les sons, dans une session à part** : le jeu est muet, et l'alarme ou le début d'une réunion se remarquent mal quand chacun regarde son téléphone. Ce qui manque, les pièges et les choix à faire : [sons.md](sons.md).
 - **Un mode contamination**, à côté du mode classique : voir plus bas.
-- Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640) à dix, il faut faire défiler la page pour atteindre les boutons de vote.
+- Jouer les réunions à plusieurs humains : cinq phrases, 2 s d'intervalle et 75 s sont des choix, pas des mesures. À voir aussi : sur un petit téléphone (360 × 640), pendant qu'on choisit une pièce, il faut faire défiler la page pour atteindre les boutons de vote.
 - Les passages secrets du moisi, et avec eux le troisième sabotage, le bac coincé : voir [sabotages.md](sabotages.md).
 - Jouer les sabotages à plusieurs humains : le mini-jeu, les délais et les alarmes n'ont été essayés qu'avec des bots.
 - Un essai sur un vrai téléphone, qui n'a pas encore eu lieu.

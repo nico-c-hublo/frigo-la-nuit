@@ -1,9 +1,10 @@
 import { CHARACTERS } from '/shared/characters.js';
-import { DECOR, TILE, WORLD } from '/shared/map.js';
+import { DECOR, ROOMS, TILE, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
 import { SCALE, createCast } from './characters/cast.js';
 import { out } from './characters/shapes.js';
 import { TITLE_FONT, box, drawFloor } from './floor.js';
+import { EMBLEMS, NUDGE, spriteOf } from './pictograms.js';
 import { MAX_SCALE, NUIT_NOIRE, VEILLEUSE, createScenery, litPath } from './scenery.js';
 
 // Everyone sees the same surface of map, whatever the shape of their screen.
@@ -14,8 +15,9 @@ const NIGHT = '#0C1C25';
 const YOLK = '#FFB703';
 const TARGET = '#E63B30';
 const POSES = ['idle', 'ghost']; // on the map: there, characters do not move
+const MAP_TILE = 44; // px: large enough to be recognised, and touched
 const REFLECTION = 0.2; // of the characters, on a wet floor
-const NAME_AT = 43; // above the feet: most leaps end under it
+export const NAME_AT = 43; // above the feet: most leaps end under it
 const LEAP = 60; // how far outside of the screen someone may stand, and still be seen in part
 const LABEL_FONTS = ['600 20px Fredoka', '400 20px "Caveat Brush"', '400 20px Shrikhand', '400 20px "Alfa Slab One"'];
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,7 +36,9 @@ export async function createRenderer(canvas) {
   const scenery = createScenery();
   const cast = createCast();
   const images = {};
+  const objects = new Map(DECOR.map(({ id, sprite }) => [id ?? sprite, `/sprites/${spriteOf(id ?? sprite)}.svg`]));
   await Promise.all([
+    ...[...objects].map(async ([id, src]) => objects.set(id, await loadImage(src))),
     ...CHARACTERS.flatMap(({ id }) =>
       POSES.map(async (pose) => (images[`${id}-${pose}`] = await loadImage(`/sprites/${id}-${pose}.svg`))),
     ),
@@ -59,6 +63,13 @@ export async function createRenderer(canvas) {
   }
   addEventListener('resize', resize);
   resize();
+
+  /** An object on the map, in a square of `side` around (x, y). */
+  function drawFitted(image, x, y, side) {
+    const k = side / Math.max(image.naturalWidth, image.naturalHeight);
+    const [w, h] = [image.naturalWidth * k, image.naturalHeight * k];
+    ctx.drawImage(image, x - w / 2, y - h / 2, w, h);
+  }
 
   function drawRing(x, y, size, colour) {
     ctx.beginPath();
@@ -138,10 +149,11 @@ export async function createRenderer(canvas) {
 
   /**
    * `players` are {id, character, name, x, y, facing, moving, look, ice, alpha, self}, `bodies` {id, character, x, y},
-   * `markers` {x, y, top, near, urgent}: the tasks left to do, and the repairs.
-   * `overview`: null, or {top} to show the whole map, under what is written above `top`.
+   * `markers` {id, at, x, y, top, near, urgent}: the tasks left to do, and the repairs.
+   * `overview`: null, or {left, top, right, bottom} to show the whole map there instead.
    * `radius` is how far the camera sees, or null when nothing is hidden.
    * `dark` turns the light of the fridge off, `temperature` is what its display says.
+   * Returns a function that gives the pixels of a place in the fridge, on this picture.
    */
   function draw({ players: everyone, bodies, markers, camera, radius, targetId, reportId, stick, reach, overview, dark, temperature, now }) {
     const players = cast.update(everyone, bodies, now / 1000);
@@ -150,21 +162,25 @@ export async function createRenderer(canvas) {
     ctx.fillRect(0, 0, width, height);
 
     if (overview) {
-      // Beside the list of tasks when the screen is wide, under it when it is tall.
-      const wide = width > height;
-      const top = wide ? 12 : overview.top;
-      const left = wide ? 290 : 12;
-      const scale = Math.min((width - left - 12) / WORLD.w, (height - top - 12) / WORLD.h);
+      const { left, top, right, bottom } = overview;
+      const scale = Math.max(0.1, Math.min((right - left) / WORLD.w, (bottom - top) / WORLD.h));
       const [w, h] = [WORLD.w * scale, WORLD.h * scale];
-      ctx.translate(Math.max(left, (width - w) / 2), Math.max(top, (height - h) / 2));
+      const corner = { x: (left + right - w) / 2, y: (top + bottom - h) / 2 };
+      ctx.translate(corner.x, corner.y);
       ctx.scale(scale, scale);
       ctx.translate(-WORLD.x, -WORLD.y);
       drawFloor(ctx, Math.min(40, 11 / scale));
       ctx.lineWidth = 2 / scale;
       ctx.strokeStyle = INK;
-      for (const { x, y, urgent } of markers) {
-        const side = (urgent ? 20 : 14) / scale;
-        box(ctx, x - side / 2, y - side / 2, side, side, 4 / scale, urgent ? TARGET : YOLK, INK);
+      ctx.globalAlpha = 0.55;
+      for (const [id, room] of Object.entries(ROOMS)) drawFitted(objects.get(EMBLEMS[id]), room.x + 26 + 15 / scale, room.y + room.h - 20 - 15 / scale, 30 / scale);
+      ctx.globalAlpha = 1;
+      const side = MAP_TILE / scale;
+      for (const { id, at, urgent, ...marker } of markers) {
+        const y = marker.y + (NUDGE[id] ?? 0);
+        const x = Math.max(WORLD.x + side / 2, Math.min(WORLD.x + WORLD.w - side / 2, marker.x));
+        box(ctx, x - side / 2, y - side / 2, side, side, 11 / scale, urgent ? TARGET : YOLK, INK);
+        drawFitted(objects.get(at ?? id), x, y, side * 0.74);
       }
       const me = everyone.find((p) => p.self);
       if (me) {
@@ -172,7 +188,7 @@ export async function createRenderer(canvas) {
         const [w, h] = [38 / scale, 40 / scale];
         ctx.drawImage(images[`${me.character}-${pose}`], me.x - w / 2, me.y - h * 0.8, w, h);
       }
-      return;
+      return ({ x, y }) => ({ x: corner.x + (x - WORLD.x) * scale, y: corner.y + (y - WORLD.y) * scale });
     }
 
     const set = dark ? NUIT_NOIRE : VEILLEUSE;
@@ -227,6 +243,7 @@ export async function createRenderer(canvas) {
     for (const player of players) drawName(player, player.id === targetId);
     ctx.restore();
     if (stick.pointer !== null) drawStick(stick, reach);
+    return ({ x, y }) => ({ x: width / 2 + (x - camera.x) * zoom, y: height / 2 + (y - camera.y) * zoom });
   }
 
   return { draw };

@@ -37,8 +37,9 @@ export function createPlans({ self, now, dice, temper, hands, send, think }) {
   const strangers = () => self.around.filter((p) => !isMate(p.id));
   /** Those who would see us attack: in the dark, whoever stands a little farther sees nothing. */
   const onlookers = () => strangers().filter((p) => !isDark() || gap(p, self.me) < VISION.dark + 1.25 * TILE);
-  /** One more loss and the moulds win: it no longer matters who sees it. */
+  /** One more loss and the moulds win: it no longer matters who sees it, unless the rules forbid it. */
   function isLastBlow() {
+    if (self.status.unseen) return false;
     const alive = self.everyone.filter((id) => !self.dead.has(id) && !self.fallen.has(id));
     const moulds = alive.filter((id) => id === self.id || isMate(id)).length;
     return alive.length - moulds - 1 <= moulds;

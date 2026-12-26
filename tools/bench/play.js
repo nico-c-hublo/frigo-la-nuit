@@ -5,7 +5,7 @@ import { createWorld } from './world.js';
 const ENDLESS_MS = 20 * 60_000; // no round should last that long
 
 /** Plays `rounds` rounds in a row, with the same bots. */
-export function playRounds({ count, rounds, seed }) {
+export function playRounds({ count, rounds, seed, unseen }) {
   const done = [];
   let tally = null;
   let began = 0;
@@ -27,6 +27,7 @@ export function playRounds({ count, rounds, seed }) {
   const { game, now, step } = createWorld({
     count,
     seed,
+    unseen,
     onEvent,
     onIgnored: (player, action) => tally?.event(now() - began, 'ignored', { who: player.id, action }),
     onTick: () => tally?.frame(now() - began, game.inspect()),

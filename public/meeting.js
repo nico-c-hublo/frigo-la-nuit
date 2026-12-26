@@ -1,38 +1,48 @@
-import { BLANK } from '/shared/rules.js';
+import { BLANK, COLD, WARM } from '/shared/rules.js';
+import { icon } from './icons.js';
+import { object, spoken, strip } from './pictograms.js';
 import { createTalk } from './talk.js';
-import { picture, tellMeeting, tellRepairs } from './tell.js';
+import { degrees, picture, tellMeeting, tellRepairs } from './tell.js';
 
 const $ = (id) => document.getElementById(id);
-const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+function label(element, text) {
+  element.title = text;
+  element.setAttribute('aria-label', text);
+}
+
+/** Who called, and why. */
+const reasonOf = ({ caller, body }) =>
+  body ? [picture(`${caller.character}-idle`), icon('alarm'), picture(`${body.character}-dead`)] : [picture(`${caller.character}-idle`), object('minuteur')];
+
+/** Who repaired what: a clue, and an alibi. */
+const repairOf = ({ kind, by }) =>
+  strip(...by.map((p) => Object.assign(picture(`${p.character}-idle`), { title: p.name })), icon('go'), object(kind === 'door' ? 'haute' : 'ampoule'), icon('check'));
 
 /** What is said, and the vote. `onVote` receives the id of a player, or BLANK; the rest is for talk.js. */
 export function createMeeting({ onVote, ...talking }) {
   const talk = createTalk(talking);
-  const cards = new Map(); // id -> {button, image, name, note, votes, character}
+  const cards = new Map(); // id -> {button, image, name, marks, votes, character}
   let picked = null;
   let status = null;
 
   function addCard({ id, name, character }) {
     const button = document.createElement('button');
-    const text = document.createElement('span');
     const who = document.createElement('span');
-    const note = document.createElement('span');
     const votes = document.createElement('span');
+    const marks = document.createElement('span');
     const image = picture(`${character}-idle`);
     button.type = 'button';
     button.className = 'candidate';
     who.className = 'who';
-    note.className = 'note';
     votes.className = 'votes';
+    marks.className = 'marks';
     who.textContent = name;
-    text.append(who, note);
-    text.style.minWidth = 0;
-    button.append(image, text, votes);
+    button.append(image, who, marks, votes);
     button.addEventListener('click', () => {
       picked = id;
       refresh();
     });
-    cards.set(id, { button, image, name, note, votes, character });
+    cards.set(id, { button, image, name, marks, votes, character });
     return button;
   }
 
@@ -46,29 +56,51 @@ export function createMeeting({ onVote, ...talking }) {
       const isDead = dead.includes(id);
       const gone = !here.has(id);
       card.button.toggleAttribute('data-dead', isDead || gone);
+      card.button.toggleAttribute('data-me', id === myId);
       card.button.toggleAttribute('data-mate', mates.includes(id));
       card.button.disabled = !canVote || isDead || gone;
       card.button.setAttribute('aria-pressed', id === (verdict && !tv ? verdict.ejected : (mine ?? picked)));
       const sprite = `/sprites/${card.character}-${isDead ? 'dead' : 'idle'}.svg`;
       if (!card.image.src.endsWith(sprite)) card.image.src = sprite;
-      const tags = [];
-      if (id === myId) tags.push('toi');
-      if (mates.includes(id)) tags.push('complice');
-      if (gone) tags.push('parti');
-      else if (isDead) tags.push('éliminé');
-      else if (voted.includes(id) && !verdict) tags.push('a voté');
-      card.note.textContent = tags.join(', ');
+      const isMate = mates.includes(id);
+      const hasVoted = !gone && !isDead && voted.includes(id) && !verdict;
+      const key = `${isMate} ${hasVoted}`;
+      if (card.key !== key) {
+        card.key = key;
+        card.marks.replaceChildren(...(isMate ? [icon('mould')] : []), ...(hasVoted ? [icon('check')] : []));
+      }
+      const state = [id === myId && 'toi', isMate && 'complice', gone ? 'parti' : isDead ? 'éliminé' : hasVoted && 'a voté'].filter(Boolean);
+      card.button.title = [card.name, ...state].join(', ');
     }
 
     $('vote').hidden = $('vote-blank').hidden = !canVote;
-    $('vote').disabled = picked === null;
-    $('vote').textContent = picked === null ? 'Voter' : `Voter contre ${cards.get(picked).name}`;
-    const waiting = [...here].filter((id) => !dead.includes(id) && !voted.includes(id)).length;
-    let note = 'Parlez, puis choisis quelqu’un. Le vote est définitif.';
-    if (verdict) note = tv ? 'Les votes s’affichent sur la télé.' : 'Résultat du vote';
-    else if (ghost) note = 'Les fantômes assistent à la réunion, sans parler ni voter.';
-    else if (mine !== null) note = `Vote enregistré. On attend encore ${plural(waiting, 'joueur', 'joueurs')}.`;
-    if ($('meeting-note').textContent !== note) $('meeting-note').textContent = note;
+    const chosen = cards.get(picked);
+    $('vote').disabled = !chosen;
+    if ($('vote').dataset.for !== String(picked)) {
+      $('vote').dataset.for = picked;
+      $('vote').replaceChildren(picture('poubelle'), chosen ? picture(`${chosen.character}-idle`) : icon('ask'));
+      label($('vote'), chosen ? `Voter contre ${chosen.name}. Le vote est définitif.` : 'Choisis d’abord quelqu’un');
+    }
+    const waiting = [...here].filter((id) => !dead.includes(id) && !voted.includes(id));
+    showNote({ verdict, ghost, mine, tv, waiting });
+  }
+
+  /** Once there is nothing left to press: whom we voted against, and who is still thinking. */
+  function showNote({ verdict, ghost, mine, tv, waiting }) {
+    let [text, drawings] = ['', []];
+    if (verdict) {
+      if (tv) [text, drawings] = ['Les votes s’affichent sur la télé', [icon('tv')]];
+    } else if (ghost) {
+      [text, drawings] = ['Les fantômes assistent à la réunion, sans parler ni voter', [picture(`${cards.get(status.myId)?.character}-ghost`), icon('eye')]];
+    } else if (mine !== null) {
+      const against = mine === BLANK ? icon('never') : picture(`${cards.get(mine)?.character}-idle`);
+      const faces = waiting.map((id) => picture(`${cards.get(id)?.character}-idle`, 'waiting'));
+      [text, drawings] = ['Ton vote est enregistré', [picture('poubelle'), against, icon('check'), ...faces]];
+    }
+    const key = `${text} ${mine} ${waiting}`;
+    if ($('meeting-note').dataset.key === key) return;
+    $('meeting-note').dataset.key = key;
+    $('meeting-note').replaceChildren(...drawings, spoken(text));
   }
 
   function showVotes({ votes }) {
@@ -78,30 +110,37 @@ export function createMeeting({ onVote, ...talking }) {
         .map(([voter]) => Object.assign(picture(`${cards.get(voter).character}-idle`), { alt: cards.get(voter).name }));
     for (const [id, card] of cards) card.votes.replaceChildren(...pile(id));
     const blanks = pile(BLANK);
-    $('blank-votes').replaceChildren(...(blanks.length ? ['Blanc', ...blanks] : []));
+    $('blank-votes').replaceChildren(...(blanks.length ? [icon('never'), ...blanks] : []));
   }
 
+  $('vote-blank').append(picture('poubelle'), icon('never'));
+  label($('vote-blank'), 'Voter blanc');
   $('vote').addEventListener('click', () => picked !== null && onVote(picked));
   $('vote-blank').addEventListener('click', () => onVote(BLANK));
 
   return {
     /**
-     * `now` is {meeting, ghost, mates, myId, readyAt: when we may speak again, tv: is there one?}, `roster` everyone
-     * still connected. The TV keeps the pleasure of revealing the votes.
+     * `now` is {meeting, temperature, ghost, mates, myId, readyAt: when we may speak again, tv: is there one?}, `roster`
+     * everyone still connected. The TV keeps the pleasure of revealing the votes.
      */
     show(now, roster) {
       status = { ...now, here: new Set(roster.keys()) };
       const { body, repairs, verdict } = now.meeting;
       if ($('meeting').hidden) {
         picked = null;
+        delete $('vote').dataset.for;
+        delete $('meeting-note').dataset.key;
         cards.clear();
         $('ballot').replaceChildren(...[...roster.values()].map(addCard));
         talk.open();
         $('blank-votes').replaceChildren();
         const { title, reason } = tellMeeting(now.meeting);
-        $('meeting-title').textContent = title;
-        $('meeting-reason').textContent = reason;
-        $('meeting-repairs').textContent = tellRepairs(repairs);
+        $('meeting-title').replaceChildren(...reasonOf(now.meeting), spoken(`${title}. ${reason}`));
+        $('meeting-title').title = reason;
+        $('meeting-cold').style.setProperty('--cold', (WARM - now.temperature) / (WARM - COLD));
+        label($('meeting-cold'), `Le frigo est à ${degrees(now.temperature)}. Objectif : ${COLD} °C.`);
+        $('meeting-repairs').replaceChildren(...repairs.map(repairOf));
+        $('meeting-repairs').title = tellRepairs(repairs);
         $('meeting').hidden = false;
         $('meeting').scrollTop = 0;
       }
@@ -114,11 +153,7 @@ export function createMeeting({ onVote, ...talking }) {
     hide() {
       $('meeting').hidden = true;
     },
-    temperature(text) {
-      if ($('meeting-temperature').textContent !== text) $('meeting-temperature').textContent = text;
-    },
-    clock(text) {
-      if ($('meeting-clock').textContent !== text) $('meeting-clock').textContent = text;
-    },
+    /** The time left, from 1 to 0. */
+    clock: (share) => $('meeting-clock').style.setProperty('--left', Math.max(0, share)),
   };
 }

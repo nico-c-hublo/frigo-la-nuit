@@ -1,5 +1,6 @@
 // Plays many rounds of bots in quick time, and says who wins: npm run bench -- 5,7,8,10 --rounds=300
 // Run it before and after a change to see what it does; 200 rounds of each size unless told otherwise.
+// With --unseen, under the rule of the lobby « sans témoin ».
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -16,11 +17,12 @@ async function main() {
     console.error('Exemple : npm run bench -- 5,7,8,10 --rounds=200 (de 4 à 10 joueurs)');
     process.exit(1);
   }
+  const unseen = words.includes('--unseen');
   const began = performance.now();
   const played = new Map(counts.map((count) => [count, []]));
   // The largest tables take the longest: first, so that nobody waits for them at the end.
   const chunks = Array.from({ length: Math.ceil(wanted / CHUNK) }, (_, i) => i);
-  const jobs = counts.toSorted((a, b) => b - a).flatMap((count) => chunks.map((i) => ({ count, seed: 1000 * count + i })));
+  const jobs = counts.toSorted((a, b) => b - a).flatMap((count) => chunks.map((i) => ({ count, seed: 1000 * count + i, unseen })));
   const crew = Math.min(jobs.length, Math.max(1, availableParallelism() - 2));
   const keep = ({ count, rounds }) => played.get(count).push(...rounds);
   await Promise.all(Array.from({ length: crew }, () => runWorker(jobs, keep)));
@@ -45,4 +47,4 @@ function runWorker(jobs, onRounds) {
 }
 
 if (isMainThread) await main();
-else parentPort.on('message', ({ count, seed }) => parentPort.postMessage({ count, rounds: playRounds({ count, rounds: CHUNK, seed }) }));
+else parentPort.on('message', ({ count, ...job }) => parentPort.postMessage({ count, rounds: playRounds({ count, rounds: CHUNK, ...job }) }));

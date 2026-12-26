@@ -39,6 +39,8 @@ import {
   VERDICT_MS,
   VISION,
   WARM,
+  WAVE_MS,
+  WAVE_RANGE,
   WORK_RANGE,
 } from './shared/rules.js';
 import { canSee, canSeeCharacter } from './shared/vision.js';
@@ -66,8 +68,9 @@ export class Game {
   endsAt = 0;
   result = null;
   meeting = null; // {caller, body, lines, voices: id -> {left, readyAt, answerAt, asked}, votes: voter id -> target id, verdict}
+  unseen = false; // chosen in the lobby: a mould only attacks when no healthy player sees it
   broken = null; // the sabotage under way: {kind, since, warmsAt, heldSince, held}
-  #repairs = []; // since the last meeting: {kind, by: names}
+  #repairs = []; // since the last meeting: {kind, by: [{name, character}]}
   #sabotageAt = 0; // next possible sabotage
   #bellAt = 0; // next possible meeting without a body
   #temperature = WARM; // as last shown to everyone
@@ -123,6 +126,7 @@ export class Game {
       ghost: false,
       readyAt: 0, // next possible attack
       revealedUntil: 0,
+      wave: null, // {to: id, until}: the hand they are holding up
       bells: 0,
       tasks: new Map(), // id -> done; those of the mould are only for show
       work: null, // {id, since}: the task in front of them
@@ -173,6 +177,7 @@ export class Game {
       phase: this.phase,
       left: this.phase === 'play' || this.phase === 'lobby' ? 0 : Math.max(0, Math.round(this.endsAt - this.now())),
       moulds: this.#moulds().length,
+      unseen: this.unseen,
       sabotage: this.#alarm(),
       ...(this.phase !== 'lobby' && { temperature: this.#temperature }),
       ...(this.meeting && { meeting: this.#openMeeting() }),
@@ -217,7 +222,7 @@ export class Game {
   #openMeeting() {
     const { caller, body, lines, votes, verdict } = this.meeting;
     return {
-      caller: caller.name,
+      caller: { name: caller.name, character: caller.character },
       body,
       dead: [...this.players.values()].filter((p) => p.ghost && p.id !== verdict?.ejected).map((p) => p.id),
       repairs: this.#repairs,
@@ -267,7 +272,19 @@ export class Game {
     const bodies = this.bodies
       .filter((b) => this.#sees(viewer, { ghost: false, position: b }))
       .map((b) => [b.id, b.character, round(b.x), round(b.y)]);
-    return { t: 'state', ack: viewer.ack, players, bodies };
+    const waves = this.#wavesFor(viewer);
+    return { t: 'state', ack: viewer.ack, players, bodies, ...(waves.length && { waves }) };
+  }
+
+  /** [who, to whom] for each hand this player sees; 0 when the other one is out of sight. */
+  #wavesFor(viewer) {
+    const now = this.now();
+    return [...this.players.values()]
+      .filter((p) => p.wave?.until > now && this.#sees(viewer, p))
+      .map(({ id, wave }) => {
+        const other = this.players.get(wave.to);
+        return [id, other && this.#sees(viewer, other) ? wave.to : 0];
+      });
   }
 
   /** The whole truth, for the dashboard: never to be sent to a player. */
@@ -312,6 +329,14 @@ export class Game {
     if (dx) player.facing = dx > 0 ? 1 : -1;
   }
 
+  /** A rule for the rounds to come, that anyone may change until the next one starts. */
+  setUnseen(player, on) {
+    if (this.phase !== 'lobby' || typeof on !== 'boolean' || on === this.unseen) return;
+    this.unseen = on;
+    this.onEvent('rule', { who: player.id, unseen: on });
+    this.#announce();
+  }
+
   start() {
     if (this.phase !== 'lobby' || this.players.size < MIN_PLAYERS) return;
     const now = this.now();
@@ -329,7 +354,7 @@ export class Game {
       player.readyAt = now + FIRST_COOLDOWN_MS;
       player.tasks = new Map(this.#shuffle(Object.keys(TASKS)).slice(0, TASKS_EACH).map((id) => [id, false]));
     }
-    this.onEvent('start', {});
+    this.onEvent('start', { unseen: this.unseen });
     this.#announce();
   }
 
@@ -347,19 +372,37 @@ export class Game {
     if (this.phase !== 'play' || !player.mould || player.ghost || now < player.readyAt) return;
     if (!target || target.mould || target.ghost) return;
     if (!canSee(player.position, target.position, KILL_RANGE + TOLERANCE)) return;
+    // Someone may have come in while the page still showed the way as clear: the button does what it does before witnesses.
+    if (this.unseen && this.#onlookers(player, target).some((p) => !p.mould)) return this.wave(player, targetId);
     this.mode.attack(this, player, target);
     this.#sendStatus(target);
     this.#sendStatus(player);
     this.#checkEnd();
   }
 
+  /** Those who would see `player` attack `target`. */
+  #onlookers(player, target) {
+    return [...this.players.values()].filter(
+      (p) => p !== player && p !== target && !p.ghost && p.goneAt === null && this.#sees(p, player),
+    );
+  }
+
+  /** Says hello. It has no effect on the round: it is what the button does when it cannot do anything else. */
+  wave(player, targetId) {
+    const now = this.now();
+    const target = this.players.get(targetId);
+    if (this.phase !== 'play' && this.phase !== 'lobby') return;
+    if (!target || target === player || player.ghost !== target.ghost || player.wave?.until > now) return;
+    if (!this.#reaches(player, target.position, WAVE_RANGE)) return;
+    player.wave = { to: target.id, until: now + WAVE_MS };
+    this.onEvent('wave', { who: player.id, target: target.id });
+  }
+
   /** For the modes: `target` falls where they stand, and whoever is watching sees who did it. */
   eliminate(player, target) {
     const now = this.now();
-    const witnesses = [...this.players.values()].filter(
-      (p) => p !== player && p !== target && !p.ghost && p.goneAt === null && this.#sees(p, player),
-    );
-    Object.assign(target, { ghost: true, work: null, iceUntil: 0, fixing: null });
+    const witnesses = this.#onlookers(player, target);
+    Object.assign(target, { ghost: true, wave: null, work: null, iceUntil: 0, fixing: null });
     this.bodies.push({ id: target.id, name: target.name, character: target.character, ...target.position });
     player.readyAt = now + COOLDOWN_MS;
     player.revealedUntil = now + REVEAL_MS;
@@ -377,10 +420,14 @@ export class Game {
   /** The mould may do everything the others do: only its result does not count. */
   #canWork(player, id) {
     if (this.phase !== 'play' || player.tasks.get(id) !== false) return false;
-    const stop = stopOf(id, player.iceUntil > 0);
-    const reach = WORK_RANGE + TOLERANCE;
-    if (player.ghost) return Math.hypot(stop.x - player.position.x, stop.y - player.position.y) <= reach;
-    return canSee(player.position, stop, reach);
+    return this.#reaches(player, stopOf(id, player.iceUntil > 0), WORK_RANGE);
+  }
+
+  /** Walls do not stop ghosts. */
+  #reaches(player, place, range) {
+    const reach = range + TOLERANCE;
+    if (!player.ghost) return canSee(player.position, place, reach);
+    return Math.hypot(place.x - player.position.x, place.y - player.position.y) <= reach;
   }
 
   /** Stands in front of a task, or takes the ice that will have to be carried. */
@@ -489,7 +536,7 @@ export class Game {
   }
 
   #repaired(by) {
-    this.#repairs.push({ kind: this.broken.kind, by: by.map((p) => p.name) });
+    this.#repairs.push({ kind: this.broken.kind, by: by.map(({ name, character }) => ({ name, character })) });
     this.onEvent('repaired', { what: this.broken.kind, by: by.map((p) => p.id) });
     this.#mended();
   }
@@ -530,7 +577,7 @@ export class Game {
     this.#stopSabotage();
     this.#readThermometer();
     this.meeting = {
-      caller: { id: caller.id, name: caller.name }, // they may leave before the end
+      caller: { id: caller.id, name: caller.name, character: caller.character }, // they may leave before the end
       body: body && { name: body.name, character: body.character },
       lines: [], // {from, kind, player, room, yes: ids, no: ids}, player and room when the sentence has one
       voices: new Map(),
@@ -539,7 +586,7 @@ export class Game {
     };
     this.bodies = [];
     for (const player of this.players.values()) {
-      Object.assign(player, { work: null, iceUntil: 0 });
+      Object.assign(player, { wave: null, work: null, iceUntil: 0 });
       if (player.ghost) continue;
       this.meeting.voices.set(player.id, { left: SAY_EACH, readyAt: 0, answerAt: 0, asked: false });
       Object.assign(player, { position: { ...SPAWNS[player.spawn] }, lastMove: -Infinity, revealedUntil: 0 });
@@ -678,6 +725,7 @@ export class Game {
       mould: false,
       ghost: false,
       revealedUntil: 0,
+      wave: null,
       tasks: new Map(),
       work: null,
       iceUntil: 0,

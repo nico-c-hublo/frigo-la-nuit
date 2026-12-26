@@ -27,8 +27,10 @@ const DASHBOARD_FOLDERS = [...GAME_FOLDERS, ['observer/page', '/dashboard/']];
 
 // What a player can ask for, besides moving. Each receives the player and the `id` of the message.
 export const ACTIONS = new Map([
+  ['unseen', (game, player, on) => game.setUnseen(player, on)],
   ['start', (game) => game.start()],
   ['kill', (game, player, id) => game.kill(player, id)],
+  ['wave', (game, player, id) => game.wave(player, id)],
   ['work', (game, player, id) => game.work(player, id)],
   ['done', (game, player, id) => game.finish(player, id)],
   ['report', (game, player, id) => game.report(player, id)],
@@ -176,7 +178,6 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       const player = seats.get(socket);
       if (message?.t === 'join') join(socket, message);
       else if (message?.t === 'watch') watch(socket);
-      else if (message?.t === 'ping') send(socket, { t: 'pong', at: message.at });
       else if (!player) return;
       else if (message?.t === 'input') game.input(player, message);
       else if (message?.t === 'think') recorder?.think(player, message);

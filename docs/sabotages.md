@@ -76,7 +76,7 @@ Mesuré le jour de l'ajout, avec les bots d'alors, 300 parties par case, soit un
 | Les délais et les durées | `shared/rules.js` : `FIRST_SABOTAGE_MS`, `SABOTAGE_MS`, et ceux qui commencent par `DOOR_` |
 | La vision dans le noir | `VISION.dark` dans `shared/rules.js` |
 | Les règles | « Sabotage » dans `game.js` |
-| Les boutons du moisi, l'alarme | `updateSabotage` dans `public/main.js` |
+| Les boutons du moisi, l'alarme | `showThreats` et `showAlarm` dans `public/hud.js` |
 | Le mini-jeu de l'ampoule | `ampoule` dans `public/games.js` |
 | Les bots | `plotSabotage`, `repair` et `ACTS.fix` dans `bots/plans.js` |
 

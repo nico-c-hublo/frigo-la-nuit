@@ -9,6 +9,9 @@ export const FIRST_COOLDOWN_MS = 10_000;
 export const COOLDOWN_MS = 20_000;
 export const REVEAL_MS = 900; // how long the mould shows its true face after an attack
 
+export const WAVE_RANGE = KILL_RANGE; // the same button does both: it must not give away which one
+export const WAVE_MS = 1_500; // how long the hand stays up
+
 export const REPORT_RANGE = 3 * TILE;
 export const BELL_RANGE = 3.5 * TILE;
 export const BELLS = 1; // meetings each player can call without a body

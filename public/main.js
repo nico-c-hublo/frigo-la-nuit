@@ -1,37 +1,25 @@
-import { CHARACTERS, recipeOf } from '/shared/characters.js';
-import { BELL, placeName, roomCentre, shortName } from '/shared/map.js';
+import { CHARACTERS } from '/shared/characters.js';
+import { roomCentre } from '/shared/map.js';
 import { createMemory } from '/shared/memory.js';
 import { TICK_RATE, step } from '/shared/movement.js';
-import {
-  BELL_RANGE,
-  COLD,
-  KILL_RANGE,
-  LIVE_TEMPERATURE,
-  LOOK,
-  MIN_PLAYERS,
-  REPORT_RANGE,
-  REVEAL_MS,
-  VERDICT_MS,
-  VISION,
-  VOTES_SHOWN_MS,
-  WARM,
-  WORK_RANGE,
-} from '/shared/rules.js';
-import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
-import { ICE, TASKS, stopOf } from '/shared/tasks.js';
-import { canSee } from '/shared/vision.js';
-import { binOf } from './characters/ejection.js';
+import { findPerson, findThing, repairsLeft, tasksLeft } from '/shared/nearby.js';
+import { LOOK, MEETING_MS, REVEAL_MS, VERDICT_MS, VISION, VOTES_SHOWN_MS, WARM } from '/shared/rules.js';
+import { BULB } from '/shared/sabotage.js';
+import { ICE, TASKS } from '/shared/tasks.js';
+import { createHud } from './hud.js';
+import { icon } from './icons.js';
 import { createInput } from './input.js';
 import { createMeeting } from './meeting.js';
 import { connect } from './net.js';
+import { deathNotice, resultNotice, roleNotice, verdictNotice } from './notices.js';
+import { object, spoken } from './pictograms.js';
 import { createRenderer } from './render.js';
-import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
+import { degrees } from './tell.js';
 import { createTracks } from './tracks.js';
 import { createWork } from './work.js';
 
 const STEP_MS = 1000 / TICK_RATE;
 const SNAP_DISTANCE = 60;
-const ROLE_NOTICE_MS = 4500;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -44,6 +32,17 @@ const meeting = createMeeting({
   onSay: (id) => send({ t: 'say', id }),
   onAnswer: (id) => send({ t: 'answer', id }),
 });
+const hud = createHud({
+  onPerson: meet,
+  onThing: use,
+  onMap: () => toggleMap(),
+  onStart: () => send({ t: 'start' }),
+  onRule: () => send({ t: 'unseen', id: !game.status.unseen }),
+  onSabotage(kind) {
+    send({ t: 'sabotage', id: kind });
+    toggleMap(false);
+  },
+});
 const work = createWork({
   onStart(id) {
     input.release();
@@ -53,7 +52,7 @@ const work = createWork({
 });
 // To look at the fridge in the dark without a sabotage. It hides nothing more.
 const DARK = new URLSearchParams(location.search).has('nuit-noire');
-const LOBBY = { phase: 'lobby', ghost: false, mould: false, mates: [], tasks: [], sabotage: null, endsAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
+const LOBBY = { phase: 'lobby', unseen: false, ghost: false, mould: false, mates: [], tasks: [], sabotage: null, warmsAt: null, endsAt: 0, readyAt: 0, sabotageAt: 0, iceUntil: 0 };
 
 export const game = {
   me: null, // {id, position, previous, drift, facing, moving, look}
@@ -63,23 +62,15 @@ export const game = {
   roster: new Map(),
   tv: false, // is there a screen for the whole room?
   bodies: [],
-  target: null, // id of the player an attack would hit
-  use: null, // what the action button does here: {kind: 'report', id}, {kind: 'fix', id}, {kind: 'task', id} or {kind: 'bell'}
+  waves: [], // [who, to whom] says hello
+  person: null, // what the button for people does here, see shared/nearby.js
+  thing: null, // … and the button for things
   pushing: null, // the handle of the door we lean on, until we move
-  ping: null,
   overview: false,
 };
 let choice = null;
 let wanted = null; // {name, character, token} once we have asked to join
 let roomPhase = 'lobby';
-
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
-}
-const clockText = (ms) => {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-};
 
 // --- Join screen
 
@@ -106,7 +97,7 @@ function updateJoin(message) {
   $('enter').disabled = playing || !choice;
   if (playing) message = 'Une partie est en cours. Tu pourras entrer dès qu’elle se termine.';
   else if (!choice) message = 'Les dix personnages sont pris.';
-  setText($('message'), message ?? '');
+  $('message').textContent = message ?? '';
 }
 try {
   $('name').value = localStorage.getItem('frigo.name') ?? '';
@@ -139,23 +130,17 @@ function showJoin(message) {
   updateJoin(message);
 }
 
-// --- Notices, small and full-screen
-
-let toastTimer = null;
-function toast(text) {
-  setText($('toast'), text);
-  $('toast').hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($('toast').hidden = true), 2500);
-}
+// --- Full-screen notices
 
 let noticeTimer = null;
 let noticeCanClose = false;
 
-function showNotice({ art, title, text, tone, duration }) {
+/** See notices.js. */
+function showNotice({ art, title, strips, text = '', spoken: words, tone, duration }) {
   $('notice-art').replaceChildren(...art);
-  setText($('notice-title'), title);
-  setText($('notice-text'), text);
+  $('notice-title').textContent = title;
+  $('notice-strips').replaceChildren(...strips, spoken(words));
+  $('notice-text').textContent = text;
   $('notice').dataset.tone = tone;
   $('notice').hidden = false;
   noticeCanClose = Boolean(duration);
@@ -170,47 +155,7 @@ $('notice').addEventListener('pointerdown', () => noticeCanClose && hideNotice()
 
 const myCharacter = () => game.roster.get(game.me.id)?.character ?? wanted.character;
 
-function showRole({ mould, mates, moulds }) {
-  if (mould) {
-    const others = mates.map((id) => game.roster.get(id)?.name).filter(Boolean);
-    showNotice({
-      art: [picture(`${myCharacter()}-mould`)],
-      title: 'Tu es le moisi',
-      text: `Élimine les autres sans te faire voir. Fais semblant de travailler : tes missions ne comptent pas.\nDepuis la carte, tu peux couper la lumière ou ouvrir la porte.${others.length ? `\nTon complice : ${names(others)}.` : ''}`,
-      tone: 'mould',
-      duration: ROLE_NOTICE_MS,
-    });
-  } else {
-    showNotice({
-      art: [picture(`${myCharacter()}-idle`)],
-      title: 'Tu es un aliment sain',
-      text: `${moulds > 1 ? `${moulds} moisis se cachent` : 'Un moisi se cache'} parmi vous. Démasquez-le${moulds > 1 ? 's' : ''}, ou finissez vos missions pour ramener le frigo à ${COLD} °C.`,
-      tone: 'healthy',
-      duration: ROLE_NOTICE_MS,
-    });
-  }
-}
-function showDeath() {
-  showNotice({
-    art: [picture(`${myCharacter()}-dead`)],
-    title: 'Le moisi t’a eu',
-    text: `Recette du jour : ${recipeOf(myCharacter())}.\nTu deviens un fantôme : tu vois tout et tu traverses les murs. Tes missions comptent toujours.`,
-    tone: 'mould',
-    duration: ROLE_NOTICE_MS,
-  });
-}
-function showVerdict(verdict) {
-  const { ejected, character, wasMould } = verdict;
-  const told = { art: ejected === null ? [] : [binOf(character)], ...tellVerdict(verdict) };
-  if (ejected !== null && ejected === game.me?.id) {
-    told.title = 'Tu pars à la poubelle';
-    told.text += `\nTu deviens un fantôme.${wasMould ? '' : ' Tes missions comptent toujours.'}`;
-  }
-  showNotice(told);
-}
-function showResult(result) {
-  showNotice({ art: result.moulds.map((m) => picture(`${m.character}-mould`)), ...tellResult(result) });
-}
+const characterOf = (id) => game.roster.get(id)?.character;
 
 // --- Network
 
@@ -287,21 +232,22 @@ const send = connect({
     clearTimeout(verdictTimer);
     if (seated) {
       showMeeting();
-      meeting.temperature(`Le frigo est à ${degrees(message.temperature)}. Objectif : ${COLD} °C.`);
     } else meeting.hide();
 
     if (phase === 'verdict') {
       const { verdict } = message.meeting;
-      verdictTimer = setTimeout(() => showVerdict(verdict), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
-    } else if (phase === 'over') showResult(message.result);
-    else if (phase === 'play' && before.phase === 'lobby') showRole(game.status);
-    else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(showDeath, REVEAL_MS); // they see it happen first
+      verdictTimer = setTimeout(() => showNotice(verdictNotice(verdict, verdict.ejected === game.me?.id)), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
+    } else if (phase === 'over') showNotice(resultNotice(message.result, message.mould));
+    else if (phase === 'play' && before.phase === 'lobby') {
+      showNotice(roleNotice({ character: myCharacter(), mould: message.mould, mates: game.status.mates.map(characterOf).filter(Boolean) }));
+    } else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(showNotice, REVEAL_MS, deathNotice(myCharacter())); // they see it happen first
     else if (phase === 'play' && !changed && before.iceUntil && !message.ice) {
       const delivered = message.tasks.find(([id]) => id === ICE)[1];
-      toast(delivered ? 'Glaçons livrés !' : 'Tes glaçons ont fondu. Il faut en reprendre.');
+      if (delivered) hud.toast('Glaçons livrés', object('glacons'), icon('go'), object('moteur'), icon('check'));
+      else hud.toast('Tes glaçons ont fondu, il faut en reprendre', object('glacons'), icon('no'));
     } else if (phase === 'play' && !changed) tellSabotage(before, message);
   },
-  state({ ack, players, bodies }) {
+  state({ ack, players, bodies, waves = [] }) {
     const { me } = game;
     if (!me) return;
     const seen = players.map(([id, x, y, facing, moving, look, ice]) => ({ id, x, y, facing, moving: Boolean(moving), look, ice }));
@@ -310,14 +256,12 @@ const send = connect({
     me.ice = mine.ice;
     reconcile(ack, { x: mine.x, y: mine.y });
     tracks.update(seen.filter((p) => p !== mine), performance.now());
+    game.waves = waves;
     game.bodies = bodies.map(([id, character, x, y]) => ({ id, character, x, y }));
     if (game.status.phase === 'play' && !game.status.ghost) {
       const others = seen.filter((p) => p !== mine && p.look !== LOOK.ghost).map((p) => ({ ...p, attacking: p.look === LOOK.attacking }));
       memory.look({ me: mine, others, lying: game.bodies });
     }
-  },
-  pong({ at }) {
-    game.ping = Math.round(performance.now() - at);
   },
   lost() {
     if (game.me || wanted) $('lost').hidden = false;
@@ -326,17 +270,20 @@ const send = connect({
     work.close();
   },
 });
-setInterval(() => send({ t: 'ping', at: performance.now() }), 2000);
 
 const showMeeting = () => meeting.show({ ...game.status, readyAt: game.status.speakAt, myId: game.me.id, tv: game.tv }, game.roster);
 
-/** What has just been broken, repaired, or undone by the open door. */
+/** What has just been repaired, or undone by the open door. The alarm itself is in hud.js. */
 function tellSabotage(before, { sabotage, tasks }) {
   const wasDone = new Set(before.tasks.filter(([, done]) => done).map(([id]) => id));
   const undone = tasks.find(([id, done]) => !done && wasDone.has(id));
-  if (undone) toast(`Le frigo se réchauffe. À refaire : ${TASKS[undone[0]].title.toLowerCase()}.`);
-  else if (sabotage && !before.sabotage) toast(SABOTAGES[sabotage.kind].alarm);
-  else if (!sabotage && before.sabotage) toast(before.sabotage.kind === 'door' ? 'La porte est refermée.' : 'La lumière est revenue.');
+  if (undone) {
+    const { title, stops } = TASKS[undone[0]];
+    hud.toast(`Le frigo se réchauffe. À refaire : ${title.toLowerCase()}`, object('haute'), icon('go'), object(stops[0].at), icon('no'));
+  } else if (!sabotage && before.sabotage) {
+    const isDoor = before.sabotage.kind === 'door';
+    hud.toast(isDoor ? 'La porte est refermée' : 'La lumière est revenue', object(isDoor ? 'haute' : BULB), icon('check'));
+  }
 }
 
 /** Restart from what the server confirmed, then replay what it has not seen yet. */
@@ -364,59 +311,32 @@ function toggleMap(value = !game.overview) {
   game.overview = value;
   $('map-button').setAttribute('aria-pressed', value);
 }
-$('map-button').addEventListener('click', () => {
-  toggleMap();
-  $('map-button').blur();
-});
-$('start').addEventListener('click', () => {
-  send({ t: 'start' });
-  $('start').blur();
-});
 
-function attack() {
-  if (game.target === null || performance.now() < game.status.readyAt) return;
-  send({ t: 'kill', id: game.target });
+const REQUESTS = { bite: 'kill', alarm: 'report', wave: 'wave' };
+function meet() {
+  const { person } = game;
+  if (person && hud.isSettled(performance.now())) send({ t: REQUESTS[person.does], id: person.id });
 }
 function use() {
-  if (game.use?.kind === 'report') send({ t: 'report', id: game.use.id });
-  else if (game.use?.kind === 'bell') send({ t: 'bell' });
-  else if (game.use?.kind === 'fix') {
-    const { id } = game.use;
-    if (id === BULB) work.start(id, PLACES[id].title);
+  if (!game.thing) return;
+  const { kind, id } = game.thing;
+  if (kind === 'bell') send({ t: 'bell' });
+  else if (kind === 'fix') {
+    if (id === BULB) work.start(id);
     else if (game.pushing !== id) {
       input.release();
       game.pushing = id;
       send({ t: 'fix', id });
     }
-  } else if (game.use?.kind === 'task') {
-    const { id } = game.use;
-    if (id === ICE) send({ t: game.status.iceUntil ? 'done' : 'work', id });
-    else work.start(id, TASKS[id].title);
-  }
-}
-// Not `click`: some phones do not send it while another finger is on the stick.
-for (const [id, action] of [['attack', attack], ['use', use]]) {
-  $(id).addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    action();
-  });
-}
-
-for (const [kind, { title }] of Object.entries(SABOTAGES)) {
-  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: title });
-  button.addEventListener('click', () => {
-    send({ t: 'sabotage', id: kind });
-    toggleMap(false);
-    button.blur();
-  });
-  $('sabotages').append(button);
+  } else if (id === ICE) send({ t: game.status.iceUntil ? 'done' : 'work', id });
+  else work.start(id);
 }
 
 addEventListener('keydown', (event) => {
   if (!game.me || event.repeat) return;
-  if (event.code === 'Space' && game.status.phase === 'play') {
+  if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
-    attack();
+    meet();
   }
   if (event.code === 'KeyE') work.open ? work.close() : use();
   // The letter printed on the key: M sits elsewhere on AZERTY keyboards.
@@ -426,135 +346,6 @@ addEventListener('keydown', (event) => {
     work.close();
   }
 });
-
-function updateHud(now) {
-  const { me, status, roster } = game;
-  if (status.meeting) meeting.clock(status.phase === 'meeting' ? clockText(status.endsAt - now) : '');
-  setText($('room'), placeName(me.position.x, me.position.y));
-  const role = status.phase !== 'play' ? '' : status.ghost ? 'ghost' : status.mould ? 'mould' : 'healthy';
-  $('role').dataset.role = role;
-  setText($('role'), { ghost: 'Fantôme', mould: 'Moisi · missions factices', healthy: 'Aliment sain' }[role] ?? '');
-  const summary =
-    status.phase === 'play'
-      ? `${degrees(status.temperature)} ${LIVE_TEMPERATURE ? '' : 'au dernier relevé'}`
-      : `${roster.size} joueur${roster.size > 1 ? 's' : ''}`;
-  setText($('info'), game.ping === null ? summary : `${summary} · ${game.ping} ms`);
-  $('gauge').hidden = status.phase !== 'play';
-  $('gauge-bar').style.width = `${((WARM - status.temperature) / (WARM - COLD)) * 100}%`;
-  updateSabotage(now, role);
-  updateTasks(now);
-
-  const missing = MIN_PLAYERS - roster.size;
-  $('start').hidden = status.phase !== 'lobby';
-  $('start').disabled = missing > 0;
-  setText($('start'), missing > 0 ? `Encore ${missing} joueur${missing > 1 ? 's' : ''}` : 'Lancer la partie');
-
-  $('attack').hidden = role !== 'mould';
-  const waiting = status.readyAt > now;
-  $('attack').dataset.waiting = waiting;
-  $('attack').setAttribute('aria-disabled', waiting || game.target === null);
-  setText($('attack'), waiting ? String(Math.ceil((status.readyAt - now) / 1000)) : 'Éliminer');
-
-  $('use').hidden = game.use === null;
-  if (game.use?.kind === 'report') {
-    $('use').setAttribute('aria-disabled', false);
-    setText($('use'), 'Signaler');
-  } else if (game.use?.kind === 'bell') {
-    const wait = Math.ceil((status.bellAt - now) / 1000);
-    $('use').setAttribute('aria-disabled', !status.bell.left || wait > 0 || Boolean(status.sabotage));
-    setText($('use'), status.sabotage ? 'Minuteur bloqué' : !status.bell.left ? 'Déjà utilisé' : wait > 0 ? `Réunion ${wait}` : 'Réunion');
-  } else if (game.use) {
-    const pushing = game.use.kind === 'fix' && game.pushing === game.use.id;
-    $('use').setAttribute('aria-disabled', pushing);
-    setText($('use'), pushing ? 'Tu tiens' : game.use.verb);
-  }
-}
-
-/** The alarm, with where to go; and for the mould, what it can break, on the map. */
-function updateSabotage(now, role) {
-  const { sabotage, warmsAt, sabotageAt } = game.status;
-  $('alarm').hidden = !sabotage;
-  if (sabotage) {
-    const { alarm, places } = SABOTAGES[sabotage.kind];
-    const where = places.map((id) => {
-      const { title, room } = PLACES[id];
-      return `${title}, ${shortName(room).toLowerCase()}${sabotage.kind === 'door' ? (sabotage.held.includes(id) ? ' : tenue' : ' : personne') : ''}`;
-    });
-    const rest = warmsAt === null ? [] : [`Une mission perdue dans ${Math.max(0, Math.ceil((warmsAt - now) / 1000))} s`];
-    setText($('alarm'), [alarm, ...where, ...rest].join('\n'));
-  }
-  $('sabotages').hidden = role !== 'mould' || !game.overview || Boolean(sabotage);
-  const wait = Math.ceil((sabotageAt - now) / 1000);
-  Object.values(SABOTAGES).forEach(({ title }, i) => {
-    const button = $('sabotages').children[i];
-    button.disabled = wait > 0;
-    setText(button, wait > 0 ? `${title} (${wait})` : title);
-  });
-}
-
-/** What is left to do, with where to go now. The mould has the same list, for show. */
-function updateTasks(now) {
-  const { status } = game;
-  const left = status.tasks.filter(([, done]) => !done);
-  const lines = left.map(([id]) => {
-    const { title } = TASKS[id];
-    if (id === ICE && status.iceUntil) return `*Glaçons au moteur, vite : ${Math.max(0, Math.ceil((status.iceUntil - now) / 1000))} s`;
-    return `${title}|${shortName(stopOf(id).room)}`;
-  });
-  if (status.tasks.length && !left.length) lines.push(status.mould ? 'Fausses missions terminées' : 'Tes missions sont terminées');
-  const key = lines.join('\n');
-  if ($('tasks').dataset.key === key) return;
-  $('tasks').dataset.key = key;
-  $('tasks').replaceChildren(
-    ...lines.map((line) => {
-      const item = document.createElement('li');
-      const [title, room] = line.replace(/^\*/, '').split('|');
-      item.textContent = title;
-      if (line.startsWith('*')) item.dataset.now = true;
-      if (room) item.append(Object.assign(document.createElement('span'), { textContent: ` · ${room}` }));
-      return item;
-    }),
-  );
-}
-
-/** A body in reach comes first, then a repair, then the nearest task or the egg timer. The server checks again. */
-function findUse() {
-  const { me, status, bodies } = game;
-  if (status.phase !== 'play') return null;
-  const distance = (p) => Math.hypot(p.x - me.position.x, p.y - me.position.y);
-  const nearest = (things, range) =>
-    things
-      .filter((t) => distance(t) <= range && (status.ghost || canSee(me.position, t)))
-      .sort((a, b) => distance(a) - distance(b))[0];
-  const body = !status.ghost && nearest(bodies, REPORT_RANGE);
-  if (body) return { kind: 'report', id: body.id };
-  const repair = !status.ghost && nearest(repairsLeft(), WORK_RANGE);
-  if (repair) return { kind: 'fix', ...repair };
-  const places = tasksLeft().map((stop) => ({ kind: 'task', ...stop }));
-  if (!status.ghost && distance(BELL) <= BELL_RANGE) places.push({ kind: 'bell', ...BELL });
-  return nearest(places, WORK_RANGE) ?? null;
-}
-
-const tasksLeft = () =>
-  game.status.tasks.filter(([, done]) => !done).map(([id]) => ({ ...stopOf(id, game.status.iceUntil > 0), id }));
-
-const repairsLeft = () => (game.status.sabotage ? SABOTAGES[game.status.sabotage.kind].places.map((id) => ({ ...PLACES[id], id })) : []);
-
-/** The nearest player an attack could hit. The server checks again. */
-function findTarget(players) {
-  const { me, status } = game;
-  if (status.phase !== 'play' || !status.mould || status.ghost) return null;
-  let best = null;
-  let bestDistance = KILL_RANGE;
-  for (const p of players) {
-    const distance = Math.hypot(p.x - me.position.x, p.y - me.position.y);
-    if (p.leaving || p.look === LOOK.ghost || status.mates.includes(p.id) || distance > bestDistance) continue;
-    if (!canSee(me.position, p)) continue;
-    best = p.id;
-    bestDistance = distance;
-  }
-  return best;
-}
 
 // --- Game loop
 
@@ -582,6 +373,17 @@ let last = performance.now();
 let late = 0;
 let camera = roomCentre('etagere');
 
+/** Where to go now: a handle nobody holds, or the bulb; then the motor before the ice melts; else the nearest task. */
+function nextStop(repairs, tasks) {
+  if (game.pushing) return undefined;
+  const { position } = game.me;
+  const gap = (p) => Math.hypot(p.x - position.x, p.y - position.y);
+  let places = tasks;
+  if (repairs.length) places = repairs.filter((p) => !p.held);
+  else if (game.status.iceUntil) places = tasks.filter(({ id }) => id === ICE);
+  return places.toSorted((a, b) => gap(a) - gap(b))[0];
+}
+
 function frame(now) {
   const elapsed = Math.min(250, Math.max(0, now - last));
   last = now;
@@ -597,33 +399,39 @@ function frame(now) {
       x: me.previous.x + (me.position.x - me.previous.x) * k + me.drift.x,
       y: me.previous.y + (me.position.y - me.previous.y) * k + me.drift.y,
     };
-    game.target = findTarget(players);
-    game.use = findUse();
+    const others = players.filter((p) => !p.leaving);
+    game.person = findPerson({ me: me.position, status, players: others, bodies: game.bodies, now });
+    game.thing = findThing(me.position, status);
     if (game.roster.has(me.id)) {
       players.push({ ...game.roster.get(me.id), ...camera, facing: me.facing, moving: me.moving, look: me.look, ice: me.ice, alpha: 1, self: true });
     }
-    updateHud(now);
+    if (status.phase === 'meeting') meeting.clock((status.endsAt - now) / MEETING_MS);
     work.frame(elapsed / 1000);
   }
+  const repairs = repairsLeft(status);
+  const tasks = tasksLeft(status);
+  const view = { ...game, now, players, character: me && myCharacter(), next: me && nextStop(repairs, tasks) };
+  if (me) hud.update(view);
   const limited = me && status.phase === 'play' && !status.ghost;
   const dark = status.sabotage?.kind === 'light';
   const healthySight = dark ? VISION.dark : VISION.healthy;
-  const markers = [...tasksLeft(), ...(status.ghost ? [] : repairsLeft().map((place) => ({ ...place, urgent: true })))];
-  renderer.draw({
+  const markers = [...tasks, ...repairs.map((place) => ({ ...place, urgent: true }))];
+  const toScreen = renderer.draw({
     players,
     bodies: game.bodies,
-    markers: markers.map((marker) => ({ ...marker, near: marker.id === game.use?.id })),
+    markers: markers.map((marker) => ({ ...marker, near: marker.id === game.thing?.id })),
     camera,
     radius: limited ? (status.mould ? VISION.mould : healthySight) : null,
-    targetId: game.target,
-    reportId: game.use?.kind === 'report' ? game.use.id : null,
+    targetId: game.person?.does === 'bite' ? game.person.id : null,
+    reportId: game.person?.does === 'alarm' ? game.person.id : null,
     stick: input.stick,
     reach: input.fullPush,
-    overview: game.overview && me ? { top: $('place').getBoundingClientRect().bottom + 8 } : null,
+    overview: game.overview && me ? hud.freeSpace() : null,
     dark: dark || DARK,
     temperature: degrees(status.temperature ?? WARM),
     now,
   });
+  if (me) hud.follow(view, toScreen);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

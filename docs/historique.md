@@ -2,6 +2,28 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 26 décembre 2026 : jouer sans lire
+
+**But** : que tout le monde comprenne l'écran du premier coup, et qu'un enfant de 6 ans qui ne lit pas encore couramment puisse jouer.
+
+**Fait**
+
+- Deux boutons, les mêmes pour tous : un pour les joueurs (coucou, alerte, attaque), un pour les objets (mission, réparation, réunion). Leur dessin change avec ce qui est à portée.
+- Le coucou : sans effet sur la partie, il se voit au-dessus des têtes. Les bots le rendent.
+- Les missions, l'alarme, la température, les annonces et les réunions sont en dessins. Une flèche montre où aller.
+- Une main montre le geste de chaque mini-jeu, à la place de la consigne. Le tri des aliments montre les dates sur une file de calendriers, la poubelle du côté des jours passés, le frigo du côté des jours à venir.
+- La règle « sans témoin », à choisir au salon. La télé l'affiche, le tableau de bord la note, le banc d'essai et le bilan la comptent à part.
+- Le temps de réponse du réseau n'est plus affiché aux joueurs. Il reste dans le tableau de bord.
+- Quinze tests de plus.
+
+**Choix**
+
+- Le bouton des joueurs fait coucou quand il n'a rien d'autre à faire : sain ou moisi, on a toujours une raison d'appuyer.
+- « Sans témoin » est un choix au salon plutôt qu'un nouveau mode : une seule condition change, et on veut la comparer sur de vraies parties.
+- Un bouton qui passe du coucou à l'attaque ou à l'alerte ignore les appuis pendant un quart de seconde. À une demi-seconde, une attaque voulue se perdait sans que rien ne le dise.
+- Si un témoin arrive au dernier instant, l'attaque devient un coucou, pour que le bouton réponde toujours.
+- Cacher son rôle aux voisins de canapé a été écarté : regarder l'écran de l'autre restera toujours possible.
+
 ## 26 décembre 2026 : à chacun sa démarche
 
 **But** : des animations plus travaillées que deux dessins qui alternent, et surtout amusantes.
