@@ -35,11 +35,3 @@ export function tellResult({ winner, reason, moulds }) {
 }
 
 export const picture = (name, className = '') => Object.assign(new Image(), { src: `/sprites/${name}.svg`, alt: '', className });
-
-/** Someone falling into the bin. */
-export function binOf(character) {
-  const bin = document.createElement('div');
-  bin.className = 'bin';
-  bin.append(picture('poubelle-dos'), picture(`${character}-idle`, 'thrown'), picture('poubelle'));
-  return bin;
-}

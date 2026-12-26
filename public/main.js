@@ -10,6 +10,7 @@ import {
   LOOK,
   MIN_PLAYERS,
   REPORT_RANGE,
+  REVEAL_MS,
   VERDICT_MS,
   VISION,
   VOTES_SHOWN_MS,
@@ -19,11 +20,12 @@ import {
 import { BULB, PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { ICE, TASKS, stopOf } from '/shared/tasks.js';
 import { canSee } from '/shared/vision.js';
+import { binOf } from './characters/ejection.js';
 import { createInput } from './input.js';
 import { createMeeting } from './meeting.js';
 import { connect } from './net.js';
 import { createRenderer } from './render.js';
-import { binOf, degrees, names, picture, tellResult, tellVerdict } from './tell.js';
+import { degrees, names, picture, tellResult, tellVerdict } from './tell.js';
 import { createTracks } from './tracks.js';
 import { createWork } from './work.js';
 
@@ -213,6 +215,7 @@ function showResult(result) {
 // --- Network
 
 let verdictTimer = null;
+let deathTimer = null;
 let version = null; // of the server this page came from
 
 const send = connect({
@@ -277,6 +280,7 @@ const send = connect({
     if (changed) {
       toggleMap(false);
       hideNotice();
+      clearTimeout(deathTimer);
       input.enable(!seated);
       if (phase === 'play') memory.forget({ everything: before.phase === 'lobby' });
     }
@@ -291,7 +295,7 @@ const send = connect({
       verdictTimer = setTimeout(() => showVerdict(verdict), message.left - (VERDICT_MS - VOTES_SHOWN_MS));
     } else if (phase === 'over') showResult(message.result);
     else if (phase === 'play' && before.phase === 'lobby') showRole(game.status);
-    else if (phase === 'play' && ghost && !before.ghost) showDeath();
+    else if (phase === 'play' && ghost && !before.ghost) deathTimer = setTimeout(showDeath, REVEAL_MS); // they see it happen first
     else if (phase === 'play' && !changed && before.iceUntil && !message.ice) {
       const delivered = message.tasks.find(([id]) => id === ICE)[1];
       toast(delivered ? 'Glaçons livrés !' : 'Tes glaçons ont fondu. Il faut en reprendre.');

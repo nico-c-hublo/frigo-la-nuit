@@ -13,13 +13,15 @@
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
 | `public/invite.html`, `public/invitation.js`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. L'écran TV reprend la même invitation. |
 | `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine. |
+| `public/characters/` | Les personnages animés. `puppet.js` en dessine un dans n'importe quelle pose, `styles/` dit quelle pose prendre et quand, `moments.js` choisit le style du jeu, `cast.js` se souvient de ce que chacun faisait à l'image d'avant. Commun au jeu et au film de la télé. |
 | `public/tell.js` | Les mots des réunions, du verdict et du résultat, communs aux téléphones et à la télé. |
 | `film.js` | Filme chaque partie, 5 images par seconde. Le film ne sort du serveur qu'une fois la partie finie. |
 | `tools/bots.js` | Connecte les bots au serveur, comme des joueurs. |
 | `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
 | `tools/stats.js` | Le bilan des parties enregistrées dans `logs/`. |
 | `tools/measure/` | Ce qu'on compte dans une partie. Commun aux deux, pour que leurs chiffres se comparent. |
-| `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. |
+| `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. `foods.py` découpe les personnages en morceaux que l'on peut animer. |
+| `maquettes/` | Ce qui sert à choisir un style avant de l'ajouter au jeu. Le jeu ne le sert pas. |
 
 ## Principes à garder
 
@@ -27,6 +29,7 @@
 - **Un mode, un fichier.** `game.js` garde ce qui est commun et demande le reste au mode : il ne cherche jamais à savoir lequel est joué. Des modes complets, plutôt que des options à combiner.
 - **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
+- **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
 - **Le jeu ne juge pas ce qui se dit.** Une phrase fausse passe comme une vraie, et l'aide-mémoire reste dans le navigateur : le serveur ne sait pas ce qu'un joueur a retenu.
 - **Les mini-jeux sont crus sur parole.** Le serveur vérifie qu'on est au bon endroit et qu'on n'a pas fini trop vite, mais pas que le mini-jeu est réussi. Quelqu'un qui bricole son navigateur peut tricher là-dessus.
 - **Les fichiers sont lus une fois, au démarrage.** Après une modification, il faut relancer le serveur. Les pages ouvertes se rechargent alors toutes seules.
@@ -44,6 +47,7 @@
 | Portion de carte visible | `VIEW_AREA` dans `public/render.js` |
 | Couleur et force de la nuit | `night` dans `public/scenery/sets.js` |
 | Réactions, portées et durées des bots | en tête des fichiers de `bots/` |
+| Style des personnages | `CHOSEN` dans `public/characters/moments.js` |
 | Mémoire gardée pour le décor | `MAX_PIXELS` dans `public/scenery.js` |
 
 ## Ajouter ou changer
@@ -55,7 +59,8 @@
 - **Un sabotage** : son nom et ses lieux de réparation dans `shared/sabotage.js`, son effet dans `game.js`. Voir [sabotages.md](sabotages.md).
 - **Un mode de jeu** : un fichier dans `modes/`, sur le modèle de `classic.js`, à donner à `Game`. Le salon ne permet pas encore de choisir. Il faudra aussi ses phrases, ses textes, et des bots qui raisonnent avec ses règles.
 - **Une phrase** : `shared/speech.js`. Voir [parole.md](parole.md).
-- **Un personnage** : `tools/characters.py`, puis `npm run sprites` (Python 3).
+- **Un personnage** : son dessin dans `tools/characters.py`, ses morceaux qui bougent dans `tools/foods.py`, puis `npm run sprites` (Python 3). Enfin sa démarche et sa fin, `WALKS` et `END_OF`, dans `public/characters/styles/demarche.js`. `npm test` signale un oubli.
+- **Un style d'animation** : un fichier dans `public/characters/styles/`, avec les mêmes fonctions que les autres. Voir [direction-artistique.md](direction-artistique.md).
 - **Le style du décor** : les règles à garder sont dans [direction-artistique.md](direction-artistique.md).
 - **Un événement de jeu** : l'annoncer avec `this.onEvent(nom, détails)` dans `game.js`, puis le mettre en mots dans `observer/page/words.js`. Sans mots, il s'affiche sous son nom brut.
 - **Une décision de bot** : l'annoncer avec `think()` dans `bots/`, toujours avec sa raison (`why`), puis la mettre en mots au même endroit.
@@ -90,4 +95,4 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 
 ## Tests
 
-`npm test` couvre la carte, les murs, la vision, les règles, les phrases, les bots, le serveur, les enregistrements et le film, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.
+`npm test` couvre la carte, les murs, la vision, les règles, les phrases, les bots, le serveur, les enregistrements, le film et les animations des personnages, et joue des parties entières avec une horloge accélérée. La page du jeu, celle de la télé et celle du tableau de bord n'ont pas de tests automatiques : il faut les regarder.

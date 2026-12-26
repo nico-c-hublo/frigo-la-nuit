@@ -1,18 +1,18 @@
 // The film of the round that has just ended, on the plan of the fridge: at last, everyone sees what the mould was up to.
+import { createCast } from '/characters/cast.js';
 import { TITLE_FONT, drawFloor } from '/floor.js';
 import { DECOR, WORLD } from '/shared/map.js';
 import { LOOK } from '/shared/rules.js';
 import { PLACES, SABOTAGES } from '/shared/sabotage.js';
 import { names } from '/tell.js';
-import { createReel } from './reel.js';
+import { NEAR_KILL, createReel } from './reel.js';
 
 const INK = '#10242E';
 const DANGER = '#E63B30';
 const MOULD = '#1F9D62';
 const FACE = 58; // height of a character, in map units
 const GROWN = 1.4; // characters are drawn larger when the whole fridge is shown, to be told apart from the sofa
-const RATIO = 240 / 250;
-const FEET = 230 / 250;
+const UNIT = FACE / 250; // the characters are drawn in units of their own, see characters/moments.js
 const CLOSE = { w: 520, h: 420 }; // what is shown around an attack
 const TRAVEL = 0.07; // share of the way the camera covers at each frame
 const FLASH_MS = 900;
@@ -56,6 +56,8 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
   const ctx = canvas.getContext('2d');
   let running = 0; // id of the animation frame
   let reel = null;
+  let cast = null;
+  let clock = 0; // seconds, for the characters: around an attack, they follow the time of the film
   let people = new Map();
   let flashes = []; // {x, y, since}
   const camera = { x: 0, y: 0, scale: 0 };
@@ -80,15 +82,10 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
     grown = Math.max(1, (GROWN * Math.min(width / WORLD.w, height / WORLD.h)) / camera.scale);
   }
 
-  function drawPlayer(player, now) {
-    const { character, name, mould } = people.get(player.id) ?? {};
-    if (!character) return;
-    const { x, y, look, facing, moving, ice } = player;
+  function drawPlayer(player) {
+    const { name, mould } = people.get(player.id);
+    const { x, y, look, ice } = player;
     const isGhost = look === LOOK.ghost;
-    let pose = 'idle';
-    if (isGhost) pose = 'ghost';
-    else if (mould) pose = 'mould';
-    else if (moving) pose = Math.floor(now / 130 + player.id) % 2 ? 'walk' : 'walk2';
     if (mould && !isGhost) {
       ctx.beginPath();
       ctx.ellipse(x, y - 2, FACE * grown * 0.44, FACE * grown * 0.18, 0, 0, 2 * Math.PI);
@@ -96,14 +93,8 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
       ctx.strokeStyle = look === LOOK.attacking ? DANGER : MOULD;
       ctx.stroke();
     }
-    const size = FACE * grown * (look === LOOK.attacking ? 1.3 : 1);
-    ctx.save();
-    ctx.globalAlpha = isGhost ? 0.45 : 1;
-    ctx.translate(x, y);
-    ctx.scale(facing || 1, 1);
-    stamp(ctx, `${character}-${pose}`, (-size * RATIO) / 2, -size * FEET, size * RATIO, size);
-    if (ice) stamp(ctx, 'decor/glacons', -size * 0.3, -size * 0.5, size * 0.6, size * 0.56);
-    ctx.restore();
+    const over = ice ? (to) => stamp(to, 'decor/glacons', 28, 95, 144, 132) : undefined;
+    cast.draw(ctx, player, { size: UNIT * grown, alpha: isGhost ? 0.45 : 1, also: { over, mould: mould ? 1 : undefined } });
     if (isGhost) return;
     ctx.font = `600 ${19 * grown}px ${TITLE_FONT}`;
     ctx.textAlign = 'center';
@@ -138,12 +129,13 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
       ctx.strokeStyle = DANGER;
       ctx.stroke();
     }
-    const size = FACE * grown;
-    const lying = reel.bodies().map(({ id, x, y }) => ({
-      y: y - 1,
-      paint: () => people.has(id) && stamp(ctx, `${people.get(id).character}-dead`, x - (size * RATIO) / 2, y - size * FEET, size * RATIO, size),
-    }));
-    const standing = players.map((p) => ({ y: p.look === LOOK.ghost ? -Infinity : p.y, paint: () => drawPlayer(p, now) }));
+    const size = UNIT * grown;
+    const known = (list) => list.filter(({ id }) => people.has(id)).map((one) => ({ ...one, character: people.get(one.id).character }));
+    const bodies = known(reel.bodies());
+    const standing = cast
+      .update(known(players).map((p) => ({ ...p, moving: p.moving && !reel.isHalted })), bodies, clock, size)
+      .map((p) => ({ y: p.look === LOOK.ghost ? -Infinity : cast.depth(p), paint: () => drawPlayer(p) }));
+    const lying = bodies.map((body) => ({ y: body.y - 1, paint: () => cast.drawBody(ctx, body, size) }));
     for (const thing of [...lying, ...standing].sort((a, b) => a.y - b.y)) thing.paint();
 
     flashes = flashes.filter(({ since }) => now - since < FLASH_MS);
@@ -175,6 +167,7 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
     play(film) {
       stop();
       reel = createReel(film);
+      cast = createCast();
       people = new Map(film.players.map((p) => [p.id, p]));
       flashes = [];
       resize();
@@ -183,7 +176,9 @@ export function createFilm({ canvas, stamp, onTell, onHalt, onEnd }) {
       const loop = (now) => {
         running = requestAnimationFrame(loop);
         // Another tab was in front: go on from here, not from where the film would have been.
-        const told = reel.advance(Math.min(100, Math.max(0, now - before)));
+        const elapsed = Math.min(100, Math.max(0, now - before));
+        const told = reel.advance(elapsed);
+        clock += (elapsed / 1000) * (reel.killNear() ? NEAR_KILL.speed : 1);
         before = now;
         for (const event of told) {
           if (event.kind === 'kill') flashes.push({ x: event.x, y: event.y, since: now });

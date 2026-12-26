@@ -3,7 +3,7 @@
 const LASTS_MS = 35_000; // slow motion and halts aside
 const SLOWEST = 3; // times faster than the round
 const FASTEST = 16;
-const NEAR_KILL = { before: 1600, after: 1100, speed: 1.3 }; // in the time of the round
+export const NEAR_KILL = { before: 1600, after: 1100, speed: 1.3 }; // in the time of the round
 const HALT_MS = 3200;
 const JUMP = 60; // farther than this between two pictures, someone was moved, not walking
 

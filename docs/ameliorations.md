@@ -69,6 +69,7 @@ Proposition du 26 décembre 2026, essayée avec une maquette et des bots. Rien n
 - **Avec ces règles, un équilibre existe** : 37, 28, 61, 54, 61 et 70 % de victoires des moisis à 4, 5, 6, 7, 8 et 10 joueurs (120 parties par case, marge de 9 points environ). Il reste un saut entre 5 et 6 joueurs.
 - **Se faire soigner par un autre joueur casse la tension** si c'est sans limite : moins de 20 %. Avec un soin par nuit pour toute la table : 14, 35 et 28 % à 5, 7 et 10 joueurs.
 - **La foule protège la souche**, alors que le moisi du mode classique cherche les joueurs isolés.
+- **Ses animations sont prêtes**, dans les trois styles : contaminer, l'apprendre, changer de camp, passer la nuit au congélateur. Elles sont dans `maquettes/animations/contamination.js`. Elles supposent que la souche voit qui elle a déjà contaminé : à décider.
 - **À prendre avec prudence** : les bots oublient un contact sur trois, se taisent parfois et mentent souvent. Ce sont des suppositions, et l'équilibre en dépend beaucoup.
 
 ## Outils
