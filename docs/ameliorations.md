@@ -144,5 +144,5 @@ Il est dans le jeu depuis le 26 décembre 2026, avec les règles du [README](../
 ## Outils
 
 - `npm run bench` compare des bots avant et après un réglage, `npm run stats` fait le bilan des parties enregistrées. Il reste à jouer avec des humains, puis à régler les bots sur ce qu'on mesure : durée des missions, délais, moment du vote.
-- **Réunir les parties de tous les ordinateurs.** Elles restent aujourd'hui là où l'on a joué. Le lieu commun est à choisir ; un dépôt git a été écarté le 27 décembre 2026. Les fichiers sont prêts pour cela : noms uniques, sans pseudo, et plus jamais modifiés une fois compressés.
+- **Réunir les parties de tous les ordinateurs.** Décidé le 27 décembre 2026 : elles restent pour le moment là où l'on a joué. Piste pour plus tard : un espace privé chez Cloudflare R2, où chaque ordinateur copierait ses parties finies. Les fichiers sont prêts pour cela : noms uniques, sans pseudo, et plus jamais modifiés une fois compressés. Il suffirait de copier les `.jsonl.gz`, sans `machine.txt`, propre à chaque ordinateur. Un dépôt git a été écarté.
 - **Si le jeu est distribué un jour**, ne rien envoyer sans un accord explicite, et celui des parents : on joue dès 6 ans. Même un numéro tiré au hasard suit un téléphone d'une partie à l'autre.
