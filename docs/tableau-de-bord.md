@@ -100,7 +100,7 @@ La fiche, en tête de chaque partie :
 | `commit` | la version du jeu dans git, suivie d'un `+` si les règles ont été modifiées depuis |
 | `rules` | l'empreinte des règles et des bots : `game.js`, `modes/`, `shared/` et `bots/`. C'est elle qui sépare les versions dans le bilan. Un changement de dessin ou de page ne la change pas |
 | `mode`, `unseen` | le mode, et la règle « sans témoin » |
-| `deduced` | seulement pour les 23 parties des 25 et 26 décembre 2026, converties ensuite : leur version est déduite des dates |
+| `deduced` | seulement pour les 29 parties du 25 au 27 décembre 2026, converties ensuite : leur version est déduite des dates |
 
 **Aucun pseudo n'est écrit, ni aucune adresse du réseau.** Un joueur porte le nom de son personnage. `phone` est un numéro que chaque téléphone tire au hasard une fois pour toutes : il distingue un habitué d'un débutant, sans dire qui c'est. Deux enfants sur le même téléphone ont le même numéro, et un navigateur dont on efface les données en tire un autre. Le tableau de bord montre les pseudos pendant la partie en cours, plus quand on la relit.
 
