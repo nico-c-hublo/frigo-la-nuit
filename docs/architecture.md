@@ -15,7 +15,7 @@
 | `public/picker.js` | Les dix personnages à choisir, sur la page d'entrée puis au salon. |
 | `public/still.js` | Empêche d'agrandir la page avec les doigts, et signale si cela arrive quand même. |
 | `public/games.js`, `public/tri.js`, `public/demo.js` | Les mini-jeux, et la main qui montre le geste à faire. |
-| `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. |
+| `observer/` | Le tableau de bord : `recorder.js` écrit ce qui se passe, `server.js` l'envoie, `page/` le montre. `store.js` range les parties sur le disque, `version.js` dit à quelle version du jeu on a joué. |
 | `bots/` | Les bots. Ils ne savent que ce que leur personnage voit, et ne connaissent pas le réseau : on leur donne l'heure, le hasard et une fonction `send`. Découpage dans [bots.md](bots.md). |
 | `public/invite.html`, `public/invitation.js`, `public/qr.js` | La page `/qr`, à montrer à ceux qui veulent jouer. Le QR code est calculé dans la page, sans service extérieur. L'écran TV reprend la même invitation. |
 | `public/tv.html`, `public/tv.js`, `public/tv/` | La page `/tv`, pour toute la pièce. `tv/meeting.js` montre les réunions, `tv/reel.js` décide du rythme du film, `tv/film.js` le dessine, `tv/ears.js` décide de ce qu'on entend. `tv/lead.js` prépare la partie sur la porte du frigo, `tv/pad.js` lit la manette. |
@@ -27,7 +27,7 @@
 | `tools/bots.js` | La commande `npm run bots`. |
 | `tools/tv.js` | La commande `npm run tv` : le jeu, le tableau de bord et un navigateur plein écran, qui se ferment ensemble. |
 | `tools/bench.js`, `tools/bench/` | Le banc d'essai : les mêmes bots et les mêmes règles, sans réseau et avec une horloge accélérée. |
-| `tools/stats.js` | Le bilan des parties enregistrées dans `logs/`. |
+| `tools/stats.js` | Le bilan des parties gardées sur l'ordinateur, version par version. |
 | `tools/measure/` | Ce qu'on compte dans une partie. Commun aux deux, pour que leurs chiffres se comparent. |
 | `tools/*.py` | Dessinent les personnages, et les objets du plan, en SVG. `foods.py` découpe les personnages en morceaux que l'on peut animer. |
 | `maquettes/` | Ce qui sert à choisir un style avant de l'ajouter au jeu. Le jeu ne le sert pas. |
@@ -39,6 +39,7 @@
 - **La télé ne montre que ce qu'un moisi peut savoir aussi.** Tout le monde la regarde : elle ne reçoit que `overview()`, dans `game.js`, et n'a ni position ni rôle avant la fin. C'est un écran en plus, pas un mode de jeu. Ses sons et ses effets suivent la même règle.
 - **Deux personnes préparent la partie : la télé de l'ordinateur du jeu, et le premier joueur humain.** `isAtHome()`, dans `server.js`, reconnaît la télé : une page du jeu, ouverte sur cet ordinateur à l'adresse `localhost`. Un téléphone qui ouvre `/tv` ne reçoit pas `lead` et ses demandes sont ignorées. `chief`, dans `game.js`, est l'humain arrivé le premier parmi ceux qui sont là. Lui seul peut changer le mode, la règle et le nombre de bots, et lancer la partie ; seule la télé peut tout arrêter. `awaited()`, dans `shared/lobby.js`, dit qui l'on attend : tous ceux qui ne se sont pas dits prêts, sauf lui. Sans humain, un bot peut lancer sans attendre personne.
 - **On ne montre pas qui est un bot, mais au salon cela se devine.** Un bot le dit en entrant (`bot` dans `join`), pour laisser son personnage à un humain. Les pages reçoivent seulement `taken`, les personnages impossibles à prendre, et seulement au salon : en le comparant à la liste des joueurs, on peut trouver les bots.
+- **Une partie gardée ne dit pas qui a joué.** Le tableau de bord entend les pseudos et les adresses du réseau ; `recorder.js` ne les écrit jamais sur le disque. Un nouveau message du serveur désigne un joueur par `who`, jamais par son nom dans la phrase.
 - **Le navigateur devine, le serveur corrige.** `public/main.js` applique tout de suite le même calcul que le serveur (`shared/movement.js`) pour que le personnage réponde sans attendre, puis se recale.
 - **Une animation ne trahit personne.** Hors d'une attaque, un moisi est animé exactement comme les autres. Contaminer ne se voit que sur l'écran de celui qui le fait, et le résultat que sur ceux des moisis. Un corps ne tombe que sous les yeux de ceux qui voyaient la victime : les autres le trouvent déjà par terre.
 - **On doit pouvoir jouer dès 6 ans, sans lire.** Un dessin dit ce qu'un bouton va faire, un ou deux mots l'accompagnent au plus. La phrase entière reste pour les lecteurs d'écran (`spoken()` dans `public/pictograms.js`).
@@ -91,7 +92,7 @@ Le navigateur et les bots parlent au serveur en JSON, par WebSocket. Le champ `t
 
 | Vers le serveur | |
 |---|---|
-| `join` | entrer, avec un nom et un personnage, ou un `token` pour reprendre sa place. `bot` : c'est un bot, qui cède son personnage à un humain |
+| `join` | entrer, avec un nom et un personnage, ou un `token` pour reprendre sa place. `bot` : c'est un bot, qui cède son personnage à un humain. `phone` : le numéro que le téléphone a tiré au hasard, seulement pour les parties gardées |
 | `character` | au salon : changer de personnage |
 | `input` | un pas de déplacement, numéroté |
 | `mode` | au salon, le premier joueur ou la télé qui commande : choisir le mode de jeu, `classic` ou `contamination` |

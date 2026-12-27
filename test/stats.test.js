@@ -5,21 +5,22 @@ import { roomCentre } from '../shared/map.js';
 import { playRounds } from '../tools/bench/play.js';
 import { createWorld } from '../tools/bench/world.js';
 import { describeHabits, newHabits } from '../tools/measure/habits.js';
-import { readRound } from '../tools/stats.js';
+import { findVersion, readRound, sortRounds } from '../tools/stats.js';
 
 const newGroups = () => ({ people: newHabits(), bots: newHabits() });
 
-/** The recording of a round of bots in quick time; the first `people` of them do not say what they are. */
-function record({ count, seed, people, mode, unseen }) {
+/** The recording of a round of bots in quick time; the first `people` of them pass for humans once it has begun. */
+function record({ count, seed, people, mode, unseen, origin }) {
   let text = null;
   let world = null; // the mode is announced while it is being made
-  const recorder = new Recorder({ now: () => world?.now() ?? 0 });
+  const recorder = new Recorder({ now: () => world?.now() ?? 0, origin });
   world = createWorld({
     count,
     seed,
     mode,
     unseen,
     onEvent(kind, data) {
+      if (kind === 'start') for (const player of world.game.players.values()) player.isBot = player.id > people;
       recorder.event(kind, data);
       if (kind === 'end') text = recorder.history();
     },
@@ -43,6 +44,18 @@ test('une partie enregistrée se compte comme au banc d’essai', () => {
   assert.equal(players.filter((p) => !p.bot).length, 2);
   assert.equal(unseen, false);
   assert.ok(Object.values(groups.people.tasks).flat().length > 0 && Object.values(groups.bots.tasks).flat().length > 0);
+});
+
+test('le bilan ne mélange pas des parties jouées avec d’autres règles', () => {
+  const play = (seed, origin) => record({ count: 5, seed, people: 1, origin });
+  const before = play(1, { commit: 'aaaaaaa', rules: '11111111' });
+  const after = [play(2, { commit: 'bbbbbbb', rules: '22222222' }), play(3, { commit: 'ccccccc', rules: '22222222' })]; // only the drawings changed
+  const old = play(4, {}).replace(/"started":\d+/, '"started":5');
+  const versions = sortRounds([old, before, ...after]);
+  assert.deepEqual(versions.map(({ name, rounds }) => [name, rounds]), [['inconnue', 1], ['aaaaaaa', 1], ['ccccccc', 2]]);
+  assert.deepEqual([...versions[2].sizes].map(([size, played]) => [size, played.length]), [['5 joueurs', 2]]);
+  assert.deepEqual(['aaa', 'bbbbbbb', '2222', 'zzz'].map((asked) => findVersion(versions, asked)?.name), ['aaaaaaa', 'ccccccc', 'ccccccc', undefined]);
+  assert.deepEqual(sortRounds([old, before, ...after], { isMixed: true }).map(({ name, rounds }) => [name, rounds]), [['toutes', 4]]);
 });
 
 test('la règle « sans témoin » se retrouve dans la partie enregistrée, et y est respectée', () => {
