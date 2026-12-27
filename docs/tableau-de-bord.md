@@ -43,14 +43,18 @@ Quand plusieurs personnages sont exactement au même endroit, la carte les dessi
 
     npm run stats
 
-Lit toutes les parties de `logs/` et affiche trois tableaux :
+Lit les parties gardées sur cet ordinateur et affiche trois tableaux :
 
 1. **Les parties**, par nombre de joueurs, avec les mêmes lignes que `npm run bench`.
 2. **Les habitudes**, humains et bots côte à côte : le temps pour signaler un corps ou réparer, les phrases, le moment du vote, qui dit la vérité.
 3. **La durée des missions**, à côté du réglage des bots.
 
+**Seules comptent les parties de la dernière version.** Quand les règles ou les bots changent, les chiffres d'avant ne se comparent plus à ceux d'après. Le bilan commence donc par la liste des versions jouées, avec le nombre de parties et de téléphones différents.
+
 | Option | Effet |
 |---|---|
+| `npm run stats -- --version=a1060d8` | Une autre version, par le début de son commit |
+| `npm run stats -- --version=toutes` | Toutes ensemble |
 | `npm run stats -- 2026-12-25` | Seulement les parties dont le nom commence ainsi |
 | `npm run stats -- --all` | Compte aussi les parties entre bots, laissées de côté sinon |
 
@@ -61,20 +65,44 @@ Lit toutes les parties de `logs/` et affiche trois tableaux :
 - « Attaque, puis alerte en moins d'1 s » : presque sûrement un second appui, pas un choix. Entre parenthèses, toutes les attaques.
 - Les habitudes mélangent les deux modes. En mode Contamination, un joueur qui a changé de camp ne compte plus parmi les sains.
 
-## Les fichiers de `logs/`
+## Les parties gardées
 
-Chaque partie est écrite au fur et à mesure dans `logs/<date>_<heure>.jsonl`, une ligne JSON par information. Ce dossier n'est pas dans git et peut être effacé sans risque.
+Toutes les parties sont gardées, avec ou sans tableau de bord, dans un seul dossier par ordinateur : `~/.local/share/frigo-la-nuit/parties`. Toutes les copies du jeu y écrivent et y lisent.
+
+**Ne pas effacer ce dossier** : ce sont les seules mesures de vrais joueurs. Il n'est pas dans git, et n'est copié nulle part ailleurs pour l'instant.
+
+| Pour | Faire |
+|---|---|
+| Choisir un autre dossier | `FRIGO_PARTIES=/chemin npm start` |
+| Ne rien garder | `FRIGO_PARTIES= npm start` |
+| Nommer cet ordinateur | écrire un mot dans `machine.txt`, dans ce dossier. Sinon, c'est un nom tiré au hasard |
+
+Une partie en cours est un fichier `.jsonl`, une ligne JSON par information, écrit au fur et à mesure. Une fois finie, elle est compressée en `.jsonl.gz`, environ treize fois plus petit. Si le jeu est coupé en pleine partie, le premier fichier reste, et se lit aussi bien.
 
 | Ligne | Contenu |
 |---|---|
-| `begin` | nom de la partie et heure de début |
-| `players` | noms, personnages, rôles et missions |
+| `begin` | la fiche de la partie, voir plus bas |
+| `players` | personnages, rôles, missions, et numéro du téléphone |
 | `entry` | un événement (`source: "game"`), une décision (`"bot"`) ou un message du serveur (`"server"`) |
 | `frame` | la position et l'état de tous, 10 fois par seconde |
 
 `at` compte les millisecondes depuis le début de la partie. Par exemple, pour lister les éliminations avec leurs témoins :
 
-    grep '"kind":"kill"' logs/*.jsonl
+    zgrep '"kind":"kill"' ~/.local/share/frigo-la-nuit/parties/*.jsonl*
+
+La fiche, en tête de chaque partie :
+
+| Champ | Contenu |
+|---|---|
+| `format` | 2. À augmenter si le sens d'une ligne change |
+| `id`, `started` | nom de la partie, qui finit par quatre caractères au hasard pour rester unique d'un ordinateur à l'autre, et heure de début |
+| `machine` | le mot de `machine.txt` |
+| `commit` | la version du jeu dans git, suivie d'un `+` si les règles ont été modifiées depuis |
+| `rules` | l'empreinte des règles et des bots : `game.js`, `modes/`, `shared/` et `bots/`. C'est elle qui sépare les versions dans le bilan. Un changement de dessin ou de page ne la change pas |
+| `mode`, `unseen` | le mode, et la règle « sans témoin » |
+| `deduced` | seulement pour les 23 parties des 25 et 26 décembre 2026, converties ensuite : leur version est déduite des dates |
+
+**Aucun pseudo n'est écrit, ni aucune adresse du réseau.** Un joueur porte le nom de son personnage. `phone` est un numéro que chaque téléphone tire au hasard une fois pour toutes : il distingue un habitué d'un débutant, sans dire qui c'est. Deux enfants sur le même téléphone ont le même numéro, et un navigateur dont on efface les données en tire un autre. Le tableau de bord montre les pseudos pendant la partie en cours, plus quand on la relit.
 
 Deux pièges à connaître :
 

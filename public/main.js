@@ -88,7 +88,7 @@ export const game = {
   germs: { marked: new Map(), done: null, learntAt: null }, // for the animations of the contamination mode: see followGerms
 };
 let choice = null;
-let wanted = null; // {name, character, token} once we have asked to join
+let wanted = null; // {name, character, phone, token} once we have asked to join
 let roomPhase = 'lobby';
 
 // --- Join screen
@@ -113,10 +113,23 @@ try {
   // Private browsing without storage: the name is simply not remembered.
 }
 
+/** Drawn once by each phone. The recorded rounds have it instead of a name, to tell a regular from a beginner. */
+function phoneNumber() {
+  try {
+    const known = localStorage.getItem('frigo.phone');
+    if (known) return known;
+    const drawn = [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('frigo.phone', drawn);
+    return drawn;
+  } catch {
+    return null; // same as above
+  }
+}
+
 $('join-form').addEventListener('submit', (event) => {
   event.preventDefault();
   if ($('enter').disabled) return;
-  wanted = { name: $('name').value, character: choice };
+  wanted = { name: $('name').value, character: choice, phone: phoneNumber() };
   try {
     localStorage.setItem('frigo.name', wanted.name);
   } catch {

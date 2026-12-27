@@ -145,7 +145,7 @@ test('un port déjà pris donne une erreur claire au lieu d’un plantage', asyn
 
 test('un écran agrandi est noté dans le journal, et rien d’autre ne passe par là', async () => {
   const notes = [];
-  const recorder = { watch() {}, event() {}, attempt() {}, frame() {}, latency() {}, log: (text) => notes.push(text) };
+  const recorder = { watch() {}, event() {}, attempt() {}, frame() {}, latency() {}, meet() {}, close() {}, log: (text, { who }) => who && notes.push([who.name, text]) };
   const watched = await startServer({ port: 0, host: '127.0.0.1', recorder });
   const socket = new WebSocket(`ws://127.0.0.1:${watched.port}`);
   const say = (message) => socket.send(JSON.stringify(message));
@@ -157,7 +157,7 @@ test('un écran agrandi est noté dans le journal, et rien d’autre ne passe pa
     await joined;
     for (const scale of ['<b>', null, 1e9, 1.8, 1]) say({ t: 'zoom', scale });
     await new Promise((resolve) => (socket.once('pong', resolve), socket.ping()));
-    assert.deepEqual(notes.filter((text) => text.includes('agrandi')), ['L’écran de Bo est agrandi : × 1.8.', 'L’écran de Bo n’est plus agrandi.']);
+    assert.deepEqual(notes, [['Bo', 'Écran agrandi × 1.8.'], ['Bo', 'Écran remis à sa taille.']]);
   } finally {
     socket.terminate();
     await watched.close();

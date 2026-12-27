@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,9 @@ import WebSocket from 'ws';
 import { Game } from '../game.js';
 import { Recorder, cleanThought } from '../observer/recorder.js';
 import { startDashboard } from '../observer/server.js';
-import { summarize } from '../observer/summary.js';
+import { listRounds, openFolder, readLines, roundsFolder } from '../observer/store.js';
+import { parse, summarize } from '../observer/summary.js';
+import { commitOf, rulesOf } from '../observer/version.js';
 import { startServer } from '../server.js';
 import { CHARACTERS } from '../shared/characters.js';
 import { roomCentre } from '../shared/map.js';
@@ -206,14 +208,107 @@ test('chaque partie est gardée sur le disque et retrouvée au démarrage suivan
     const [round] = s.recorder.rounds;
     assert.deepEqual([round.winner, round.kills, round.meetings, round.players], ['mould', 1, 0, 5]);
 
-    const [name] = await readdir(folder);
-    while (!(await readFile(path.join(folder, name), 'utf8')).includes('"kind":"lobby"')) await new Promise((r) => setTimeout(r, 10));
+    await s.recorder.close();
+    assert.deepEqual(await readdir(folder), [`${round.id}.jsonl.gz`], 'compressée, sans rien laisser derrière');
+    assert.ok((await readLines(folder, round.id)).includes('"kind":"lobby"'), 'entière');
     await writeFile(path.join(folder, 'coupee.jsonl'), '{"t":"begin","id":"coupee","kind":"round","started":1}\n{"t":"fra');
     const later = new Recorder({ folder });
     await later.open();
     assert.deepEqual(later.rounds.map((r) => [r.id, r.winner]), [[round.id, 'mould'], ['coupee', null]]);
     assert.deepEqual(summarize(await later.read(round.id)), round);
     for (const bad of ['../package', 'inconnue', '']) assert.equal(await later.read(bad), null);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test('une partie gardée dit d’où elle vient, et rien de qui a joué', async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'frigo-parties-'));
+  const origin = { machine: 'salon', commit: 'abcdef1', rules: '12345678' };
+  const recorder = new Recorder({ folder, origin });
+  const heard = [];
+  recorder.onLine = (line) => heard.push(line);
+  const { game, port, close } = await startServer({ port: 0, host: '127.0.0.1', recorder });
+  const phones = [];
+  const until = async (test) => {
+    while (!test()) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  const come = async (name, character, phone) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+    phones.push(socket);
+    await new Promise((resolve) => socket.once('open', resolve));
+    const say = (message) => socket.send(JSON.stringify(message));
+    say({ t: 'join', name, character, phone });
+    await until(() => [...game.players.values()].some((p) => p.name === name));
+    return say;
+  };
+  try {
+    const first = await come('Zénobie', 'carotte', '0123456789ab');
+    const others = [await come('Barnabé', 'lait', '<b>Barnabé</b>'), await come('Philomène', 'maki'), await come('Anatole', 'oeuf', 'ffffffffffff')];
+    game.setUnseen(game.chief, true);
+    for (const say of others) say({ t: 'ready', id: true });
+    await until(() => [...game.players.values()].filter((p) => p.ready).length === 3);
+    first({ t: 'start' });
+    await until(() => game.phase === 'play');
+    first({ t: 'zoom', scale: 2 });
+    await come('Zénobie', 'carotte'); // turned away: a round is under way
+    phones[1].terminate();
+    await until(() => heard.some((line) => line.includes('Connexion fermée')) && heard.some((line) => line.includes('agrandi')));
+  } finally {
+    for (const phone of phones) phone.terminate();
+    await close();
+  }
+  try {
+    const [id] = await listRounds(folder);
+    const text = await readLines(folder, id);
+    const lines = text.trim().split('\n').map(parse);
+    const { started, ...begin } = lines[0];
+    assert.match(id, /^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_[0-9a-f]{4}$/);
+    assert.deepEqual(begin, { t: 'begin', format: 2, id, kind: 'round', ...origin, mode: 'classic', unseen: true });
+    const { players } = lines.findLast((line) => line.t === 'players');
+    assert.deepEqual(players.map((p) => [p.name, p.phone]), [['La carotte', '0123456789ab'], ['Le lait', null], ['Le maki', null], ['L’œuf', 'ffffffffffff']]);
+    for (const secret of ['Zénobie', 'Barnabé', 'Philomène', 'Anatole', '127.0.0.1']) {
+      assert.ok(heard.some((line) => line.includes(secret)), `${secret} : le tableau de bord le sait`);
+      assert.equal(text.includes(secret), false, `${secret} n’est pas écrit`);
+    }
+    const said = lines.filter((line) => line.source === 'server').map((line) => describe(line, Recording.from(text)).title);
+    assert.ok(said.includes('La carotte : écran agrandi × 2.'), said.join(' | '));
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test('un seul dossier par ordinateur, avec un nom de machine qui ne change plus', async () => {
+  assert.equal(roundsFolder({ XDG_DATA_HOME: '/donnees' }), path.join('/donnees', 'frigo-la-nuit', 'parties'));
+  assert.equal(roundsFolder({ FRIGO_PARTIES: '/ailleurs', XDG_DATA_HOME: '/donnees' }), '/ailleurs');
+  assert.equal(roundsFolder({ FRIGO_PARTIES: '' }), null, 'vide : on ne garde rien');
+  const folder = await mkdtemp(path.join(tmpdir(), 'frigo-parties-'));
+  try {
+    const inside = path.join(folder, 'une', 'fois');
+    const [name, again] = [await openFolder(inside), await openFolder(inside)];
+    assert.match(name, /^[0-9a-f]{4}$/);
+    assert.equal(again, name);
+    await writeFile(path.join(inside, 'machine.txt'), 'salon\n');
+    assert.equal(await openFolder(inside), 'salon');
+    assert.deepEqual(await listRounds(inside), []);
+    assert.deepEqual(await listRounds(path.join(folder, 'absent')), []);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test('l’empreinte des règles ne change qu’avec les règles ou les bots', async () => {
+  const root = new URL('..', import.meta.url);
+  const folder = await mkdtemp(path.join(tmpdir(), 'frigo-regles-'));
+  try {
+    for (const name of ['game.js', 'modes', 'shared', 'bots']) await cp(new URL(name, root), path.join(folder, name), { recursive: true });
+    const here = await rulesOf(folder);
+    assert.equal(here, await rulesOf(new URL('.', root).pathname));
+    await writeFile(path.join(folder, 'shared', 'notes.md'), 'rien');
+    assert.equal(await rulesOf(folder), here);
+    await writeFile(path.join(folder, 'bots', 'plans.js'), `${await readFile(path.join(folder, 'bots', 'plans.js'), 'utf8')}\n`);
+    assert.notEqual(await rulesOf(folder), here);
+    assert.equal(await commitOf(folder), null, 'pas de git ici');
   } finally {
     await rm(folder, { recursive: true });
   }

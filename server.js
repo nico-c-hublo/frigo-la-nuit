@@ -10,6 +10,8 @@ import { Film } from './film.js';
 import { Game } from './game.js';
 import { Recorder } from './observer/recorder.js';
 import { startDashboard } from './observer/server.js';
+import { openFolder, roundsFolder } from './observer/store.js';
+import { commitOf, rulesOf } from './observer/version.js';
 import { CHARACTERS } from './shared/characters.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -209,12 +211,13 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
     if (seats.has(socket)) return;
     const player = game.join(message, (m) => send(socket, m));
     if (!player) {
-      recorder?.log(`Entrée refusée (personnage demandé : ${String(message.character).slice(0, 20)}, phase : ${game.phase}).`, 'warn');
+      recorder?.log(`Entrée refusée (personnage demandé : ${String(message.character).slice(0, 20)}, phase : ${game.phase}).`, { level: 'warn' });
       return;
     }
     // The same player on a new connection: the old one no longer speaks for them.
     for (const [other, seated] of seats) if (seated === player) seats.delete(other);
     seats.set(socket, player);
+    recorder?.meet(player, message.phone);
     if (player === game.chief) tellLeaders();
   }
 
@@ -231,15 +234,15 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   /** An enlarged page may hide the two buttons, and nobody would tell us. */
   function noteZoom(player, scale) {
     if (!Number.isFinite(scale) || scale < 0.1 || scale > 20) return;
-    recorder?.log(`L’écran de ${player.name} ${scale > 1 ? `est agrandi : × ${scale}` : 'n’est plus agrandi'}.`, scale > 1 ? 'warn' : 'info');
+    recorder?.log(scale > 1 ? `Écran agrandi × ${scale}.` : 'Écran remis à sa taille.', { level: scale > 1 ? 'warn' : 'info', who: player });
   }
 
   sockets.on('connection', (socket, request) => {
     if (sockets.clients.size > MAX_SOCKETS) {
-      recorder?.log(`Connexion refusée : déjà ${MAX_SOCKETS} connexions.`, 'warn');
+      recorder?.log(`Connexion refusée : déjà ${MAX_SOCKETS} connexions.`, { level: 'warn' });
       return socket.close(1013, 'Serveur plein');
     }
-    recorder?.log(`Connexion depuis ${request.socket.remoteAddress} (${sockets.clients.size} en tout).`);
+    recorder?.log(`Connexion depuis ${request.socket.remoteAddress} (${sockets.clients.size} en tout).`, { isPrivate: true });
     socket.alive = true;
     socket.on('pong', () => {
       socket.alive = true;
@@ -251,7 +254,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       seats.delete(socket);
       leaders.delete(socket);
       if (screens.delete(socket)) tellRoster();
-      recorder?.log(`Connexion fermée${player ? ` : ${player.name}` : ''} (code ${code}).`, code === ABRUPT_CLOSE ? 'warn' : 'info');
+      recorder?.log(`Connexion fermée (code ${code}).`, { level: code === ABRUPT_CLOSE ? 'warn' : 'info', who: player });
       if (player) game.disconnect(player, code === ABRUPT_CLOSE);
     });
     socket.on('message', (data) => {
@@ -259,7 +262,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       try {
         message = JSON.parse(data);
       } catch {
-        recorder?.log('Message illisible, ignoré.', 'warn');
+        recorder?.log('Message illisible, ignoré.', { level: 'warn' });
         return;
       }
       const player = seats.get(socket);
@@ -316,25 +319,39 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
       for (const socket of sockets.clients) socket.terminate();
       sockets.close();
       await new Promise((resolve) => server.close(resolve));
+      await recorder?.close();
     },
   };
+}
+
+/** Every round is kept, to balance the game and the bots; null if there is neither a folder nor a dashboard to tell. */
+async function createRecorder(watched) {
+  const folder = roundsFolder();
+  try {
+    const [machine, commit, rules] = await Promise.all([folder && openFolder(folder), commitOf(HERE), rulesOf(HERE)]);
+    if (folder) return new Recorder({ folder, origin: { machine, commit, rules } });
+  } catch (error) {
+    console.error(`Les parties ne seront pas gardées : ${error.message}`); // no reason not to play
+  }
+  return watched ? new Recorder() : null;
 }
 
 /** The game, with its dashboard if `watched`, and the addresses said aloud. `script`: the one of package.json that asks for it. */
 export async function launch({ script, watched = false, onQuit = null }) {
   const wanted = Number(process.env.PORT) || 3000;
   try {
-    const recorder = watched ? new Recorder({ folder: path.join(HERE, 'logs') }) : null;
-    await recorder?.open();
+    const recorder = await createRecorder(watched);
     const server = await startServer({ port: wanted, recorder, onQuit });
     const { port } = server;
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
     console.log(`  QR code à scanner  : http://localhost:${port}/qr`);
     console.log(`  Écran pour la télé : http://localhost:${port}/tv`);
+    if (recorder?.folder) console.log(`  Parties gardées    : ${recorder.folder}`);
     if (watched) {
       const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });
       console.log(`  Tableau de bord    : http://localhost:${dashboard.port} (sur cet ordinateur seulement)`);
+      recorder.open().catch((error) => console.error(`Parties passées : ${error.message}`));
     }
     return server;
   } catch (error) {

@@ -22,6 +22,8 @@ Il faut Node 26 ou plus récent.
 
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si un téléphone n'arrive pas à ouvrir la page, c'est souvent le pare-feu de l'ordinateur : il doit autoriser Node à recevoir des connexions. Autre port : `PORT=4000 npm start`.
 
+**Chaque partie est gardée sur l'ordinateur du jeu**, sans les pseudos, pour régler le jeu et les bots. Rien n'est envoyé ailleurs. Pour ne rien garder : `FRIGO_PARTIES= npm start`. Le détail est dans [docs/tableau-de-bord.md](docs/tableau-de-bord.md#les-parties-gardées).
+
 ## Au salon
 
 ![Le salon : le premier joueur, un autre joueur, et le choix du personnage](docs/images/salon.jpg)
@@ -76,7 +78,7 @@ Depuis un autre ordinateur, il faut passer par SSH : voir le mode d'emploi, [doc
 
 `npm run bench` fait jouer des centaines de parties entre bots en quelques secondes, sans serveur, et dit qui gagne : utile avant et après un réglage. Avec `-- --unseen`, elles se jouent avec la règle « sans témoin » ; avec `-- --mode=contamination`, dans ce mode.
 
-`npm run stats` fait le bilan des parties enregistrées avec `npm run dashboard` : qui gagne, et comment jouent les humains à côté des bots. Les parties jouées « sans témoin » et celles du mode Contamination y sont comptées à part.
+`npm run stats` fait le bilan des parties gardées : qui gagne, et comment jouent les humains à côté des bots. Il ne mélange pas des parties jouées avec des règles différentes. Les parties jouées « sans témoin » et celles du mode Contamination y sont comptées à part.
 
 ## Règles
 

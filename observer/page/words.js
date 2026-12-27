@@ -82,7 +82,11 @@ export function describe(entry, recording) {
   const target = players.get(entry.target) ?? nobody;
   const isMould = recording.isMould(who.id, entry.at);
   const face = portrait(who, isMould ? 'mould' : 'idle');
-  if (entry.source === 'server') return { title: entry.message, detail: '', pictures: [], tone: entry.kind === 'warn' ? 'warn' : '' };
+  if (entry.source === 'server') {
+    const { message } = entry;
+    const title = entry.who ? `${who.name} : ${message[0].toLowerCase()}${message.slice(1)}` : message;
+    return { title, detail: '', pictures: entry.who ? [face] : [], tone: entry.kind === 'warn' ? 'warn' : '' };
+  }
   if (entry.source === 'bot') return describeThought(entry, recording, who, face);
 
   switch (entry.kind) {

@@ -2,6 +2,28 @@
 
 Ce qui a été fait et pourquoi, du plus récent au plus ancien. Le détail des changements est dans git, à partir du 25 décembre 2026.
 
+## 27 décembre 2026 : des parties gardées, qu'on peut comparer
+
+**But** : réunir les parties enregistrées pour régler le jeu et les bots. Rien n'y disait avec quelle version des règles on avait joué, chaque copie du code avait son propre dossier, et les pseudos y étaient écrits.
+
+**Fait**
+
+- Une fiche en tête de chaque partie : version du jeu, empreinte des règles, machine, réglages du salon, nom unique.
+- Un seul dossier par ordinateur, hors du code. Les parties finies y sont compressées.
+- Ni pseudo ni adresse du réseau sur le disque : le nom du personnage, et un numéro tiré au hasard par chaque téléphone.
+- `npm run stats` ne mélange plus les versions.
+- Toutes les parties sont gardées, même avec `npm start`.
+- Les 23 parties déjà enregistrées ont été converties. Leurs mesures sont restées exactement les mêmes.
+- Quatre tests de plus.
+
+**Choix**
+
+- Le format reste une ligne JSON par information : tout y est, 10 fois par seconde, et l'on peut y chercher plus tard ce à quoi on n'avait pas pensé. Le bilan de 23 parties prend moins d'une demi-seconde : une base de données n'apporterait rien pour l'instant.
+- Les versions se séparent d'après les règles et les bots, pas d'après le commit : changer un dessin ne doit pas couper une série de parties en deux. Un changement d'écran peut pourtant changer la façon de jouer ; le commit, gardé aussi, permet de le retrouver.
+- Pas de dépôt git pour réunir les parties. Le lieu commun reste à choisir.
+
+**Pas vérifié** : sur un vrai téléphone, ni sur la console branchée à la télé.
+
 ## 26 décembre 2026 : le premier joueur prépare la partie
 
 **But** : tout le monde pouvait changer le mode et la règle, et les bots ne s'invitaient que depuis la télé ou un terminal. Une fois entré, on ne pouvait plus changer de personnage.
