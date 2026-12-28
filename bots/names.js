@@ -1,3 +1,5 @@
+import { plainName } from '../shared/names.js';
+
 // Names that people could have typed, so that nothing gives the bots away. 14 characters at most, like
 // everybody. None is a character's: « Lait accuse Tomate » is confusing enough.
 export const NAMES = [
@@ -6,11 +8,8 @@ export const NAMES = [
   'Kev', 'Zaza', 'Bibi', 'Malik', 'Camille', 'Pau', 'Noémie', 'MrFrigo', 'la miette', 'Dodo', 'xX_Givre_Xx',
 ];
 
-/** « LEA » and « Léa » would be taken for the same person. */
-const plain = (name) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 /** Those that nobody has. */
 export function freeNames(taken) {
-  const known = new Set(taken.map(plain));
-  return NAMES.filter((name) => !known.has(plain(name)));
+  const known = new Set(taken.map(plainName));
+  return NAMES.filter((name) => !known.has(plainName(name)));
 }

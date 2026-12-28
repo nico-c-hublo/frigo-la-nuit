@@ -15,9 +15,9 @@ const FOODS = ['carotte', 'oeuf', 'lait', 'tomate', 'fromage'];
 const SECOND = 1000;
 
 /** A round with five players, `source` being the first one. `wait` lets time go by, tick after tick. */
-function night({ random = () => 0 } = {}) {
+function night({ random = () => 0, mouldNames } = {}) {
   const world = { time: 0, events: [] };
-  const game = new Game({ now: () => world.time, random, onEvent: (kind, data) => world.events.push({ kind, at: world.time, ...data }) });
+  const game = new Game({ now: () => world.time, random, mouldNames, onEvent: (kind, data) => world.events.push({ kind, at: world.time, ...data }) });
   const players = FOODS.map((character) => {
     const inbox = [];
     const player = game.join({ character, name: character }, (message) => inbox.push(structuredClone(message)));
@@ -82,6 +82,13 @@ test('le mode se choisit au salon, et seulement là', () => {
   game.setMode(ana, 'classic');
   assert.equal(game.overview().mode, 'contamination', 'on ne change pas les règles en pleine partie');
   assert.equal(game.moulds.length, 1);
+});
+
+test('tirage truqué : le joueur nommé est la souche', () => {
+  const [drawn, rigged] = [night(), night({ mouldNames: [FOODS[0]] })];
+  assert.notEqual(drawn.source, drawn.players[0], 'le même hasard en aurait choisi un autre');
+  assert.equal(rigged.source, rigged.players[0]);
+  assert.equal(rigged.game.moulds.length, 1);
 });
 
 test('la souche contamine en restant près de quelqu’un, qui ne reçoit pas un mot', () => {

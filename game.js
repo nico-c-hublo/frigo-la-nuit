@@ -7,6 +7,7 @@ import { CHARACTERS, isCharacter } from './shared/characters.js';
 import { awaited } from './shared/lobby.js';
 import { BELL, FROST, ROOMS, SPAWNS, TILE } from './shared/map.js';
 import { TICK_RATE, cleanAxis, step } from './shared/movement.js';
+import { plainName } from './shared/names.js';
 import { BULB, PLACES, SABOTAGES } from './shared/sabotage.js';
 import { PHRASES, canAnswer, phrasesOf } from './shared/speech.js';
 import { ICE, TASKS, stopOf } from './shared/tasks.js';
@@ -83,9 +84,12 @@ export class Game {
    * attack), `start`, `tick`, `meet` and `resume`, told what happens, `about`, what one player alone may know, and
    * `unmask`, what is said of each mould at the end. `onRoster` is called whenever the public list of players or the phase changes.
    * `onEvent` hears everything that happens, secrets included: it is for the dashboard only.
+   * `mouldNames`: the nicknames of the humans who are drawn first as moulds, to try that side out without waiting for one's turn.
+   * There are never more moulds than the mode wants: chance decides between them, or completes them.
    */
-  constructor({ mode = classic, now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
+  constructor({ mode = classic, mouldNames = [], now = () => performance.now(), random = Math.random, onRoster = () => {}, onEvent = () => {} } = {}) {
     this.mode = mode;
+    this.mouldNames = new Set(mouldNames.map((name) => plainName(cleanName(name))));
     this.now = now;
     this.random = random;
     this.onRoster = onRoster;
@@ -421,6 +425,8 @@ export class Game {
     if (chief && (!this.#mayPrepare(player) || awaited(this.players.values(), chief.id).length)) return;
     const now = this.now();
     const players = this.#shuffle([...this.players.values()]);
+    const isNamed = (p) => !p.isBot && this.mouldNames.has(plainName(p.name)); // a bot may have drawn the same name
+    players.sort((a, b) => isNamed(b) - isNamed(a)); // otherwise they stay as drawn
     const moulds = new Set(players.slice(0, this.mode.mouldCount(players.length)));
     this.phase = 'play';
     this.#temperature = WARM;

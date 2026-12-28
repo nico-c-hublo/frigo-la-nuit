@@ -33,12 +33,12 @@ import {
 } from '../shared/rules.js';
 
 /** A game with `count` players, a clock we move by hand and every message kept. */
-function setup(count, { started = true, mode } = {}) {
+function setup(count, { started = true, mode, mouldNames, names = [] } = {}) {
   const clock = { time: 1000 };
-  const game = new Game({ mode, now: () => clock.time });
-  const players = CHARACTERS.slice(0, count).map(({ id }) => {
+  const game = new Game({ mode, mouldNames, now: () => clock.time });
+  const players = CHARACTERS.slice(0, count).map(({ id }, i) => {
     const messages = [];
-    const player = game.join({ name: id, character: id }, (m) => messages.push(m));
+    const player = game.join({ name: names[i] ?? id, character: id }, (m) => messages.push(m));
     player.messages = messages;
     return player;
   });
@@ -64,6 +64,25 @@ function setup(count, { started = true, mode } = {}) {
   };
 }
 const ids = (game, viewer) => game.snapshot(viewer).players.map((p) => p[0]);
+
+test('tirage truqué : les pseudos donnés sont moisis, sans changer le nombre de moisis', () => {
+  /** Who is mouldy in 60 draws, as « id,id ». */
+  const draw = (count, mouldNames) => {
+    const teams = Array.from({ length: 60 }, () => setup(count, { mouldNames, names: ['Zoé', ' Nico ', 'Tom'] }).moulds.map((p) => p.id).join());
+    return [...new Set(teams)].sort();
+  };
+  assert.deepEqual(draw(8, ['nico', 'ZOE']), ['1,2'], 'ni les majuscules ni les accents ne comptent');
+  assert.deepEqual(draw(5, ['Nico', 'Zoé']), ['1', '2'], 'trop de pseudos : le sort choisit parmi eux');
+  const completed = draw(8, ['Nico', 'Absent']);
+  assert.ok(completed.length > 1 && completed.every((team) => team.split(',').includes('2')), 'le sort complète');
+  assert.ok(draw(5, ['Absent']).length > 2, 'personne de ce nom : un vrai tirage');
+  for (let i = 0; i < 20; i++) {
+    const s = setup(5, { started: false, mouldNames: ['Nico', 'Léa'], names: ['Léa', 'Nico'] });
+    s.players[0].isBot = true;
+    s.game.start(s.players[1]);
+    assert.ok(s.players[1].mould, 'un bot du même nom ne prend pas la place');
+  }
+});
 
 test('il faut quatre joueurs, puis un ou deux moisis selon le nombre', () => {
   assert.equal(setup(3).game.phase, 'lobby');

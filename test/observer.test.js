@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 import { Game } from '../game.js';
 import { Recorder, cleanThought } from '../observer/recorder.js';
 import { startDashboard } from '../observer/server.js';
-import { listRounds, openFolder, readLines, roundsFolder } from '../observer/store.js';
+import { listRounds, openFolder, readLines, roundsFolder, trialsFolder } from '../observer/store.js';
 import { parse, summarize } from '../observer/summary.js';
 import { commitOf, rulesOf } from '../observer/version.js';
 import { startServer } from '../server.js';
@@ -291,6 +291,12 @@ test('un seul dossier par ordinateur, avec un nom de machine qui ne change plus'
     await writeFile(path.join(inside, 'machine.txt'), 'salon\n');
     assert.equal(await openFolder(inside), 'salon');
     assert.deepEqual(await listRounds(inside), []);
+    const trials = trialsFolder(inside);
+    await openFolder(trials);
+    await writeFile(path.join(trials, 'une-partie.jsonl'), '');
+    assert.deepEqual(await listRounds(trials), ['une-partie']);
+    assert.deepEqual(await listRounds(inside), [], 'les essais ne se mêlent pas aux vraies parties');
+    assert.equal(trialsFolder(null), null);
     assert.deepEqual(await listRounds(path.join(folder, 'absent')), []);
   } finally {
     await rm(folder, { recursive: true });

@@ -20,6 +20,8 @@ Il faut Node 26 ou plus récent.
 - **Sur la télé** : brancher l'ordinateur à la télé et y ouvrir http://localhost:3000/tv, en plein écran. Voir plus bas.
 - **Seul ?** Au salon, les boutons − et + à côté du robot invitent des bots : des personnages qui font leurs missions, attaquent et sabotent s'ils sont moisis, réparent, signalent les corps, s'écoutent en réunion et votent selon leurs soupçons. Un moisi peut mentir. Ils portent des noms de joueurs, et seul le tableau de bord dit qui est humain. `npm run bots -- 5` en ajoute cinq depuis un terminal.
 
+**Essayer le rôle du moisi** : avec `FRIGO_MOISI=Nico npm start`, le joueur qui entre avec le pseudo Nico est moisi à chaque partie, et même la souche en mode Contamination. Pour plusieurs, séparer par des virgules : `FRIGO_MOISI="Nico,Léa"`. Les majuscules et les accents ne comptent pas, et un bot du même nom n'est pas concerné. Le nombre de moisis ne change pas : s'il y a trop de pseudos, le sort choisit parmi eux ; s'il en manque, il complète. Cela marche aussi avec `npm run dashboard` et `npm run tv`. Ces parties sont gardées à part et ne comptent pas dans le bilan. Pour retrouver le vrai tirage, relancer sans la variable.
+
 Le serveur accepte toutes les machines du réseau local, sans mot de passe. Si un téléphone n'arrive pas à ouvrir la page, c'est souvent le pare-feu de l'ordinateur : il doit autoriser Node à recevoir des connexions. Autre port : `PORT=4000 npm start`.
 
 **Chaque partie est gardée sur l'ordinateur du jeu**, sans les pseudos, pour régler le jeu et les bots. Rien n'est envoyé ailleurs. Pour ne rien garder : `FRIGO_PARTIES= npm start`. Le détail est dans [docs/tableau-de-bord.md](docs/tableau-de-bord.md#les-parties-gardées).
