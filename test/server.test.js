@@ -135,7 +135,7 @@ test('le serveur garde les fichiers de son démarrage, et sa version change avec
 test('l’adresse à donner aux autres est d’abord celle du vrai réseau', () => {
   const at = (address, more) => [{ family: 'IPv6', address: 'fe80::1', internal: false }, { family: 'IPv4', address, internal: false, ...more }];
   const networks = { lo0: at('127.0.0.1', { internal: true }), bridge100: at('192.168.139.3'), utun4: at('10.8.0.2'), en0: at('192.168.1.20') };
-  assert.deepEqual(lanUrls(3000, networks), ['http://192.168.1.20:3000', 'http://192.168.139.3:3000', 'http://10.8.0.2:3000']);
+  assert.deepEqual(lanUrls(3000, networks), ['http://192.168.1.20:3000', 'http://10.8.0.2:3000']);
   assert.deepEqual(lanUrls(3000, { lo0: networks.lo0 }), []);
 });
 

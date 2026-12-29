@@ -147,7 +147,7 @@ test('un téléphone ou un autre site ne commande rien', async (t) => {
 
 test('les réseaux entre conteneurs ne sont pas proposés aux téléphones', () => {
   const at = (address) => [{ family: 'IPv4', address, internal: false }];
-  const networks = { 'flannel.1': at('10.42.0.0'), cni0: at('10.42.0.1'), docker0: at('172.17.0.1'), eno2: at('192.168.1.2') };
+  const networks = { 'flannel.1': at('10.42.0.0'), cni0: at('10.42.0.1'), docker0: at('172.17.0.1'), bridge100: at('192.168.139.3'), eno2: at('192.168.1.2') };
   assert.deepEqual(lanUrls(3000, networks), ['http://192.168.1.2:3000']);
 });
 

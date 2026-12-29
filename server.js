@@ -91,11 +91,11 @@ function serveFrom(files) {
   };
 }
 
-// Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not
-// left out: a Mac that shares its connection talks to phones through a bridge.
-const VIRTUAL = /^(bridge|virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
-// Between the containers of this computer: no phone will ever come that way.
-const CONTAINERS = /^(br-|docker|veth|cni|flannel)/i;
+// Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not left out.
+const VIRTUAL = /^(virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
+// Between the containers of this computer: no phone will ever come that way. On a Mac they are named `bridge100`
+// and up, as is a shared connection, which we give up: nobody plays through one.
+const CONTAINERS = /^(br-|bridge|docker|veth|cni|flannel)/i;
 
 /** Where the others can find us, the most likely address first. */
 export const lanUrls = (port, networks = networkInterfaces()) =>
