@@ -19,6 +19,9 @@ export function roundsFolder(env = process.env) {
   return path.join(env.XDG_DATA_HOME || path.join(homedir(), '.local', 'share'), 'frigo-la-nuit', 'parties');
 }
 
+/** Where the rounds with a rigged draw go: inside the folder of the others, but never counted with them. */
+export const trialsFolder = (folder) => folder && path.join(folder, 'essais');
+
 /** Makes the folder if need be, and returns the name of this machine: drawn at random, since that of a computer often tells whose it is. */
 export async function openFolder(folder) {
   await mkdir(folder, { recursive: true });

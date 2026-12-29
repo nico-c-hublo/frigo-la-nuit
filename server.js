@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createCrew } from './crew.js';
 import { Film } from './film.js';
-import { Game } from './game.js';
+import { cleanName, Game } from './game.js';
 import { Recorder } from './observer/recorder.js';
 import { startDashboard } from './observer/server.js';
-import { openFolder, roundsFolder } from './observer/store.js';
+import { openFolder, roundsFolder, trialsFolder } from './observer/store.js';
 import { commitOf, rulesOf } from './observer/version.js';
 import { CHARACTERS } from './shared/characters.js';
 
@@ -91,11 +91,11 @@ function serveFrom(files) {
   };
 }
 
-// Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not
-// left out: a Mac that shares its connection talks to phones through a bridge.
-const VIRTUAL = /^(bridge|virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
-// Between the containers of this computer: no phone will ever come that way.
-const CONTAINERS = /^(br-|docker|veth|cni|flannel)/i;
+// Networks inside this computer, for virtual machines and the like, or to a distant office. Last, but not left out.
+const VIRTUAL = /^(virbr|vmnet|vboxnet|vethernet|utun|tun|tap|wg|zt|tailscale)/i;
+// Between the containers of this computer: no phone will ever come that way. On a Mac they are named `bridge100`
+// and up, as is a shared connection, which we give up: nobody plays through one.
+const CONTAINERS = /^(br-|bridge|docker|veth|cni|flannel)/i;
 
 /** Where the others can find us, the most likely address first. */
 export const lanUrls = (port, networks = networkInterfaces()) =>
@@ -121,9 +121,9 @@ function isAtHome({ socket, headers }) {
 
 /**
  * `recorder` is told everything, for the dashboard; without it, nothing is kept. `onQuit`: the TV asks to stop
- * everything; without it, it cannot.
+ * everything; without it, it cannot. `mouldNames`: see Game.
  */
-export async function startServer({ port = 3000, host = '0.0.0.0', recorder = null, onQuit = null } = {}) {
+export async function startServer({ port = 3000, host = '0.0.0.0', recorder = null, onQuit = null, mouldNames = [] } = {}) {
   const { files, version } = await loadFiles();
   const server = http.createServer(serveFrom(files));
   const sockets = new WebSocketServer({ server, maxPayload: 2048 });
@@ -153,6 +153,7 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
   const overviewMessage = () => ({ t: 'overview', ...game.overview() });
   const filmMessage = () => ({ t: 'film', ...film.last });
   const game = new Game({
+    mouldNames,
     onRoster() {
       makeRoom();
       tellRoster();
@@ -325,8 +326,8 @@ export async function startServer({ port = 3000, host = '0.0.0.0', recorder = nu
 }
 
 /** Every round is kept, to balance the game and the bots; null if there is neither a folder nor a dashboard to tell. */
-async function createRecorder(watched) {
-  const folder = roundsFolder();
+async function createRecorder({ watched, isTrial }) {
+  const folder = isTrial ? trialsFolder(roundsFolder()) : roundsFolder();
   try {
     const [machine, commit, rules] = await Promise.all([folder && openFolder(folder), commitOf(HERE), rulesOf(HERE)]);
     if (folder) return new Recorder({ folder, origin: { machine, commit, rules } });
@@ -336,17 +337,22 @@ async function createRecorder(watched) {
   return watched ? new Recorder() : null;
 }
 
+/** FRIGO_MOISI=Nico,Léa: the nicknames of those who are to be moulds. Empty: the draw is a real one. */
+const riggedNames = (env = process.env) => (env.FRIGO_MOISI ?? '').split(',').map(cleanName).filter(Boolean);
+
 /** The game, with its dashboard if `watched`, and the addresses said aloud. `script`: the one of package.json that asks for it. */
 export async function launch({ script, watched = false, onQuit = null }) {
   const wanted = Number(process.env.PORT) || 3000;
   try {
-    const recorder = await createRecorder(watched);
-    const server = await startServer({ port: wanted, recorder, onQuit });
+    const mouldNames = riggedNames();
+    const recorder = await createRecorder({ watched, isTrial: mouldNames.length > 0 });
+    const server = await startServer({ port: wanted, recorder, onQuit, mouldNames });
     const { port } = server;
     console.log(`Frigo la nuit\n  Sur cet ordinateur : http://localhost:${port}`);
     for (const url of lanUrls(port)) console.log(`  Sur le même Wi-Fi  : ${url}`);
     console.log(`  QR code à scanner  : http://localhost:${port}/qr`);
     console.log(`  Écran pour la télé : http://localhost:${port}/tv`);
+    if (mouldNames.length) console.log(`  Tirage truqué      : moisi pour ${mouldNames.join(', ')}`);
     if (recorder?.folder) console.log(`  Parties gardées    : ${recorder.folder}`);
     if (watched) {
       const dashboard = await startDashboard({ port: wanted + 1, recorder, ...(await loadFiles(HERE, DASHBOARD_FOLDERS)) });

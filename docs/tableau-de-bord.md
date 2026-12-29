@@ -77,6 +77,8 @@ Toutes les parties sont gardées, avec ou sans tableau de bord, dans un seul dos
 | Ne rien garder | `FRIGO_PARTIES= npm start` |
 | Nommer cet ordinateur | écrire un mot dans `machine.txt`, dans ce dossier. Sinon, c'est un nom tiré au hasard |
 
+Les parties lancées avec `FRIGO_MOISI`, où l'on choisit qui est moisi, vont dans le sous-dossier `essais` : elles fausseraient le bilan. Pour les revoir, `FRIGO_MOISI=Nico npm run dashboard` ; ce tableau de bord ne montre qu'elles.
+
 Une partie en cours est un fichier `.jsonl`, une ligne JSON par information, écrit au fur et à mesure. Une fois finie, elle est compressée en `.jsonl.gz`, environ treize fois plus petit. Si le jeu est coupé en pleine partie, le premier fichier reste, et se lit aussi bien.
 
 | Ligne | Contenu |
