@@ -124,6 +124,7 @@ Personne n'est éliminé. Un seul moisi au départ, **la souche**, contamine les
 | Rendre les bots plus humains | [docs/bots.md](docs/bots.md) |
 | Régler les sabotages, ajouter le suivant | [docs/sabotages.md](docs/sabotages.md) |
 | Changer ce qu'on peut dire en réunion | [docs/parole.md](docs/parole.md) |
+| Faire parler la télé, ou les joueurs à distance | [docs/voix.md](docs/voix.md) |
 | Ajouter les sons, qui manquent encore | [docs/sons.md](docs/sons.md) |
 | Savoir ce qui ne va pas et quoi faire ensuite | [docs/ameliorations.md](docs/ameliorations.md) |
 | Savoir ce qui a été fait, et pourquoi | [docs/historique.md](docs/historique.md) |
